@@ -26,7 +26,7 @@ export interface Report {
 export const inspect = async (root: string): Promise<Report> => {
   const absolute = path.resolve(root);
   const sources = await readSources(absolute);
-  const rules = inspectRules(sources.files);
+  const rules = inspectRules(sources.files, sources.directories);
   const suppressions = inspectSuppressions(sources.files);
   const findings = [...rules.findings, ...suppressions.findings].toSorted(
     (a, b) =>

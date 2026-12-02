@@ -31,6 +31,14 @@ export const sourceComments = (file: string, content: string): Comment[] => {
       "Cannot inspect comments because the source has invalid syntax."
     );
   }
+  const jsxText: ts.TextRange[] = [];
+  const recordJsxText = (node: ts.Node) => {
+    if (ts.isJsxText(node)) {
+      jsxText.push({ end: node.end, pos: node.pos });
+    }
+    ts.forEachChild(node, recordJsxText);
+  };
+  recordJsxText(source);
   const comments = new Map<number, Comment>();
   const collect = (range: ts.CommentRange) => {
     const marker = content.slice(range.pos, range.pos + 2);
@@ -52,9 +60,12 @@ export const sourceComments = (file: string, content: string): Comment[] => {
     }
   };
   visit(source);
-  return [...comments.values()].toSorted(
-    (left, right) => left.start - right.start
-  );
+  return [...comments.values()]
+    .filter(
+      ({ start }) =>
+        !jsxText.some(({ pos, end }) => start >= pos && start < end)
+    )
+    .toSorted((left, right) => left.start - right.start);
 };
 
 /** TypeScript recognizes line pragmas and only the final line of block pragmas. */

@@ -16,6 +16,7 @@ const omitted = new Set([
 const supported = /\.(?:[cm]?[jt]sx?|md|markdown|ya?ml|toml)$/iu;
 
 export interface Files {
+  directories: string[];
   files: SourceFile[];
   skipped: string[];
   errors: { path: string; message: string }[];
@@ -23,11 +24,12 @@ export interface Files {
 
 /** Read source data without loading repository modules or following links. */
 export const readSources = async (root: string): Promise<Files> => {
-  const result: Files = { errors: [], files: [], skipped: [] };
+  const result: Files = { directories: [], errors: [], files: [], skipped: [] };
   const visit = async (relative: string): Promise<void> => {
     const directory = path.join(root, relative);
     try {
       const entries = await readdir(directory, { withFileTypes: true });
+      result.directories.push(relative || ".");
       await Promise.all(
         entries
           .toSorted((a, b) => a.name.localeCompare(b.name))
@@ -64,6 +66,7 @@ export const readSources = async (root: string): Promise<Files> => {
     }
   };
   await visit("");
+  result.directories = result.directories.toSorted();
   result.files = result.files.toSorted((a, b) => a.path.localeCompare(b.path));
   result.skipped = result.skipped.toSorted();
   return result;

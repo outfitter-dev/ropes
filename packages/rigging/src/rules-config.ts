@@ -8,6 +8,7 @@ export interface RuleScope {
   config: string;
   rules: string[];
   cases: { folder: string; snapshot: string }[];
+  requiredDirs: string[];
 }
 
 export const record = (value: unknown): value is Record<string, unknown> =>
@@ -36,9 +37,9 @@ const resolveFolder = (config: string, value: unknown): string | undefined => {
   ) {
     return undefined;
   }
-  const folder = path.posix.normalize(
-    path.posix.join(path.posix.dirname(config), value)
-  );
+  const folder = path.posix
+    .normalize(path.posix.join(path.posix.dirname(config), value))
+    .replace(/\/$/u, "");
   return path.posix.isAbsolute(value) ||
     folder === ".." ||
     folder.startsWith("../")
@@ -136,27 +137,43 @@ export const ruleScopes = (
         });
         continue;
       }
-      const rules = folderList(file.path, value.ruleDirs, "ruleDirs", result);
+      const rules = folderList(
+        file.path,
+        value.ruleDirs === undefined ? [] : value.ruleDirs,
+        "ruleDirs",
+        result
+      );
       const cases = caseDirectories(file.path, value.testConfigs, result);
-      scopes.push({ cases, config: file.path, rules });
+      scopes.push({
+        cases,
+        config: file.path,
+        requiredDirs: [...rules, ...cases.map(({ folder }) => folder)],
+        rules,
+      });
     }
     if (name === "rope.toml") {
       try {
         const config: unknown = TOML.parse(file.content);
-        if (
-          record(config) &&
-          record(config.rules) &&
-          config.rules.local !== undefined
-        ) {
+        if (!record(config) || config.pilot !== 0) {
+          result.errors.push({
+            message:
+              "Ropes config needs the supported pilot = 0 version marker.",
+            path: file.path,
+          });
+          continue;
+        }
+        if (record(config.rules) && config.rules.local !== undefined) {
+          const rules = folderList(
+            file.path,
+            config.rules.local,
+            "rules.local",
+            result
+          );
           scopes.push({
             cases: [],
             config: file.path,
-            rules: folderList(
-              file.path,
-              config.rules.local,
-              "rules.local",
-              result
-            ),
+            requiredDirs: rules,
+            rules,
           });
         }
       } catch {
@@ -190,9 +207,33 @@ export const ruleScopes = (
           },
         ],
         config: file.path,
+        requiredDirs: [],
         rules: [pack],
       });
     }
   }
   return scopes;
+};
+
+/** Validate explicit paths against directory entries, including empty folders. */
+export const validateRuleDirectories = (
+  scopes: RuleScope[],
+  directories: string[],
+  result: Inspection
+) => {
+  const known = new Set(
+    directories.map((directory) =>
+      path.posix.normalize(directory || ".").replace(/\/$/u, "")
+    )
+  );
+  for (const scope of scopes) {
+    for (const folder of new Set(scope.requiredDirs)) {
+      if (!known.has(folder)) {
+        result.errors.push({
+          message: `Configured directory ${folder} is missing or could not be inspected.`,
+          path: scope.config,
+        });
+      }
+    }
+  }
 };

@@ -127,7 +127,7 @@ test("returns incomplete source coverage for invalid syntax", () => {
   expect(result.errors).toHaveLength(1);
 });
 
-test("ignores Markdown directives in prose positions except disable-line", () => {
+test("recognizes native Markdown directives beside prose", () => {
   const result = inspect(
     "guide.md",
     [
@@ -136,7 +136,7 @@ test("ignores Markdown directives in prose positions except disable-line", () =>
       "Text <!-- rumdl-disable-line MD013 -->",
     ].join("\n")
   );
-  expect(result.findings.map(({ line }) => line)).toEqual([3]);
+  expect(result.findings.map(({ line }) => line)).toEqual([1, 2, 3]);
 });
 
 test("recognizes file configurations that disable a rule and ignores other settings", () => {

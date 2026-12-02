@@ -14,14 +14,18 @@ const previousReason = (
   comments: Comment[],
   index: number,
   content: string,
-  directive: RegExp
+  directive: RegExp,
+  markdown: boolean
 ) => {
   const previous = comments[index - 1];
   const current = comments[index];
   if (!previous || !current) {
     return false;
   }
-  const gap = content.slice(previous.end, current.start);
+  const rawGap = content.slice(previous.end, current.start);
+  const gap = markdown
+    ? rawGap.replaceAll(/(?<newline>^|\n)[\t ]*(?:>[\t ]*)+/gu, "$<newline>")
+    : rawGap;
   const body = bodyOf(previous);
   return (
     /^\s*$/u.test(gap) &&
@@ -43,31 +47,15 @@ const inlineReason = (body: string, directive: string) => {
   return /\s--\s*[^\s]/u.test(rest);
 };
 
-const markdownApplies = (
-  file: SourceFile,
-  comment: Comment,
-  body: string,
-  directive: string
-) => {
-  if (directive.endsWith("configure-file")) {
-    const settings: unknown = JSON.parse(body.slice(directive.length).trim());
-    if (
-      settings === null ||
-      typeof settings !== "object" ||
-      !Object.values(settings).some((value) => value === false)
-    ) {
-      return false;
-    }
-  }
-  if (directive.endsWith("disable-line")) {
+const markdownApplies = (body: string, directive: string) => {
+  if (!directive.endsWith("configure-file")) {
     return true;
   }
-  const lineStart = file.content.lastIndexOf("\n", comment.start - 1) + 1;
-  const nextLine = file.content.indexOf("\n", comment.end);
-  const lineEnd = nextLine === -1 ? file.content.length : nextLine;
+  const settings: unknown = JSON.parse(body.slice(directive.length).trim());
   return (
-    file.content.slice(lineStart, comment.start).trim() === "" &&
-    file.content.slice(comment.end, lineEnd).trim() === ""
+    settings !== null &&
+    typeof settings === "object" &&
+    Object.values(settings).some((value) => value === false)
   );
 };
 
@@ -87,12 +75,12 @@ const inspectFile = (file: SourceFile): Finding[] => {
     if (!match || (match[0].startsWith("@ts-") && typescript === null)) {
       continue;
     }
-    if (markdown && !markdownApplies(file, comment, body, match[0])) {
+    if (markdown && !markdownApplies(body, match[0])) {
       continue;
     }
     if (
       inlineReason(body, match[0]) ||
-      previousReason(comments, index, file.content, directive)
+      previousReason(comments, index, file.content, directive, markdown)
     ) {
       continue;
     }

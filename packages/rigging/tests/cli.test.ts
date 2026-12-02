@@ -47,3 +47,15 @@ test("returns incomplete for unreadable roots and rejects unknown arguments", as
   const child = Bun.spawnSync([process.execPath, cli, "--unknown"]);
   expect(child.exitCode).toBe(2);
 });
+
+test("distinguishes missing declared rule folders from empty folders", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "rigging-folders-"));
+  await writeFile(path.join(root, "sgconfig.yml"), "ruleDirs: [rules]\n");
+  const missing = await inspect(root);
+  expect(missing.outcome).toBe("incomplete");
+  expect(missing.errors).toHaveLength(1);
+  await mkdir(path.join(root, "rules"));
+  const empty = await inspect(root);
+  expect(empty.outcome).toBe("clean");
+  expect(empty.coverage.rules).toHaveLength(0);
+});

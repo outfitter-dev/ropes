@@ -4,6 +4,7 @@ import {
   record,
   ruleScopes,
   under,
+  validateRuleDirectories,
 } from "./rules-config.ts";
 import type { Inspection, SourceFile } from "./types.ts";
 
@@ -72,9 +73,15 @@ const inspectRule = (
   }
 };
 
-export const inspectRules = (files: SourceFile[]): Inspection => {
+export const inspectRules = (
+  files: SourceFile[],
+  directories?: string[]
+): Inspection => {
   const result: Inspection = { errors: [], findings: [], inspected: [] };
   const scopes = ruleScopes(files, result);
+  if (directories !== undefined) {
+    validateRuleDirectories(scopes, directories, result);
+  }
   const yaml = files.filter((file) => /\.ya?ml$/u.test(file.path));
   const rules: RuleDefinition[] = [];
   const cases = new Map<string, Map<string, Record<string, unknown>[]>>();
