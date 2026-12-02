@@ -17,7 +17,8 @@
     "test": "bun test",
     "check:packed": "bun packages/cli/scripts/check-packed.ts",
     "check:workflows": "bun scripts/check-workflows.ts",
-    "update:actions": "pinact run --update"
+    "update:actions": "pinact run --update",
+    "rigging": "bun packages/rigging/src/cli.ts"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
