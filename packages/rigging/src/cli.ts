@@ -1,6 +1,15 @@
 #!/usr/bin/env bun
 import { inspect } from "./index.ts";
 
+const printable = (value: string) =>
+  value.replaceAll(
+    /[\p{Cc}\p{Cf}]/gu,
+    (character) => `\\u{${character.codePointAt(0)?.toString(16)}}`
+  );
+const printLine = (value: string) => {
+  console.log(printable(value));
+};
+
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
   console.log(
@@ -18,14 +27,14 @@ if (args.includes("--help")) {
       console.log(JSON.stringify(report, null, 2));
     } else {
       for (const finding of report.findings) {
-        console.log(
+        printLine(
           `${finding.path}:${finding.line}:${finding.column} ${finding.rule} ${finding.message}`
         );
       }
       for (const error of report.errors) {
-        console.error(`${error.path}: ${error.message}`);
+        console.error(printable(`${error.path}: ${error.message}`));
       }
-      console.log(
+      printLine(
         `${report.coverage.rules.length} rule files and ${report.coverage.suppressions.length} source files inspected; ${report.findings.length} findings. ${report.outcome}.`
       );
       for (const rule of report.coverage.javascriptRules) {
@@ -35,15 +44,20 @@ if (args.includes("--help")) {
         const failing = rule.examples.filter(
           (example) => example.kind === "rule" && example.present
         ).length;
-        console.log(
+        printLine(
           `${rule.id}: diagnostic ${rule.diagnosticStatus}; ${suite} passing suite declarations, ${failing} failing rule declarations.`
         );
+        for (const declaration of rule.ruleTester) {
+          printLine(
+            `  RuleTester ${declaration.location.path}:${declaration.location.line}: ${declaration.valid.cases.length} valid cases (${declaration.valid.status}), ${declaration.invalid.cases.length} invalid cases (${declaration.invalid.status}).`
+          );
+        }
         for (const limitation of rule.limitations) {
-          console.log(`  ${limitation}`);
+          printLine(`  ${limitation}`);
         }
       }
       for (const limitation of report.coverage.limitations) {
-        console.log(limitation);
+        printLine(limitation);
       }
     }
     const exits = { clean: 0, findings: 1, incomplete: 2 };
