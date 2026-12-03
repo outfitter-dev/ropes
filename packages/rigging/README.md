@@ -17,11 +17,19 @@ Rigging reads source files as data. Rule examples are checked for presence. The 
 - A diagnostic `message` on each discovered rule.
 - Reasons on native oxlint and TypeScript suppression comments in TypeScript and JavaScript, and rumdl-compatible directives in CommonMark HTML comments. Parsers distinguish source comments from string literals, code fences, and HTML attributes.
 
-JavaScript lint plugin implementations and other source languages are outside the initial rule inspection. Source-text test candidates, recurring-reason groups, model judgments, and integration into `rope check` are later slices in the [Rigging design](https://linear.app/outfitter/document/design-rigging-89de1a74a00a).
+Public oxlint exports with literal rule registrations can also be inspected. The JSON report's `coverage.javascriptRules` records the registration and diagnostic locations, the source fixture, the harness call location, and whether each declared fixture exists. Text output reports diagnostic status and the two kinds of example declarations.
+
+The first supported consumer harness copies a source fixture tree into a temporary app, copies named fixtures into generated source files, runs a checked passing suite command, and loops through literal fixture/rule pairs. A failing declaration must check exit 1, exactly one diagnostic, and that diagnostic's exact rule code against the same subprocess result. Configuration must name the plugin and enable the rule for the generated fixture path. A passing fixture is suite evidence. The report does not attribute every part of that fixture to each enabled rule.
+
+This is static declaration evidence. Arbitrary JavaScript factories, dynamic messages, other harness structures, inherited lint configs and ignore policies remain unknown. The inspector reads `.json` and source fixture files ending in `.ts.txt`, `.tsx.txt`, `.js.txt`, or `.jsx.txt` for those links. It never loads the target plugin or runs its tests. Missing declared fixture sources and demonstrably absent literal messages produce findings. Undiscovered associations produce explicit limitations.
+
+Parks' `icon-button-label` rule and consumer fixtures at revision `db2b6210d23c122c3e28ec03c6c0aa502f2b995d` supply the controlled proof. Removing the literal diagnostic, passing fixture, or failing fixture separately demonstrates the corresponding report change. Removing the selected rule's association leaves its failing example unknown even if an unrelated test still exists. Running a repository's own consumer harness is still required to establish behavior.
+
+Other source languages are outside this rule inspection. Source-text test candidates, recurring-reason groups, model judgments, and integration into `rope check` are later slices in the [Rigging design](https://linear.app/outfitter/document/design-rigging-89de1a74a00a).
 
 ## File selection
 
-Rigging recursively reads supported TypeScript, JavaScript, Markdown, YAML and TOML files. It skips symbolic links and directories named `.git`, `.jj`, `.repos`, `.worktrees`, `node_modules`, `dist`, `build`, and `coverage`. It includes supported files independently of the target repository's ignore configuration. The report lists skipped paths. Tests and configuration files are inspected as data, including untracked examples.
+Rigging recursively reads supported TypeScript, JavaScript, Markdown, YAML, TOML and JSON files, plus JavaScript and TypeScript source fixture files ending in `.txt`. It skips symbolic links and directories named `.git`, `.jj`, `.repos`, `.worktrees`, `node_modules`, `dist`, `build`, and `coverage`. It includes supported files independently of the target repository's ignore configuration. The report lists skipped paths. Tests and configuration files are inspected as data, including untracked examples.
 
 ## Verification
 
