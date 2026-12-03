@@ -105,3 +105,67 @@ test("unsupported expectations and decoy source strings receive no ID credit", (
   );
   expect(result.rules[0]?.ruleTester).toEqual([]);
 });
+
+test("absent messages in closed metadata is a known empty key set", () => {
+  const result = inspect(
+    changeFile(files(), rulePath, (value) =>
+      value.replace(
+        'messages:{label:"Name {{name}}."}',
+        'docs:{description:"test"}'
+      )
+    )
+  );
+  expect(result.rules[0]?.declaredMessages).toEqual({
+    keys: [],
+    status: "known",
+  });
+  expect(result.findings).toHaveLength(1);
+  for (const meta of [
+    "...other",
+    "__proto__: other",
+    "get other(){return 1;}",
+  ]) {
+    const changed = inspect(
+      changeFile(files(), rulePath, (value) =>
+        value.replace('messages:{label:"Name {{name}}."}', meta)
+      )
+    );
+    expect(changed.rules[0]?.declaredMessages.status).toBe("unknown");
+    expect(changed.findings).toEqual([]);
+  }
+});
+
+test("unrelated property names and Object reads do not hide literal metadata", () => {
+  const result = inspect(
+    changeFile(files(), rulePath, (value) =>
+      value.replace(
+        "create(context) {",
+        "create(context) { Object.keys(context.options); const node={rule:1,Object:2}; node.rule; node.Object;"
+      )
+    )
+  );
+  expect(result.rules[0]?.declaredMessages.status).toBe("known");
+  expect(result.rules[0]?.ruleTester[0]?.messageIds[0]?.status).toBe(
+    "declared"
+  );
+});
+
+test("numeric declaration keys use JavaScript property names and reject collisions", () => {
+  const changed = changeFile(files(), rulePath, (value) =>
+    value.replace("messages:{label:", 'messages:{123:"Reserved",label:')
+  );
+  const result = inspect(
+    changeFile(changed, testPath, (value) =>
+      value.replace('messageId:"label"', 'messageId:"123"')
+    )
+  );
+  expect(result.rules[0]?.ruleTester[0]?.messageIds[0]?.status).toBe(
+    "declared"
+  );
+  const collision = inspect(
+    changeFile(changed, rulePath, (value) =>
+      value.replace('123:"Reserved",', '123:"Reserved","123":"Duplicate",')
+    )
+  );
+  expect(collision.rules[0]?.declaredMessages.status).toBe("unknown");
+});
