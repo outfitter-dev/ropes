@@ -25,8 +25,14 @@ export const inspectJavaScript = (
       "Declarations are inspected without executing the plugin, matcher, or consumer tests.",
       "Passing examples are suite-level declarations; they do not demonstrate per-rule coverage.",
     ];
+    if (rule.configuration !== undefined) {
+      limitations.push(
+        "The local plugin configuration is a declaration. Effective enablement, inheritance and file matching have not been established."
+      );
+    }
     result.inspected.push(rule.file.path);
     result.rules.push({
+      configuration: rule.configuration,
       diagnosticStatus: diagnostic.status,
       diagnostics,
       examples,

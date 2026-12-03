@@ -21,6 +21,34 @@ export const property = (node: ts.ObjectLiteralExpression, key: string) =>
       (ts.isIdentifier(item.name) ? item.name.text : text(item.name)) === key
   )?.initializer;
 
+/** Resolve one unambiguous literal property without evaluating object spreads. */
+export const literalProperty = (
+  object: ts.ObjectLiteralExpression,
+  key: string
+): ts.Expression | undefined => {
+  if (
+    object.properties.some(
+      (item) =>
+        ts.isSpreadAssignment(item) ||
+        (item.name !== undefined && ts.isComputedPropertyName(item.name))
+    )
+  ) {
+    return undefined;
+  }
+  const matches = object.properties.filter(
+    (item) =>
+      (item.name !== undefined && ts.isIdentifier(item.name)
+        ? item.name.text
+        : text(item.name)) === key
+  );
+  const [match] = matches;
+  return matches.length === 1 &&
+    match !== undefined &&
+    ts.isPropertyAssignment(match)
+    ? match.initializer
+    : undefined;
+};
+
 export const defaultObject = (source: ts.SourceFile) => {
   const assignment = source.statements.find(ts.isExportAssignment);
   return assignment && ts.isObjectLiteralExpression(assignment.expression)
