@@ -13,7 +13,8 @@ const omitted = new Set([
   "build",
   "coverage",
 ]);
-const supported = /\.(?:[cm]?[jt]sx?|md|markdown|ya?ml|toml)$/iu;
+const supported =
+  /\.(?:[cm]?[jt]sx?|md|markdown|ya?ml|toml|json|[jt]sx?\.txt)$/iu;
 
 export interface Files {
   directories: string[];

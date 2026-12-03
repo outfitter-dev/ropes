@@ -1,6 +1,8 @@
 import path from "node:path";
 
 import { readSources } from "./files.ts";
+import type { JavaScriptRuleEvidence } from "./javascript-types.ts";
+import { inspectJavaScript } from "./javascript.ts";
 import { inspectRules } from "./rules.ts";
 import { inspectSuppressions } from "./suppressions.ts";
 import type { Finding } from "./types.ts";
@@ -14,6 +16,7 @@ export interface Report {
   findings: Finding[];
   coverage: {
     filesRead: number;
+    javascriptRules: JavaScriptRuleEvidence[];
     rules: string[];
     suppressions: string[];
     skipped: string[];
@@ -27,8 +30,13 @@ export const inspect = async (root: string): Promise<Report> => {
   const absolute = path.resolve(root);
   const sources = await readSources(absolute);
   const rules = inspectRules(sources.files, sources.directories);
+  const javascript = inspectJavaScript(sources.files);
   const suppressions = inspectSuppressions(sources.files);
-  const findings = [...rules.findings, ...suppressions.findings].toSorted(
+  const findings = [
+    ...rules.findings,
+    ...javascript.findings,
+    ...suppressions.findings,
+  ].toSorted(
     (a, b) =>
       a.path.localeCompare(b.path) ||
       a.line - b.line ||
@@ -38,6 +46,7 @@ export const inspect = async (root: string): Promise<Report> => {
   const errors = [
     ...sources.errors,
     ...rules.errors,
+    ...javascript.errors,
     ...suppressions.errors,
   ].toSorted(
     (a, b) => a.path.localeCompare(b.path) || a.message.localeCompare(b.message)
@@ -52,13 +61,14 @@ export const inspect = async (root: string): Promise<Report> => {
   return {
     coverage: {
       filesRead: sources.files.length,
+      javascriptRules: javascript.rules,
       limitations: [
-        "Rule inspection covers discovered ast-grep YAML rules and declared cases. JavaScript lint plugins are outside this version's rule inspection.",
+        "Rule inspection covers discovered ast-grep YAML rules and declared cases. Public oxlint plugin registrations and a bounded literal consumer harness are inspected as declaration evidence; other JavaScript plugin and harness forms remain unknown.",
         "Suppression inspection covers TypeScript/JavaScript comments and CommonMark HTML comments. Other languages and Markdown dialect extensions are outside this version's inspection.",
         "Ignored directories and symbolic links are listed under skipped. Source files are read independently of repository ignore configuration.",
         "Examples are checked for presence. Running rules and their cases belongs to the repository's test command.",
       ],
-      rules: rules.inspected,
+      rules: [...rules.inspected, ...javascript.inspected].toSorted(),
       skipped: sources.skipped,
       suppressions: suppressions.inspected,
     },

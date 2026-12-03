@@ -4,7 +4,7 @@ import { inspect } from "./index.ts";
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
   console.log(
-    "Usage: rigging [repository] [--json]\nInspect ast-grep examples/messages and native suppression reasons."
+    "Usage: rigging [repository] [--json]\nInspect ast-grep rules, oxlint consumer declarations, and native suppression reasons."
   );
 } else {
   const paths = args.filter((arg) => !arg.startsWith("--"));
@@ -28,6 +28,20 @@ if (args.includes("--help")) {
       console.log(
         `${report.coverage.rules.length} rule files and ${report.coverage.suppressions.length} source files inspected; ${report.findings.length} findings. ${report.outcome}.`
       );
+      for (const rule of report.coverage.javascriptRules) {
+        const suite = rule.examples.filter(
+          (example) => example.kind === "suite" && example.present
+        ).length;
+        const failing = rule.examples.filter(
+          (example) => example.kind === "rule" && example.present
+        ).length;
+        console.log(
+          `${rule.id}: diagnostic ${rule.diagnosticStatus}; ${suite} passing suite declarations, ${failing} failing rule declarations.`
+        );
+        for (const limitation of rule.limitations) {
+          console.log(`  ${limitation}`);
+        }
+      }
       for (const limitation of report.coverage.limitations) {
         console.log(limitation);
       }
