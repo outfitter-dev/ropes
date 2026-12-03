@@ -61,6 +61,7 @@ export const diagnosticEvidence = (rule: PluginRule): DiagnosticEvidence => {
           argument.properties.some(ts.isSpreadAssignment)
         ) {
           unknown = true;
+          return;
         }
         if (message !== undefined && (text(message)?.trim() ?? "") !== "") {
           diagnostics.push(location(rule.file, message));

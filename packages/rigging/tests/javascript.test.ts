@@ -61,6 +61,14 @@ test("dynamic diagnostics and unrelated tests remain unknown", () => {
     )
   );
   expect(evidence(identified)?.diagnosticStatus).toBe("unknown");
+  const spread = changeFile(fixtureFiles(), rule, (source) =>
+    source.replace(
+      'message:"Name the icon button."',
+      'message:"Name the icon button.",...descriptor'
+    )
+  );
+  expect(evidence(spread)?.diagnosticStatus).toBe("unknown");
+  expect(inspectJavaScript(spread).findings).toEqual([]);
   const unrelated = changeFile(fixtureFiles(), harness, (text) =>
     text.replace(
       '[["label","icon-button-label"]]',
