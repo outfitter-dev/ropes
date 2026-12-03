@@ -42,3 +42,7 @@ bun test packages/rigging/tests
 ```
 
 The fixtures exercise both a present problem and its corresponding correction. CLI tests verify read-only inspection, unknown arguments, empty scope, and unreadable inputs. Field trials use read-only copies of other repositories to establish coverage and inspect the findings before broader adoption.
+
+Literal `messageId` expectations in recognized invalid RuleTester cases are compared with the imported rule's own unambiguous `meta.messages` keys. The metadata can be a literal object or a single `Object.freeze` call on a literal object, inside a direct default-exported rule or a local constant used only for its default export. The report lists declared keys and each expected ID with its source location and `declared`, `missing`, or `unknown` status. A missing ID produces a finding. Dynamic metadata, mutation, escapes, and ambiguous properties leave membership unknown. This comparison establishes that a declaration key exists. Expected text, interpolation, data, fixes, suggestions, effective configuration and runtime diagnostics remain unverified.
+
+An inspection with zero supported JavaScript registrations reports that count and unknown plugin coverage explicitly, including when separate suppression findings exist.
