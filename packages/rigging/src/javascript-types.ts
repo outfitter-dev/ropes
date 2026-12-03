@@ -13,6 +13,17 @@ export interface ExampleEvidence {
   present: boolean;
 }
 
+export interface RuleTesterCases {
+  status: "present" | "missing" | "unknown";
+  cases: EvidenceLocation[];
+}
+
+export interface RuleTesterEvidence {
+  location: EvidenceLocation;
+  valid: RuleTesterCases;
+  invalid: RuleTesterCases;
+}
+
 export interface JavaScriptRuleEvidence {
   id: string;
   source: EvidenceLocation;
@@ -21,6 +32,7 @@ export interface JavaScriptRuleEvidence {
   diagnostics: EvidenceLocation[];
   diagnosticStatus: "present" | "missing" | "unknown";
   examples: ExampleEvidence[];
+  ruleTester: RuleTesterEvidence[];
   limitations: string[];
 }
 

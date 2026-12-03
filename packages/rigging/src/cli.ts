@@ -38,6 +38,11 @@ if (args.includes("--help")) {
         console.log(
           `${rule.id}: diagnostic ${rule.diagnosticStatus}; ${suite} passing suite declarations, ${failing} failing rule declarations.`
         );
+        for (const declaration of rule.ruleTester) {
+          console.log(
+            `  RuleTester ${declaration.location.path}:${declaration.location.line}: ${declaration.valid.cases.length} valid cases (${declaration.valid.status}), ${declaration.invalid.cases.length} invalid cases (${declaration.invalid.status}).`
+          );
+        }
         for (const limitation of rule.limitations) {
           console.log(`  ${limitation}`);
         }

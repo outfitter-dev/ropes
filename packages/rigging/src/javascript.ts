@@ -2,8 +2,11 @@ import { location, parseSource } from "./javascript-ast.ts";
 import { diagnosticEvidence } from "./javascript-diagnostic.ts";
 import { harnessExamples } from "./javascript-harness.ts";
 import { pluginRules } from "./javascript-plugins.ts";
+import { ruleTesterEvidence } from "./javascript-rule-tester.ts";
 import type { JavaScriptInspection } from "./javascript-types.ts";
 import type { SourceFile } from "./types.ts";
+
+const caseKinds: ("valid" | "invalid")[] = ["valid", "invalid"];
 
 /** Static declaration evidence for public oxlint plugins and consumer harnesses. */
 export const inspectJavaScript = (
@@ -21,9 +24,10 @@ export const inspectJavaScript = (
     const diagnostic = diagnosticEvidence(rule);
     const { diagnostics } = diagnostic;
     const examples = harnessExamples(files, rule);
+    const ruleTester = ruleTesterEvidence(files, rule);
     const limitations = [
       "Declarations are inspected without executing the plugin, matcher, or consumer tests.",
-      "Passing examples are suite-level declarations; they do not demonstrate per-rule coverage.",
+      "Consumer harness passing examples are suite-level declarations. RuleTester cases bind directly to the imported rule.",
     ];
     if (rule.configuration !== undefined) {
       limitations.push(
@@ -39,8 +43,30 @@ export const inspectJavaScript = (
       id: rule.id,
       limitations,
       registration: rule.registration,
+      ruleTester,
       source: origin,
     });
+    if (ruleTester.length === 0) {
+      limitations.push(
+        "No supported RuleTester declaration was discovered for this rule."
+      );
+    }
+    for (const suite of ruleTester) {
+      for (const key of caseKinds) {
+        if (suite[key].status === "unknown") {
+          limitations.push(
+            `The ${key} RuleTester cases at ${suite.location.path}:${suite.location.line} are outside the supported literal shape.`
+          );
+        }
+        if (suite[key].status === "missing") {
+          result.findings.push({
+            ...suite.location,
+            message: `Rule ${rule.id} has no declared ${key} RuleTester cases.`,
+            rule: "rigging/javascript-example",
+          });
+        }
+      }
+    }
     if (diagnostic.status === "missing") {
       const message = `Rule ${rule.id} has no discoverable literal diagnostic in its exported create method.`;
       if (
