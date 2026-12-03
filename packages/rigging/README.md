@@ -1,11 +1,25 @@
 # Rigging
 
-Rigging reads repository files to inspect ast-grep rule examples and messages, and native suppression reasons. This first slice is private and runs with Bun 1.4.4 or newer from the Ropes checkout.
+Rigging reads repository files to inspect ast-grep rule examples and messages, Oxlint plugin registrations and RuleTester case declarations, expected diagnostic message IDs, and native suppression reasons. The npm candidate requires Bun 1.4.4 or newer. It ships ESM TypeScript source and provides the `rigging` executable and the `@ropes/rigging` import.
+
+The prepared candidate is `@ropes/rigging@0.1.0-canary.0`, intended for the `canary` npm tag. Publication follows approval of the verified archive. Install the supplied candidate tarball in a clean project to try it before publication.
 
 ```sh
-bun run rigging /path/to/repository
-bun run rigging /path/to/repository --json
+bun add --dev --exact /absolute/path/to/rigging.tgz
+./node_modules/.bin/rigging /path/to/repository --json
 ```
+
+After publication, replace the archive path with `@ropes/rigging@0.1.0-canary.0` and commit the dependency pin and lockfile. From a source checkout, use `bun run rigging /path/to/repository --json`.
+
+The public API returns the same report without printing it.
+
+```ts
+import { inspect, type Report } from "@ropes/rigging";
+
+const report: Report = await inspect("/path/to/repository");
+```
+
+TypeScript consumers need Bun's types (`@types/bun`) and a module resolution mode supporting TypeScript source imports, such as `Bundler`.
 
 Findings include the rule, file, line, column, and next action. Exit codes are 0 for no findings in the inspected scope, 1 for findings, and 2 for incomplete inspection. The JSON report records which rules and source files were inspected, skipped directories and links, limitations, and errors. An empty inspection explicitly reports zero inspected files.
 
@@ -46,3 +60,9 @@ The fixtures exercise both a present problem and its corresponding correction. C
 Literal `messageId` expectations in recognized invalid RuleTester cases are compared with the imported rule's own unambiguous `meta.messages` keys. The metadata can be a literal object or a single `Object.freeze` call on a literal object, inside a direct default-exported rule or a local constant used only for its default export. The report lists declared keys and each expected ID with its source location and `declared`, `missing`, or `unknown` status. A missing ID produces a finding. Dynamic metadata, mutation, escapes, and ambiguous properties leave membership unknown. This comparison establishes that a declaration key exists. Expected text, interpolation, data, fixes, suggestions, effective configuration and runtime diagnostics remain unverified.
 
 An inspection with zero supported JavaScript registrations reports that count and unknown plugin coverage explicitly, including when separate suppression findings exist.
+
+## Distribution candidate
+
+Run `bun run check:packed:rigging` from the workspace. The gate packs twice and compares hashes, verifies the archive allowlist, runs strict package lint, and installs the archive in a temporary project outside the workspace. That install checks the executable, exits 0/1/2, public API, strict consumer types, and read-only fixture behavior. Installation may fetch the declared third-party dependencies.
+
+Set `RIGGING_PACKED_OUTPUT` to a new directory to retain `rigging.tgz` and `candidate.json`. Retention requires a clean committed tree. The manifest records the package version, intended tag, source commit, Bun version and SHA-256. Pull request CI retains those exact checked files as `rigging-npm-candidate-<commit>`. Approve publication against that archive and its recorded source revision.

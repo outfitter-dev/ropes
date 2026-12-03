@@ -1,14 +1,26 @@
 {
   "name": "@ropes/rigging",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-canary.0",
   "description": "Read-only inspection of rule examples, messages, and suppression reasons.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/outfitter-dev/ropes.git",
+    "directory": "packages/rigging"
+  },
   "bin": {
     "rigging": "src/cli.ts"
   },
+  "files": [
+    "src"
+  ],
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "canary"
   },
   "dependencies": {
     "mdast-util-from-markdown": "2.0.2",
