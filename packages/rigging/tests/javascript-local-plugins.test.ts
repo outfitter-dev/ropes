@@ -104,3 +104,60 @@ test("ambiguous plugin registrations supply no rule evidence", () => {
     ).toEqual([]);
   }
 });
+
+test("earlier type-only or unrelated bindings do not hide the imported wrapper", () => {
+  const result = inspect(
+    `import {type OxlintConfig} from "oxlint"; import {defineConfig as define} from "oxlint"; export default define({jsPlugins:[${declaration}]});`
+  );
+  expect(result.rules.map((rule) => rule.id)).toEqual(["local/example"]);
+});
+
+test("local and published discovery preserve evidence without duplicate diagnostics", () => {
+  const files: SourceFile[] = [
+    ...fixtures().map((file) => ({
+      ...file,
+      content: file.content.replace('message:"Example"', 'message:""'),
+    })),
+    {
+      content:
+        '{"name":"example","exports":{"./oxlint":"./tooling/plugin/index.js"}}',
+      path: "package.json",
+    },
+    config(
+      `export default {jsPlugins:[{name:"original",specifier:"./tooling/plugin/index.js"}]};`
+    ),
+  ];
+  const result = inspectJavaScript(files);
+  expect(result.rules).toHaveLength(2);
+  expect(
+    result.rules.filter((rule) => rule.configuration !== undefined)
+  ).toHaveLength(1);
+  expect(result.findings).toHaveLength(1);
+});
+
+test("terminal control aliases and CommonJS config files remain outside discovery", () => {
+  for (const name of [
+    "local\u001B[2J",
+    "local\nforge",
+    "local\u009B2J",
+    "local\u202Eforge",
+  ]) {
+    expect(
+      inspect(
+        `export default {jsPlugins:[{name:${JSON.stringify(name)},specifier:"./tooling/plugin/index.js"}]};`
+      ).rules
+    ).toEqual([]);
+  }
+  expect(inspect(`export = {jsPlugins:[${declaration}]};`).rules).toEqual([]);
+  expect(
+    inspect(
+      `import {defineConfig} from "oxlint"; export = defineConfig({jsPlugins:[${declaration}]});`
+    ).rules
+  ).toEqual([]);
+  expect(
+    inspect(
+      `module.exports = {jsPlugins:[${declaration}]};`,
+      "oxlint.config.cjs"
+    ).rules
+  ).toEqual([]);
+});

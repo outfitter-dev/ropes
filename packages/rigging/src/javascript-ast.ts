@@ -51,7 +51,9 @@ export const literalProperty = (
 
 export const defaultObject = (source: ts.SourceFile) => {
   const assignment = source.statements.find(ts.isExportAssignment);
-  return assignment && ts.isObjectLiteralExpression(assignment.expression)
+  return assignment &&
+    assignment.isExportEquals !== true &&
+    ts.isObjectLiteralExpression(assignment.expression)
     ? assignment.expression
     : undefined;
 };

@@ -42,11 +42,19 @@ export const inspectJavaScript = (
       source: origin,
     });
     if (diagnostic.status === "missing") {
-      result.findings.push({
-        ...origin,
-        message: `Rule ${rule.id} has no discoverable literal diagnostic in its exported create method.`,
-        rule: "rigging/javascript-message",
-      });
+      const message = `Rule ${rule.id} has no discoverable literal diagnostic in its exported create method.`;
+      if (
+        !result.findings.some(
+          (finding) =>
+            finding.path === origin.path && finding.message === message
+        )
+      ) {
+        result.findings.push({
+          ...origin,
+          message,
+          rule: "rigging/javascript-message",
+        });
+      }
     }
     if (diagnostic.status === "unknown") {
       limitations.push(

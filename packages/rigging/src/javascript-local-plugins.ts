@@ -21,35 +21,41 @@ interface LocalPlugin {
 export const localPlugins = (files: SourceFile[]): LocalPlugin[] => {
   const byPath = new Map(files.map((file) => [file.path, file]));
   return files.flatMap((file) => {
-    if (!/(?:^|\/)oxlint\.config\.[cm]?[jt]s$/u.test(file.path)) {
+    if (!/(?:^|\/)oxlint\.config\.m?[jt]s$/u.test(file.path)) {
       return [];
     }
     const source = parseSource(file);
     let object = defaultObject(source);
-    const exported = source.statements.find(ts.isExportAssignment)?.expression;
-    const declaration = source.statements.find(
-      (item): item is ts.ImportDeclaration =>
-        ts.isImportDeclaration(item) &&
-        text(item.moduleSpecifier) === "oxlint" &&
-        item.importClause !== undefined &&
-        item.importClause.phaseModifier === undefined
-    );
-    const bindings = declaration?.importClause?.namedBindings;
-    const defineConfig =
-      bindings !== undefined && ts.isNamedImports(bindings)
-        ? bindings.elements.find(
-            (item) =>
-              !item.isTypeOnly &&
-              (item.propertyName ?? item.name).text === "defineConfig"
-          )?.name.text
+    const assignment = source.statements.find(ts.isExportAssignment);
+    const exported =
+      assignment !== undefined && assignment.isExportEquals !== true
+        ? assignment.expression
         : undefined;
+    const defineConfigs = source.statements.flatMap((item) => {
+      if (
+        !ts.isImportDeclaration(item) ||
+        text(item.moduleSpecifier) !== "oxlint" ||
+        item.importClause?.phaseModifier !== undefined
+      ) {
+        return [];
+      }
+      const bindings = item.importClause?.namedBindings;
+      return bindings !== undefined && ts.isNamedImports(bindings)
+        ? bindings.elements
+            .filter(
+              (binding) =>
+                !binding.isTypeOnly &&
+                (binding.propertyName ?? binding.name).text === "defineConfig"
+            )
+            .map((binding) => binding.name.text)
+        : [];
+    });
     if (
       object === undefined &&
-      defineConfig !== undefined &&
       exported !== undefined &&
       ts.isCallExpression(exported) &&
       ts.isIdentifier(exported.expression) &&
-      exported.expression.text === defineConfig &&
+      defineConfigs.includes(exported.expression.text) &&
       exported.arguments.length === 1
     ) {
       const [argument] = exported.arguments;
@@ -76,6 +82,7 @@ export const localPlugins = (files: SourceFile[]): LocalPlugin[] => {
       if (
         namespace === undefined ||
         namespace.trim() === "" ||
+        /[\p{Cc}\p{Cf}]/u.test(namespace) ||
         entry === undefined
       ) {
         return [];
