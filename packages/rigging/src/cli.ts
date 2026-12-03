@@ -37,6 +37,11 @@ if (args.includes("--help")) {
       printLine(
         `${report.coverage.rules.length} rule files and ${report.coverage.suppressions.length} source files inspected; ${report.findings.length} findings. ${report.outcome}.`
       );
+      if (report.coverage.javascriptRules.length > 0) {
+        printLine(
+          `${report.coverage.javascriptRules.length} supported JavaScript rule registrations discovered.`
+        );
+      }
       for (const rule of report.coverage.javascriptRules) {
         const suite = rule.examples.filter(
           (example) => example.kind === "suite" && example.present
@@ -48,6 +53,11 @@ if (args.includes("--help")) {
           `${rule.id}: diagnostic ${rule.diagnosticStatus}; ${suite} passing suite declarations, ${failing} failing rule declarations.`
         );
         for (const declaration of rule.ruleTester) {
+          for (const expectation of declaration.messageIds) {
+            printLine(
+              `  Expected message ID ${JSON.stringify(expectation.id)}: ${expectation.status}.`
+            );
+          }
           printLine(
             `  RuleTester ${declaration.location.path}:${declaration.location.line}: ${declaration.valid.cases.length} valid cases (${declaration.valid.status}), ${declaration.invalid.cases.length} invalid cases (${declaration.invalid.status}).`
           );

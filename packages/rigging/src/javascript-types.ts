@@ -18,7 +18,19 @@ export interface RuleTesterCases {
   cases: EvidenceLocation[];
 }
 
+export interface DeclaredMessages {
+  status: "known" | "unknown";
+  keys: { id: string; location: EvidenceLocation }[];
+}
+
+export interface ExpectedMessageId {
+  id: string;
+  location: EvidenceLocation;
+  status: "declared" | "missing" | "unknown";
+}
+
 export interface RuleTesterEvidence {
+  messageIds: ExpectedMessageId[];
   location: EvidenceLocation;
   valid: RuleTesterCases;
   invalid: RuleTesterCases;
@@ -29,6 +41,7 @@ export interface JavaScriptRuleEvidence {
   source: EvidenceLocation;
   registration: EvidenceLocation;
   configuration?: EvidenceLocation | undefined;
+  declaredMessages: DeclaredMessages;
   diagnostics: EvidenceLocation[];
   diagnosticStatus: "present" | "missing" | "unknown";
   examples: ExampleEvidence[];

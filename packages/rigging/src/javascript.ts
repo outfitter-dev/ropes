@@ -1,6 +1,7 @@
 import { location, parseSource } from "./javascript-ast.ts";
 import { diagnosticEvidence } from "./javascript-diagnostic.ts";
 import { harnessExamples } from "./javascript-harness.ts";
+import { declaredMessages } from "./javascript-message-keys.ts";
 import { pluginRules } from "./javascript-plugins.ts";
 import { ruleTesterEvidence } from "./javascript-rule-tester.ts";
 import type { JavaScriptInspection } from "./javascript-types.ts";
@@ -26,6 +27,7 @@ export const inspectJavaScript = (
     const examples = harnessExamples(files, rule);
     const ruleTester = ruleTesterEvidence(files, rule);
     const limitations = [
+      "Only listed literal expected message IDs are compared with declared keys. Expected text, interpolation, data, fixes, suggestions and runtime diagnostics remain unverified.",
       "Declarations are inspected without executing the plugin, matcher, or consumer tests.",
       "Consumer harness passing examples are suite-level declarations. RuleTester cases bind directly to the imported rule.",
     ];
@@ -37,6 +39,7 @@ export const inspectJavaScript = (
     result.inspected.push(rule.file.path);
     result.rules.push({
       configuration: rule.configuration,
+      declaredMessages: declaredMessages(rule),
       diagnosticStatus: diagnostic.status,
       diagnostics,
       examples,
@@ -52,6 +55,15 @@ export const inspectJavaScript = (
       );
     }
     for (const suite of ruleTester) {
+      for (const expectation of suite.messageIds.filter(
+        (item) => item.status === "missing"
+      )) {
+        result.findings.push({
+          ...expectation.location,
+          message: `Rule ${rule.id} expects undeclared message ID ${JSON.stringify(expectation.id)}.`,
+          rule: "rigging/javascript-message-id",
+        });
+      }
       for (const key of caseKinds) {
         if (suite[key].status === "unknown") {
           limitations.push(

@@ -63,6 +63,11 @@ export const inspect = async (root: string): Promise<Report> => {
       filesRead: sources.files.length,
       javascriptRules: javascript.rules,
       limitations: [
+        ...(javascript.rules.length === 0
+          ? [
+              "Zero supported JavaScript rule registrations discovered. Undiscovered plugins have unknown coverage.",
+            ]
+          : []),
         "Rule inspection covers discovered ast-grep YAML rules and declared cases. Public oxlint plugin registrations and a bounded literal consumer harness are inspected as declaration evidence; other JavaScript plugin and harness forms remain unknown.",
         "Suppression inspection covers TypeScript/JavaScript comments and CommonMark HTML comments. Other languages and Markdown dialect extensions are outside this version's inspection.",
         "Ignored directories and symbolic links are listed under skipped. Source files are read independently of repository ignore configuration.",

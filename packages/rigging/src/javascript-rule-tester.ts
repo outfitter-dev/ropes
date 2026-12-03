@@ -1,6 +1,8 @@
 import ts from "typescript-parser";
 
 import { location, parseSource, property, text } from "./javascript-ast.ts";
+import { expectedMessages } from "./javascript-expected-messages.ts";
+import { declaredMessages } from "./javascript-message-keys.ts";
 import {
   runtimeRule,
   testerBindings,
@@ -156,9 +158,14 @@ export const ruleTesterEvidence = (
       ) {
         continue;
       }
+      const invalid = cases(file, object, "invalid");
       result.push({
-        invalid: cases(file, object, "invalid"),
+        invalid,
         location: location(file, call),
+        messageIds:
+          invalid.status === "present"
+            ? expectedMessages(file, object, declaredMessages(rule))
+            : [],
         valid: cases(file, object, "valid"),
       });
     }
