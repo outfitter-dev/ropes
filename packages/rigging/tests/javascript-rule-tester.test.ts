@@ -90,10 +90,6 @@ test("unrelated constructors, rule imports and calls cannot supply case evidence
     ['"../label.mjs"', '"../other.mjs"'],
     ['tester.run("label", selectedRule', 'tester.run("label", otherRule'],
     ["new Tester({})", "createTester()"],
-    [
-      'valid: ["valid", {code:"valid",filename:"valid.ts"}]',
-      "...dynamicOptions",
-    ],
   ];
   for (const [before, after] of changes) {
     const changed = changeFile(files(), testFile, (source) =>
@@ -149,4 +145,50 @@ test("RuleTester must be constructed before its call", () => {
       `${source.replace("const tester = new Tester({});", "")}\nconst tester = new Tester({});`
   );
   expect(evidence(changed)).toEqual([]);
+});
+
+test("automatic semicolon insertion preserves construction order", () => {
+  const changed = changeFile(files(), testFile, (source) =>
+    source.replace("new Tester({});", "new Tester({})")
+  );
+  expect(evidence(changed)?.[0]?.valid.status).toBe("present");
+});
+
+test("shorthand groups stay unknown without hiding an empty sibling", () => {
+  const changed = changeFile(files(), testFile, (source) =>
+    source
+      .replace('valid: ["valid", {code:"valid",filename:"valid.ts"}]', "valid")
+      .replace(
+        'invalid: [{code:"invalid",errors:[{messageId:"label"}]}]',
+        "invalid: []"
+      )
+  );
+  expect(evidence(changed)?.[0]).toMatchObject({
+    invalid: { status: "missing" },
+    valid: { status: "unknown" },
+  });
+  expect(inspectJavaScript(changed).findings).toHaveLength(1);
+});
+
+test("value RuleTester imports are found after type-only aliases", () => {
+  const changed = changeFile(files(), testFile, (source) =>
+    source.replace(
+      "import { RuleTester as Tester }",
+      "import { type RuleTester, RuleTester as Tester }"
+    )
+  );
+  expect(evidence(changed)?.[0]?.valid.status).toBe("present");
+});
+
+test("spread and duplicate suite properties stay unknown", () => {
+  for (const replacement of ["...options", "valid: [], valid: []"]) {
+    const changed = changeFile(files(), testFile, (source) =>
+      source.replace(
+        'valid: ["valid", {code:"valid",filename:"valid.ts"}]',
+        replacement
+      )
+    );
+    expect(evidence(changed)?.[0]?.valid.status).toBe("unknown");
+    expect(inspectJavaScript(changed).findings).toEqual([]);
+  }
 });

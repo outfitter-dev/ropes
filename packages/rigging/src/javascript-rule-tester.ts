@@ -60,10 +60,31 @@ const cases = (
   options: ts.ObjectLiteralExpression,
   key: "valid" | "invalid"
 ): RuleTesterCases => {
-  const value = property(options, key);
-  if (value === undefined) {
+  if (
+    options.properties.some(
+      (item) =>
+        ts.isSpreadAssignment(item) || ts.isComputedPropertyName(item.name)
+    )
+  ) {
+    return { cases: [], status: "unknown" };
+  }
+  const declarations = options.properties.filter(
+    (item) =>
+      !ts.isSpreadAssignment(item) &&
+      (ts.isIdentifier(item.name) ? item.name.text : text(item.name)) === key
+  );
+  if (declarations.length === 0) {
     return { cases: [], status: "missing" };
   }
+  const [declaration] = declarations;
+  if (
+    declarations.length !== 1 ||
+    declaration === undefined ||
+    !ts.isPropertyAssignment(declaration)
+  ) {
+    return { cases: [], status: "unknown" };
+  }
+  const value = declaration.initializer;
   if (!ts.isArrayLiteralExpression(value)) {
     return { cases: [], status: "unknown" };
   }
@@ -115,13 +136,16 @@ export const ruleTesterEvidence = (
         !ts.isPropertyAccessExpression(call.expression) ||
         !ts.isIdentifier(call.expression.expression) ||
         (testers.get(call.expression.expression.text) ?? Infinity) >=
-          call.pos ||
+          call.getStart(source) ||
         call.expression.name.text !== "run"
       ) {
         continue;
       }
       const [name, selectedRule, options] = call.arguments;
-      const object = literalObject(options);
+      const object =
+        options !== undefined && ts.isObjectLiteralExpression(options)
+          ? options
+          : undefined;
       if (
         call.arguments.length !== 3 ||
         text(name) === undefined ||

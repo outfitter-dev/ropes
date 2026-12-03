@@ -1,6 +1,6 @@
 import ts from "typescript-parser";
 
-import { imported, relativeFile, text } from "./javascript-ast.ts";
+import { relativeFile, text } from "./javascript-ast.ts";
 import type { PluginRule } from "./javascript-types.ts";
 import type { SourceFile } from "./types.ts";
 
@@ -34,29 +34,35 @@ const testerIsLocal = (source: ts.SourceFile, name: string) =>
   });
 
 const runtimeConstructor = (source: ts.SourceFile) => {
-  const constructor = imported(source, "oxlint/plugins-dev", "RuleTester");
-  const runtime = source.statements.some((statement) => {
+  let constructor: string | undefined;
+  for (const statement of source.statements) {
     if (
       !ts.isImportDeclaration(statement) ||
       text(statement.moduleSpecifier) !== "oxlint/plugins-dev"
     ) {
-      return false;
+      continue;
     }
     const clause = statement.importClause;
     const bindings = clause?.namedBindings;
-    return (
-      clause?.phaseModifier === undefined &&
-      bindings !== undefined &&
-      ts.isNamedImports(bindings) &&
-      bindings.elements.some(
-        (item) => item.name.text === constructor && !item.isTypeOnly
-      )
-    );
-  });
+    if (
+      clause?.phaseModifier !== undefined ||
+      bindings === undefined ||
+      !ts.isNamedImports(bindings)
+    ) {
+      continue;
+    }
+    constructor = bindings.elements.find(
+      (item) =>
+        !item.isTypeOnly &&
+        (item.propertyName ?? item.name).text === "RuleTester"
+    )?.name.text;
+    if (constructor !== undefined) {
+      break;
+    }
+  }
   let binding: string | undefined;
   if (
     constructor !== undefined &&
-    runtime &&
     localUses(
       source,
       constructor,
