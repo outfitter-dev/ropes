@@ -47,6 +47,7 @@ export const configEnables = (
     return false;
   }
   if (
+    rule.pluginExport === undefined ||
     !record(config) ||
     !Array.isArray(config.jsPlugins) ||
     !config.jsPlugins.includes(rule.pluginExport)

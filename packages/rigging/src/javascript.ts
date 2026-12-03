@@ -25,8 +25,14 @@ export const inspectJavaScript = (
       "Declarations are inspected without executing the plugin, matcher, or consumer tests.",
       "Passing examples are suite-level declarations; they do not demonstrate per-rule coverage.",
     ];
+    if (rule.configuration !== undefined) {
+      limitations.push(
+        "The local plugin configuration is a declaration. Effective enablement, inheritance and file matching have not been established."
+      );
+    }
     result.inspected.push(rule.file.path);
     result.rules.push({
+      configuration: rule.configuration,
       diagnosticStatus: diagnostic.status,
       diagnostics,
       examples,
@@ -36,11 +42,19 @@ export const inspectJavaScript = (
       source: origin,
     });
     if (diagnostic.status === "missing") {
-      result.findings.push({
-        ...origin,
-        message: `Rule ${rule.id} has no discoverable literal diagnostic in its exported create method.`,
-        rule: "rigging/javascript-message",
-      });
+      const message = `Rule ${rule.id} has no discoverable literal diagnostic in its exported create method.`;
+      if (
+        !result.findings.some(
+          (finding) =>
+            finding.path === origin.path && finding.message === message
+        )
+      ) {
+        result.findings.push({
+          ...origin,
+          message,
+          rule: "rigging/javascript-message",
+        });
+      }
     }
     if (diagnostic.status === "unknown") {
       limitations.push(

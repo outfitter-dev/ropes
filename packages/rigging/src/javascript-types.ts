@@ -17,6 +17,7 @@ export interface JavaScriptRuleEvidence {
   id: string;
   source: EvidenceLocation;
   registration: EvidenceLocation;
+  configuration?: EvidenceLocation | undefined;
   diagnostics: EvidenceLocation[];
   diagnosticStatus: "present" | "missing" | "unknown";
   examples: ExampleEvidence[];
@@ -27,7 +28,8 @@ export interface PluginRule {
   id: string;
   file: SourceFile;
   registration: EvidenceLocation;
-  pluginExport: string;
+  configuration?: EvidenceLocation | undefined;
+  pluginExport?: string | undefined;
 }
 
 export interface JavaScriptInspection {
