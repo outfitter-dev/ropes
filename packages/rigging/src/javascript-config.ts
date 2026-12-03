@@ -13,6 +13,21 @@ const level = (value: unknown): unknown => {
   const values: unknown[] = value;
   return values[0];
 };
+const matches = (patterns: unknown, fixture: string) =>
+  Array.isArray(patterns) &&
+  patterns.some((value) => {
+    if (typeof value !== "string") {
+      return false;
+    }
+    let pattern = value;
+    if (value.startsWith("./")) {
+      pattern = value.slice(2);
+    } else if (!value.includes("/")) {
+      pattern = `**/${value}`;
+    }
+    return new Glob(pattern).match(fixture);
+  });
+
 const active = (value: unknown) =>
   value === "error" || value === "warn" || value === 1 || value === 2;
 
@@ -55,10 +70,8 @@ export const configEnables = (
       continue;
     }
     if (
-      override.files.some(
-        (pattern) =>
-          typeof pattern === "string" && new Glob(pattern).match(fixture)
-      )
+      matches(override.files, fixture) &&
+      !matches(override.excludeFiles, fixture)
     ) {
       setting = override.rules[rule.id] ?? setting;
     }

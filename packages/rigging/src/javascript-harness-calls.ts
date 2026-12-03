@@ -55,6 +55,9 @@ const commandArguments = (
     : undefined;
 };
 
+const fixtureOperand = (value: string | undefined): value is string =>
+  value !== undefined && !value.startsWith("-") && value.trim() !== "";
+
 /** Recognize the checked command declaration, including its exact diagnostic guard. */
 export const harnessCall = (
   statement: ts.Statement,
@@ -77,6 +80,9 @@ export const harnessCall = (
   }
   const { args, config } = parsed;
   const options = call.arguments.at(2);
+  if (suite && args.length !== 4) {
+    return undefined;
+  }
   let cwd = options;
   if (
     negative &&
@@ -90,7 +96,7 @@ export const harnessCall = (
   }
   const directory = stringValue(cwd, context);
   const fixture = args.at(-1);
-  if (directory === undefined || fixture === undefined) {
+  if (directory === undefined || !fixtureOperand(fixture)) {
     return undefined;
   }
   if (

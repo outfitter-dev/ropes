@@ -68,13 +68,26 @@ const examplesIn = (
       continue;
     }
     const config = byPath.get(remap(call.config, copies));
-    if (!configEnables(config, rule, call.fixture)) {
+    const generated = path.posix.join(call.directory, call.fixture);
+    const relative = path.posix.relative(
+      path.posix.dirname(call.config),
+      generated
+    );
+    if (!configEnables(config, rule, relative)) {
       continue;
     }
-    const fixture = remap(
-      path.posix.join(call.directory, call.fixture),
-      copies
-    );
+    const fixture = remap(generated, copies);
+    if (
+      path.posix.isAbsolute(fixture) ||
+      fixture === ".." ||
+      fixture.startsWith("../") ||
+      fixture.startsWith("@temporary/")
+    ) {
+      continue;
+    }
+    if (!copies.has(generated) && !byPath.has(fixture)) {
+      continue;
+    }
     examples.push({
       fixture,
       kind: call.kind,

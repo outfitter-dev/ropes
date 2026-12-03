@@ -14,6 +14,18 @@ interface DiagnosticEvidence {
   status: "present" | "missing" | "unknown";
 }
 
+const unresolvedDescriptor = (argument: ts.ObjectLiteralExpression) =>
+  argument.properties.some((item) => {
+    if (ts.isSpreadAssignment(item) || ts.isComputedPropertyName(item.name)) {
+      return true;
+    }
+    const key = ts.isIdentifier(item.name) ? item.name.text : text(item.name);
+    return (
+      key === "messageId" ||
+      (key === "message" && !ts.isPropertyAssignment(item))
+    );
+  });
+
 /** Only direct literal messages in the exported rule's create method count. */
 export const diagnosticEvidence = (rule: PluginRule): DiagnosticEvidence => {
   const source = parseSource(rule.file);
@@ -56,10 +68,7 @@ export const diagnosticEvidence = (rule: PluginRule): DiagnosticEvidence => {
       const [argument] = node.arguments;
       if (argument !== undefined && ts.isObjectLiteralExpression(argument)) {
         const message = property(argument, "message");
-        if (
-          property(argument, "messageId") !== undefined ||
-          argument.properties.some(ts.isSpreadAssignment)
-        ) {
+        if (unresolvedDescriptor(argument)) {
           unknown = true;
           return;
         }
