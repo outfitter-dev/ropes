@@ -1,6 +1,6 @@
 {
   "name": "@ropes/rigging",
-  "version": "0.1.0-canary.0",
+  "version": "0.1.0",
   "description": "Read-only inspection of rule examples, messages, and suppression reasons.",
   "license": "MIT",
   "repository": {
@@ -20,7 +20,7 @@
   },
   "publishConfig": {
     "access": "public",
-    "tag": "canary"
+    "tag": "latest"
   },
   "dependencies": {
     "mdast-util-from-markdown": "2.0.2",

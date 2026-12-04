@@ -16,8 +16,11 @@ const digest = async (file: string) =>
     .update(await Bun.file(file).bytes())
     .digest("hex");
 
-assert.match(manifest.version, /^0\.1\.0-canary\.(?:0|[1-9][0-9]*)$/u);
-assert.equal(manifest.publishConfig.tag, "canary");
+const releaseVersion = String.raw`(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}`;
+const { tag } = manifest.publishConfig;
+const suffix = tag === "canary" ? String.raw`-canary\.(?:0|[1-9][0-9]*)` : "";
+assert.ok(tag === "canary" || tag === "latest");
+assert.match(manifest.version, new RegExp(`^${releaseVersion}${suffix}$`, "u"));
 assert.equal(manifest.publishConfig.access, "public");
 const scratch = await realpath(
   await mkdtemp(path.join(tmpdir(), "rigging-packed-"))

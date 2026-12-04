@@ -2,14 +2,14 @@
 
 Rigging reads repository files to inspect ast-grep rule examples and messages, Oxlint plugin registrations and RuleTester case declarations, expected diagnostic message IDs, and native suppression reasons. The npm candidate requires Bun 1.4.4 or newer. It ships ESM TypeScript source and provides the `rigging` executable and the `@ropes/rigging` import.
 
-The prepared candidate is `@ropes/rigging@0.1.0-canary.0`, intended for the `canary` npm tag. Publication follows approval of the verified archive. Install the supplied candidate tarball in a clean project to try it before publication.
+The prepared candidate is `@ropes/rigging@0.1.0`, intended for the `latest` npm tag. Publication follows approval of the verified archive. Install the supplied candidate tarball in a clean project to try it before publication.
 
 ```sh
 bun add --dev --exact /absolute/path/to/rigging.tgz
 ./node_modules/.bin/rigging /path/to/repository --json
 ```
 
-After publication, replace the archive path with `@ropes/rigging@0.1.0-canary.0` and commit the dependency pin and lockfile. From a source checkout, use `bun run rigging /path/to/repository --json`.
+After publication, replace the archive path with `@ropes/rigging@0.1.0` and commit the dependency pin and lockfile. From a source checkout, use `bun run rigging /path/to/repository --json`.
 
 The public API returns the same report without printing it.
 

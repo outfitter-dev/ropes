@@ -21,7 +21,7 @@
     },
     "packages/cli": {
       "name": "@ropes/cli",
-      "version": "0.1.0-canary.5",
+      "version": "0.1.0",
       "bin": {
         "rope": "./src/cli.ts",
       },
@@ -31,7 +31,7 @@
     },
     "packages/core": {
       "name": "@ropes/core",
-      "version": "0.1.0-canary.5",
+      "version": "0.1.0",
       "dependencies": {
         "@taplo/cli": "0.7.0",
         "@types/semver": "7.8.0",
@@ -41,7 +41,7 @@
     },
     "packages/rigging": {
       "name": "@ropes/rigging",
-      "version": "0.1.0-canary.0",
+      "version": "0.1.0",
       "bin": {
         "rigging": "src/cli.ts",
       },

@@ -1,6 +1,6 @@
 {
   "name": "@ropes/core",
-  "version": "0.1.0-canary.5",
+  "version": "0.1.0",
   "description": "The Ropes policy engine and typed quality operations.",
   "license": "MIT",
   "repository": {
@@ -21,7 +21,7 @@
   },
   "publishConfig": {
     "access": "public",
-    "tag": "canary"
+    "tag": "latest"
   },
   "dependencies": {
     "@taplo/cli": "0.7.0",
