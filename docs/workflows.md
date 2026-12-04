@@ -6,6 +6,8 @@ The gate runs actionlint, zizmor and pinact over `.github/workflows`. Actionlint
 
 Tool versions and platform checksums live in `mise.toml` and `mise.lock`. CI installs them through the pinned mise action before running the same `bun run check` command.
 
+The [merge queue runbook](merge-queue.md) describes the required check on queued commits, recovery from stopped entries, and the ruleset rollback record.
+
 ## Update action pins
 
 Pinact owns the Ropes workflow SHA pins. Run the pinned writer when adopting or updating an action:
