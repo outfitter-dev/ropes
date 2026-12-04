@@ -1,5 +1,7 @@
 name: CI
 on:
+  merge_group:
+    types: [checks_requested]
   pull_request:
   push:
     branches: [main]
@@ -25,8 +27,13 @@ jobs:
       - name: Check the packed Ropes packages
         run: bun run check:packed
       - name: Check and retain the Rigging candidate
-        run: RIGGING_PACKED_OUTPUT="$RUNNER_TEMP/rigging-candidate" bun run check:packed:rigging
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != "merge_group" ]]; then
+            export RIGGING_PACKED_OUTPUT="$RUNNER_TEMP/rigging-candidate"
+          fi
+          bun run check:packed:rigging
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'merge_group'
         with:
           name: rigging-npm-candidate-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rigging-candidate/
