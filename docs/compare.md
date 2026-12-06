@@ -43,6 +43,10 @@ A tool is compared when it can list the files it would check without checking th
 
 A check that is on and whose tool has no such list is named as not compared, under `notCompared` in the JSON report, so a missing comparison is never read as a match. rumdl, Taplo, Lychee, the type check and the shipped rules are in this group today.
 
+The reason `off` comes from the file's own policy, so an `[[overrides]]` entry that switches a check off for a folder is named for the files under it.
+
+A list counts only from a tool `check` would run. When the installed tool does not meet the version the plan asks for, the comparison is incomplete and says why. With `--strict` that is the exact pin.
+
 A check that is off is compared when its tool is installed, and every file the tool reads is reported with the reason `off`. When the tool is not installed either, the repository does not use it and the report leaves it out.
 
 ## Exit codes
@@ -51,6 +55,6 @@ A check that is off is compared when its tool is installed, and every file the t
 | --- | --- |
 | 0 | Every compared tool checks the same files both ways. |
 | 1 | At least one file is checked on one side only. |
-| 2 | A check is on and its tool's own list could not be read, or the run was unusable. |
+| 2 | A check is on and its tool's own list could not be read, the installed tool is not the one `check` would run, or the run was unusable. |
 
 Incomplete takes precedence over a difference, as in [outcomes and exit codes](exit-codes.md).

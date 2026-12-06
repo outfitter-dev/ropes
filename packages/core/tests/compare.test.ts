@@ -17,17 +17,22 @@ interface Asked {
 }
 
 /** A lint adapter whose tool lists `answer` as the files it checks alone. */
-const lint = (answer: Covered): Asked => {
+const lint = (
+  answer: Covered,
+  fake: Parameters<typeof fakeAdapter>[0] = {}
+): Asked => {
   const asked: (readonly string[])[] = [];
   return {
     adapter: {
       ...fakeAdapter({
+        ...fake,
         descriptor: {
           enabledBy: "lint.enabled",
           extensions: [".ts"],
           id: "fake-lint",
           optIn: true,
           tool: "fake-lint",
+          ...fake.descriptor,
         },
       }),
       covers: (_root, paths) => {
@@ -182,6 +187,34 @@ test("an override that switches a check names itself for the files it covers", a
       { path: "src/b.ts", why: "off" },
     ],
   });
+});
+
+test("a check that is on and handed no file still needs its tool's list", async () => {
+  const { adapter } = lint({ ok: false, reason: "fake-lint is not installed" });
+  const config = `pilot = 0\ninclude = ["**/*.md"]\n[lint]\nenabled = true\n`;
+  const { exitCode, report } = await run(config, [adapter]);
+  expect(exitCode).toBe(2);
+  expect(report?.compared).toMatchObject([
+    { reason: "fake-lint is not installed", status: "incomplete" },
+  ]);
+});
+
+test("a tool check would not run as installed is not compared", async () => {
+  const { adapter, asked } = lint(listing("gen/g.ts", "src/a.ts", "src/b.ts"), {
+    descriptor: { tested: "^1.0.0", versionRange: "1.0.0" },
+    probe: () => Promise.resolve({ available: true, version: "1.2.0" }),
+  });
+  const loose = await run(LINT_ON, [adapter]);
+  expect(loose.exitCode).toBe(0);
+  const strict = await run(LINT_ON, [adapter], { strict: true });
+  expect(strict.exitCode).toBe(2);
+  expect(strict.report?.compared).toMatchObject([
+    {
+      reason: "fake-lint 1.2.0 does not satisfy 1.0.0",
+      status: "incomplete",
+    },
+  ]);
+  expect(asked).toHaveLength(1);
 });
 
 test("a file handed to another tool names the delegation", async () => {

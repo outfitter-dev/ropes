@@ -9,6 +9,7 @@ const LINT_ON =
 
 /** A stand-in linter that only knows how to list the files it would lint. */
 const LISTER = `#!/bin/sh
+[ "$1" = "--version" ] && echo "Version: 1.93.0" && exit 0
 [ "$1" = "--debug=files" ] || exit 9
 printf 'src/a.ts\\nsrc/extra.vue\\n'
 `;
