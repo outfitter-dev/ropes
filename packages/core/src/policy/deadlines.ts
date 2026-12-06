@@ -8,6 +8,7 @@ import type {
   PlannedPath,
   PolicyValue,
 } from "../contracts/plan.ts";
+import { toolIds, toolOf } from "./enforcement.ts";
 import { ruleScope } from "./rule-scope.ts";
 
 const deadlineOf = ({ key, value }: PolicyValue): string | undefined =>
@@ -63,17 +64,19 @@ export const resolveDeadlines = (
   const active = scheduled
     ? activeRules(batches, descriptors)
     : new Map<string, Set<string>>();
+  const tools = toolIds(descriptors);
   let nextTransitionAt: string | undefined;
   const resolved = paths.map((entry): PlannedPath => {
-    const rules = active.get(entry.path);
-    if (rules === undefined) {
-      return entry;
-    }
+    const rules = active.get(entry.path) ?? new Set<string>();
+    // A tool's own rule is live wherever the tool has a step.
+    const stepping = new Set(entry.steps.map((step) => step.adapter));
+    const live = (name: string): boolean =>
+      rules.has(name) || stepping.has(toolOf(name, tools) ?? "");
     const policy = entry.policy.map((setting): PolicyValue => {
       const blockingAt = deadlineOf(setting);
       if (
         blockingAt === undefined ||
-        !rules.has(setting.key.slice(ENFORCEMENT_PREFIX.length))
+        !live(setting.key.slice(ENFORCEMENT_PREFIX.length))
       ) {
         return setting;
       }

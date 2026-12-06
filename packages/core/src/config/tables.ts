@@ -54,7 +54,7 @@ export const RuleSwitchSchema = z.strictObject({
     .record(z.string().min(1), EnforcementSettingSchema)
     .optional()
     .describe(
-      "Enforcement for a shipped rule ID: advisory, blocking, or a UTC deadline (YYYY-MM-DD). Unstated rules retain their blocking behavior."
+      "Enforcement for a shipped rule ID, a tool's own rule as <tool>/<rule>, or every rule of a tool as <tool>/*: advisory, blocking, or a UTC deadline (YYYY-MM-DD). Unstated rules retain their blocking behavior."
     ),
 });
 export const OPT_IN = {

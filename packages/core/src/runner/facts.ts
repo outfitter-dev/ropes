@@ -1,4 +1,5 @@
 import type { Adapter } from "../adapters/adapter.ts";
+import { DRIFT_RULE } from "../contracts/enforcement.ts";
 import type {
   Fact,
   FactObservation,
@@ -13,8 +14,6 @@ import { threw, versionProblem } from "./ready.ts";
 
 /** The path a step about the whole workspace is reported under. */
 const WORKSPACE = ".";
-
-export const DRIFT_RULE = "shared-fact";
 
 /** A statement of a fact, and the adapter that reported it, if one did. */
 interface Statement {

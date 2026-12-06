@@ -1,3 +1,4 @@
+import { UNPARSED_RULE } from "../../contracts/enforcement.ts";
 import type { Finding } from "../../contracts/finding.ts";
 
 /**
@@ -19,7 +20,7 @@ const WRITE_ERROR =
 /** The rule a file that needs formatting is reported under. */
 export const UNFORMATTED_RULE = "format";
 /** The rule a file the formatter cannot parse is reported under. */
-export const PARSE_RULE = "syntax";
+export const PARSE_RULE = UNPARSED_RULE;
 
 export type Parsed =
   | {

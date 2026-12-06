@@ -19,7 +19,7 @@ paths = ["packages/ready/**"]
 "config/tsconfig-extends" = "blocking"
 ```
 
-The root setting applies to selected paths unless an ordered override replaces it. The last matching override that states a level wins for that rule. Overrides that omit the level inherit the preceding choice. `explain` includes the effective value and its authored file/key in each path's policy. Unknown shipped rule IDs and levels are config errors.
+The root setting applies to selected paths unless an ordered override replaces it. The last matching override that states a level wins for that rule. Overrides that omit the level inherit the preceding choice. `explain` includes the effective value and its authored file/key in each path's policy. Unknown rule names and levels are config errors.
 
 ```sh
 rope explain packages/trial/tsconfig.json packages/ready/tsconfig.json --json
@@ -27,6 +27,27 @@ rope check packages/trial/tsconfig.json packages/ready/tsconfig.json --json
 ```
 
 The same missing-extends diagnostic remains an error from the engine at both levels. Each explicitly governed finding carries its effective `enforcement.level` and `enforcement.source`. Advisory-only completed checks exit 0 and report the advisory count. A blocking match exits 1. A required tool that cannot run yields exit 2, including when other steps have already reported matches. The step's native `findings` status remains a record of its diagnostics, while the shared result verdict applies enforcement.
+
+## Set a level for a tool's own rule
+
+A finding from a tool names the tool as its `source` and the tool's own rule as its `rule`. Name the two with a slash between them to set a level for that rule. `<tool>/*` sets one level for every rule the tool reports.
+
+```toml
+[lint]
+enabled = true
+
+[rules.enforcement]
+"oxlint/*" = "advisory"
+"oxlint/eslint(no-debugger)" = "blocking"
+"rumdl/MD013" = "2027-02-01"
+"bun-check/TS2322" = "advisory"
+```
+
+Copy both parts from a finding in `rope check --json`. Ropes checks only the tool name, because each tool owns its list of rules, so a misspelled rule matches nothing and changes nothing. A name with an unknown tool is a config error. When more than one setting fits a finding, a shipped rule ID wins, then the tool's named rule, then `<tool>/*`. Overrides and deadlines work as they do for shipped rules. These settings need no pack and no `rules.enabled`; they apply wherever the tool runs.
+
+A tool's level reaches only the tool's own rules. Three kinds of finding stay blocking under it: a `syntax` finding, which means the tool could not parse the file and checked nothing in it; a report Ropes makes about the tool, such as `ropes/fix-conflict` or a shared setting that two configs state differently; and anything from the adapters that keep the Ropes setup, which cannot be named here at all. Naming one of the first two after a tool, as in `"oxlint/syntax"`, is a config error. The type check reports a file that does not parse as `syntax`, with the compiler's code in `nativeRule`, and the editor settings check does the same for a file that is not valid text in its charset. One narrower case can be set: rumdl's `code-block-parse`, where a single code block in a Markdown file did not parse and the rest of the file was still checked.
+
+A repository that starts with many findings can set `<tool>/*` to advisory, see every finding at exit 0, and then move rules to blocking or to a deadline one at a time. Blocking only the findings that are new since a recorded baseline is not available yet.
 
 ## Discover and adopt packs
 

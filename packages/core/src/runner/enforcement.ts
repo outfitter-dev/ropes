@@ -1,6 +1,9 @@
 import {
+  ANY_RULE,
   ENFORCEMENT_PREFIX,
   EnforcementLevelSchema,
+  toolOwned,
+  toolRuleKey,
 } from "../contracts/enforcement.ts";
 import type { Plan } from "../contracts/plan.ts";
 import type { StepResult } from "../contracts/result.ts";
@@ -18,9 +21,19 @@ export const enforce = (
     findings: step.findings.map((finding) => {
       const { enforcement: _previous, ...native } = finding;
       const policy = policies.get(finding.path);
-      const setting = policy?.find(
-        ({ key }) => key === `${ENFORCEMENT_PREFIX}${finding.rule}`
-      );
+      // The most exact name wins: a shipped rule ID, then the tool's own
+      // rule, then every rule of the tool.
+      const setting = [
+        `${ENFORCEMENT_PREFIX}${finding.rule}`,
+        ...(toolOwned(finding.rule)
+          ? [
+              toolRuleKey(finding.source, finding.rule),
+              toolRuleKey(finding.source, ANY_RULE),
+            ]
+          : []),
+      ]
+        .map((name) => policy?.find(({ key }) => key === name))
+        .find((found) => found !== undefined);
       const level = EnforcementLevelSchema.safeParse(setting?.value);
       return setting !== undefined && level.success
         ? {

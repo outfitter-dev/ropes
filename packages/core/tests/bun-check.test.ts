@@ -162,7 +162,7 @@ withEngine(
             outcome.findings.map((finding) => finding.rule),
           ])
         ).toEqual([
-          ["findings", ["TS1109"]],
+          ["findings", ["syntax"]],
           ["findings", ["TS2322"]],
           ["passed", []],
         ]);

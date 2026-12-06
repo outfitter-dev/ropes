@@ -1,5 +1,7 @@
 import path from "node:path";
 
+import { UNPARSED_RULE } from "../../contracts/enforcement.ts";
+import type { Finding } from "../../contracts/finding.ts";
 import type { FileOutcome, StepInput } from "../adapter.ts";
 import { allIncomplete, inChunks } from "../batch.ts";
 import { exec } from "../exec.ts";
@@ -74,6 +76,16 @@ const read = async (
 };
 
 /**
+ * A stopped run reports only what the parser found. Such a finding takes the
+ * shared rule for a file no tool could read, and keeps the compiler's code.
+ */
+const unparsed = (finding: Finding): Finding => ({
+  ...finding,
+  nativeRule: finding.rule,
+  rule: UNPARSED_RULE,
+});
+
+/**
  * Checks the files that exist. The compiler also reads what they import,
  * and an error in a file it was not given is left to the run that is given
  * that file. When a file does not parse, the compiler checks no types at
@@ -91,7 +103,9 @@ const checkPresent = async (
     return allIncomplete({ package: ".", paths, root }, result.reason);
   }
   const judged = paths.map((file): FileOutcome => {
-    const findings = result.located.filter((error) => error.path === file);
+    const findings = result.located
+      .filter((error) => error.path === file)
+      .map((error) => (result.stopped ? unparsed(error) : error));
     return {
       findings,
       path: file,
