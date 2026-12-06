@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { UNPARSED_RULE } from "../../contracts/enforcement.ts";
 import type { Finding } from "../../contracts/finding.ts";
 
 const ID = "oxlint";
@@ -34,7 +35,7 @@ const OutputSchema = z.object({
 });
 
 /** The rule a diagnostic without a `code` is filed under. */
-const PARSE_RULE = "syntax";
+const PARSE_RULE = UNPARSED_RULE;
 
 /** What one run said: how many files it linted, and what it found in each. */
 export type ParsedRun =

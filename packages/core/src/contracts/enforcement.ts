@@ -30,5 +30,14 @@ export const ANY_RULE = "*";
  * The key for a rule of a tool that ships its own rules: the finding's
  * `source`, a slash, and the finding's `rule`, as a report prints them.
  */
+/**
+ * The rule of a finding that says the tool could not parse the file, so the
+ * tool checked nothing in it. Every adapter that reports one uses this id.
+ */
+export const UNPARSED_RULE = "syntax";
+
+/** Rule ids under this prefix are reports Ropes makes, not a tool's rules. */
+export const OWN_RULE_PREFIX = "ropes/";
+
 export const toolRuleKey = (source: string, rule: string): string =>
   `${ENFORCEMENT_PREFIX}${source}/${rule}`;

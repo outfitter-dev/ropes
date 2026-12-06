@@ -8,7 +8,7 @@ import type {
   PlannedPath,
   PolicyValue,
 } from "../contracts/plan.ts";
-import { toolOf } from "./enforcement.ts";
+import { toolIds, toolOf } from "./enforcement.ts";
 import { ruleScope } from "./rule-scope.ts";
 
 const deadlineOf = ({ key, value }: PolicyValue): string | undefined =>
@@ -64,7 +64,7 @@ export const resolveDeadlines = (
   const active = scheduled
     ? activeRules(batches, descriptors)
     : new Map<string, Set<string>>();
-  const tools = new Set(descriptors.map(({ id }) => id));
+  const tools = toolIds(descriptors);
   let nextTransitionAt: string | undefined;
   const resolved = paths.map((entry): PlannedPath => {
     const rules = active.get(entry.path) ?? new Set<string>();

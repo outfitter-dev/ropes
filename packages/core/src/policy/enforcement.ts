@@ -14,6 +14,14 @@ export const toolOf = (
     : undefined;
 };
 
+/** The adapters that run a tool with rules of its own, not the Ropes setup. */
+export const toolIds = (
+  descriptors: readonly AdapterDescriptor[]
+): ReadonlySet<string> =>
+  new Set(
+    descriptors.filter(({ setup }) => setup !== true).map(({ id }) => id)
+  );
+
 /**
  * A typo cannot silently leave the intended rule at its blocking default. A
  * shipped rule is known by its ID. A tool's own rule is named `<tool>/<rule>`,
@@ -28,7 +36,7 @@ export const unknownEnforcement = (
       (packs ?? []).flatMap(({ rules }) => rules)
     )
   );
-  const tools = new Set(descriptors.map(({ id }) => id));
+  const tools = toolIds(descriptors);
   return [config.settings, ...config.overrides.map(({ settings }) => settings)]
     .flat()
     .map(({ key }) => key)
