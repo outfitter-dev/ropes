@@ -41,6 +41,10 @@ export const covers = async (
     .split("\n")
     .map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line))
     .filter((line) => line !== "")
-    .map((line) => path.posix.normalize(line.replaceAll("\\", "/")));
+    .map((line) =>
+      path.posix.normalize(
+        path.sep === "/" ? line : line.replaceAll(path.sep, "/")
+      )
+    );
   return { files: [...new Set(files)].toSorted(), ok: true };
 };

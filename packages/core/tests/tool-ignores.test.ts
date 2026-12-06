@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -179,4 +179,15 @@ test("a kept file git ignores is asked about once it is there", async () => {
     ignored: [{ adapter: "fake-fmt", tool: "fake-fmt" }],
     steps: [],
   });
+});
+
+test("a linked file is not asked about, so its step stays planned", async () => {
+  await Bun.$`git init -q`.cwd(root).quiet();
+  await symlink("src/a.ts", path.join(root, "link.ts"));
+  const { adapter, asked } = formatter(without("link.ts"));
+  const explained = await run("explain", [adapter]);
+  expect(asked.flat()).not.toContain("link.ts");
+  const entry = stepsAt(explained.output, "link.ts");
+  expect(entry?.ignored).toBeUndefined();
+  expect(entry?.steps).toHaveLength(1);
 });

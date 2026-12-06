@@ -1,3 +1,4 @@
+import { lstat } from "node:fs/promises";
 import path from "node:path";
 
 import type { Adapter } from "../adapters/adapter.ts";
@@ -30,13 +31,17 @@ const ignoredBy = async (
   if (covers === undefined || planned.length === 0) {
     return [];
   }
-  // A tool cannot list a file that is not there, so only a file on disk is
-  // asked about. The disk is read, not the walk: a kept file git ignores is
-  // planned too, and the tool may leave it out like any other.
+  // A tool cannot list a file that is not there, so only a plain file on
+  // disk is asked about. The disk is read, not the walk: a kept file git
+  // ignores is planned too. A link is not asked about, since a tool may
+  // list its target and not the link, which says nothing of its ignores.
   const there = await Promise.all(
-    planned.map(({ entry }) =>
-      Bun.file(path.join(plan.root, entry.path)).exists()
-    )
+    planned.map(async ({ entry }) => {
+      const found = await lstat(path.join(plan.root, entry.path)).catch(
+        () => null
+      );
+      return found?.isFile() === true;
+    })
   );
   const mine = planned.filter((_, index) => there[index] === true);
   const [first] = mine;
