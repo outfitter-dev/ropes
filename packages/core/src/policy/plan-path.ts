@@ -20,6 +20,8 @@ export interface PathPlanInput {
   readonly packages: readonly string[];
   /** Actual files, when the command boundary collected them. */
   readonly presentFiles?: ReadonlySet<string>;
+  /** The files a pack adapter's shipped rules read, when it runs no others. */
+  readonly ruleReaders?: ReadonlyMap<string, Matcher>;
   readonly ruleWriters?: ReadonlyMap<string, Matcher>;
   /** Declared support evidence collected at the command boundary. */
   readonly targets?: readonly PackageTarget[];
@@ -121,19 +123,25 @@ const guarded = (
 };
 
 /**
- * Whether a check that policy leaves on reads this kind of file. An adapter
- * that accepts every path, such as the editor's text check, names no kind,
- * so it brings no file in.
+ * Whether a check that policy leaves on reads this file. An adapter that
+ * accepts every path, such as the editor's text check, names no kind, so it
+ * brings no file in. Shipped rules bring in the files they are scoped to,
+ * and a file that is not there is brought in by nothing.
  */
 const isRead = (
   path: string,
   policy: readonly PolicyValue[],
-  descriptors: readonly AdapterDescriptor[]
+  input: PathPlanInput
 ): boolean =>
+  input.presentFiles?.has(path) !== false &&
   stepsFor(
     path,
     policy,
-    descriptors.filter((descriptor) => !descriptor.extensions.includes("*"))
+    input.descriptors.filter(
+      (descriptor) =>
+        !descriptor.extensions.includes("*") &&
+        input.ruleReaders?.get(descriptor.id)?.(path) !== false
+    )
   ).length > 0;
 
 /** Whether an adapter that policy leaves on keeps this exact file. */
@@ -177,7 +185,7 @@ export const planPath = (
     isKept(path, policy, input.descriptors) ||
     scope.included(path) ||
     (input.config.include.source.kind === "default" &&
-      isRead(path, policy, input.descriptors));
+      isRead(path, policy, input));
   if (delegated.length === 0 && protectedBy.length === 0 && !included) {
     return {
       package: inPackage,

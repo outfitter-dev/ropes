@@ -311,3 +311,73 @@ test("an override that switches a check on brings in its files there only", () =
   });
   expect(outside.skipped?.reason).toBe("not-included");
 });
+
+test("with no include, a file that is not there is brought in by nothing", () => {
+  const absent = only("oxfmt.config.ts", {
+    config: unstated,
+    descriptors: source,
+    present: ["src/a.ts"],
+  });
+  expect(absent.skipped?.reason).toBe("not-included");
+  const there = only("src/a.ts", {
+    config: unstated,
+    descriptors: source,
+    present: ["src/a.ts"],
+  });
+  expect(there.steps.map((step) => step.adapter)).toContain("fake-lint");
+});
+
+const packed = describeFake({
+  enabledBy: "rules.enabled",
+  extensions: [".json"],
+  id: "fake-rules",
+  optIn: true,
+  packs: [
+    {
+      about: "Configs.",
+      name: "config",
+      relevant: ["**/tsconfig.json"],
+      rules: ["config/extends"],
+    },
+  ],
+  ruleScopes: { "config/extends": { files: ["**/tsconfig.json"] } },
+  writes: false,
+});
+const packOn: RopesConfig = {
+  ...DEFAULT_CONFIG,
+  file: "rope.toml",
+  rulesPacks: { source: file("rules.packs"), value: ["config"] },
+  settings: [
+    ...DEFAULT_CONFIG.settings,
+    { key: "rules.enabled", source: file("rules.enabled"), value: true },
+  ],
+};
+const repository = ["package.json", "tsconfig.json"];
+
+test("with no include, shipped rules bring in only the files they are scoped to", () => {
+  const descriptors = [packed, everything];
+  const scoped = only("tsconfig.json", {
+    config: packOn,
+    descriptors,
+    present: repository,
+  });
+  expect(scoped.steps.map((step) => step.adapter)).toEqual([
+    "fake-rules",
+    "fake-text",
+  ]);
+  const other = only("package.json", {
+    config: packOn,
+    descriptors,
+    present: repository,
+  });
+  expect(other.skipped?.reason).toBe("not-included");
+});
+
+test("with no include, a repository's own rules bring in every file of their kind", () => {
+  const planned = only("package.json", {
+    config: packOn,
+    descriptors: [{ ...packed, localRules: ["rules"] }, everything],
+    present: repository,
+  });
+  expect(planned.steps.map((step) => step.adapter)).toContain("fake-rules");
+});

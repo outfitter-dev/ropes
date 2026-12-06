@@ -9,7 +9,7 @@ import type { Matcher } from "./glob.ts";
 import { localRules, packStates, rulesOn } from "./packs.ts";
 import { planPath } from "./plan-path.ts";
 import type { PathPlanInput, Scope } from "./plan-path.ts";
-import { rewriteScope } from "./rule-scope.ts";
+import { readScope, rewriteScope } from "./rule-scope.ts";
 
 export interface ResolveInput extends PathPlanInput {
   readonly root: string;
@@ -43,9 +43,16 @@ export const resolvePlan = (given: ResolveInput): Plan => {
       return matches === undefined ? [] : [[descriptor.id, matches]];
     })
   );
+  const ruleReaders = new Map(
+    given.descriptors.flatMap((descriptor): [string, Matcher][] => {
+      const matches = readScope(descriptor, rulesOn(rules, descriptor.id));
+      return matches === undefined ? [] : [[descriptor.id, matches]];
+    })
+  );
   // A pack adapter has no work without active shipped or local rules.
   const input = {
     ...given,
+    ruleReaders,
     ruleWriters,
     ...(given.present === undefined
       ? {}
