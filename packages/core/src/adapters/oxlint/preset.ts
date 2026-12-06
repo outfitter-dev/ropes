@@ -61,5 +61,6 @@ export const oxlintPreset = (
       use: "list it under `extends`",
     }),
     source: new URL("../../../presets/oxlint.ts", import.meta.url),
+    tool: "oxlint",
   });
 };

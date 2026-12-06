@@ -28,6 +28,8 @@ export interface ShippedOptions {
   readonly root: ManagedFile;
   /** The package the preset imports, when it imports one. */
   readonly builtOn?: BuiltOn;
+  /** The tool's own package, which the config that builds on the copy imports. */
+  readonly tool?: string;
   /** The executable the tool starts to run something the preset turns on. */
   readonly engine?: NeedsEngine;
   /** What a first Ropes config is offered, when the repository has a use for it. */
@@ -54,7 +56,7 @@ const withPackage =
   (
     id: string,
     presetPath: string,
-    needs: Pick<ShippedOptions, "builtOn" | "engine">,
+    needs: Pick<ShippedOptions, "builtOn" | "engine" | "tool">,
     run: Adapter["check"]
   ): Adapter["check"] =>
   async (input: StepInput): Promise<readonly FileOutcome[]> => {
@@ -63,7 +65,7 @@ const withPackage =
     if (preset?.status !== "passed" && preset?.status !== "fixed") {
       return outcomes;
     }
-    const { builtOn, engine } = needs;
+    const { builtOn, engine, tool } = needs;
     // A dry run works on a copy, and what is installed is beside the original.
     const installedAt = input.sourceRoot ?? input.root;
     const messages = [
@@ -73,6 +75,9 @@ const withPackage =
             builtOn,
             await installedVersion(builtOn.name, input.root)
           ),
+      tool === undefined || (await installedVersion(tool, input.root)) !== null
+        ? null
+        : `The config that builds on this preset imports \`${tool}\`, which is not installed. Add ${tool} as a dev dependency.`,
       engine === undefined || (await turnedOff(engine, input.root))
         ? null
         : await engineProblem(engine, installedAt),

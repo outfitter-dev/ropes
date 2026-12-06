@@ -69,6 +69,8 @@ test("init writes nothing while the presets it offers lack their packages, and s
     expect(held.exitCode).toBe(1);
     expect(held.stdout).toContain("+++ b/rope.toml");
     expect(held.stdout).toContain("Add ultracite 8.1.1 as a dev dependency.");
+    expect(held.stdout).toContain("Add oxlint as a dev dependency.");
+    expect(held.stdout).toContain("Add oxfmt as a dev dependency.");
     expect(held.stdout).toContain(
       "Nothing was written, because this setup would not end clean."
     );
@@ -138,5 +140,46 @@ test("a file choice carried from an old tool gains the files the offered checks 
     expect(diff).toContain('"docs/**/*.md"');
     expect(diff).toContain('"**/*.ts"');
     expect(diff).not.toContain('"**/*.md"');
+  });
+});
+
+test("init leaves a compiler config alone when its link to the preset is commented out", async () => {
+  const own = {
+    ...SOURCE,
+    ".oxfmtrc.json": "{}\n",
+    ".oxlintrc.json": "{}\n",
+    "tsconfig.json":
+      '{\n  // "extends": "./.ropes/configs/presets/tsconfig.json",\n  "compilerOptions": { "strict": true, "noEmit": true }\n}\n',
+  };
+  await inRepo(own, async (root) => {
+    const applied = await runEntry(cli, ["init", "--yes", "--json"], root);
+    expect(applied.exitCode).toBe(0);
+    const report = FixReportSchema.parse(JSON.parse(applied.stdout));
+    expect(report.changed).not.toContain("tsconfig.json");
+    expect(await Bun.file(path.join(root, "tsconfig.json")).text()).toBe(
+      own["tsconfig.json"]
+    );
+    const config = await Bun.file(path.join(root, "rope.toml")).text();
+    expect(config).toContain("[typescript]\nenabled = true\n");
+    expect(config).not.toContain("[typescript]\nenabled = true\npreset");
+  });
+});
+
+test("init does not take over a formatter config the preset's check does not read", async () => {
+  const own = {
+    ...SOURCE,
+    ".oxlintrc.json": "{}\n",
+    "oxfmt.config.mts":
+      'import preset from "./.ropes/configs/presets/oxfmt.ts";\n\nexport default { ...preset };\n',
+    "tsconfig.json": TSCONFIG,
+  };
+  await inRepo(own, async (root) => {
+    const preview = await runEntry(cli, ["init", "--json"], root);
+    const { changed, diff } = FixReportSchema.parse(JSON.parse(preview.stdout));
+    expect(changed).not.toContain("oxfmt.config.ts");
+    expect(diff).toContain(
+      "+# oxfmt.config.mts is here, so Ropes runs the formatter with it as it stands."
+    );
+    expect(diff).toContain("+[format]\n+enabled = true\n+\n");
   });
 });

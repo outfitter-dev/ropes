@@ -61,5 +61,6 @@ export const oxfmtPreset = (
       use: "spread it into the config",
     }),
     source: new URL("../../../presets/oxfmt.ts", import.meta.url),
+    tool: "oxfmt",
   });
 };

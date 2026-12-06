@@ -15,6 +15,7 @@ import { createCommands } from "../src/commands/registry.ts";
 import { DoctorReportSchema } from "../src/contracts/doctor.ts";
 import { PresetReportSchema } from "../src/contracts/preset.ts";
 import { ResultSchema } from "../src/contracts/result.ts";
+import { installTools } from "./tool-packages.ts";
 
 const commands = createCommands({ adapters: adaptersFor });
 const KEPT = ".ropes/configs/presets/oxlint.ts";
@@ -24,6 +25,7 @@ let root = "";
 beforeEach(async () => {
   root = await realpath(await mkdtemp(path.join(tmpdir(), "ropes-package-")));
   await mkdir(path.join(root, ".git"));
+  await installTools(root);
   await Bun.write(
     path.join(root, "rope.toml"),
     "pilot = 0\n[lint]\npreset = true\n[markdown]\npreset = false\n"
@@ -174,4 +176,22 @@ test("a preview finds a package installed above a nested root, as a real run doe
   expect(await Bun.file(path.join(app, KEPT)).exists()).toBe(false);
   const fixed = await run("doctor", { cwd: app, fix: true });
   expect(fixed.exitCode).toBe(0);
+});
+
+test("a kept preset whose tool is not installed says which package to add", async () => {
+  await install("8.1.1");
+  await rm(path.join(root, "node_modules", "oxlint"), { recursive: true });
+  const fixed = await run("doctor", { fix: true });
+  const { result } = DoctorReportSchema.parse(
+    JSON.parse(fixed.output ?? "null")
+  );
+  expect(fixed.exitCode).toBe(1);
+  expect(
+    result.steps
+      .flatMap((step) => step.findings)
+      .filter((finding) => finding.rule === BUILT_ON_RULE)
+      .map((finding) => finding.message)
+  ).toEqual([
+    "The config that builds on this preset imports `oxlint`, which is not installed. Add oxlint as a dev dependency.",
+  ]);
 });

@@ -8,6 +8,7 @@ import type { CommandRequest } from "../src/commands/command.ts";
 import { createCommands } from "../src/commands/registry.ts";
 import { DoctorReportSchema } from "../src/contracts/doctor.ts";
 import { checkoutAt, fixtureGit } from "./acceptance-repo.ts";
+import { installTools } from "./tool-packages.ts";
 
 const ON =
   "pilot = 0\n[markdown]\npreset = false\n[lint]\npreset = true\n[format]\npreset = true\n[typescript]\npreset = true\n";
@@ -20,6 +21,7 @@ let root = "";
 beforeEach(async () => {
   root = await realpath(await mkdtemp(path.join(tmpdir(), "ropes-roots-")));
   await mkdir(path.join(root, ".git"));
+  await installTools(root);
   await Bun.write(path.join(root, "rope.toml"), ON);
   await Bun.write(
     path.join(root, "node_modules/ultracite/package.json"),

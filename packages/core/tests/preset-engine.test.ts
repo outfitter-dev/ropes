@@ -12,6 +12,7 @@ import type { CommandRequest } from "../src/commands/command.ts";
 import { createCommands } from "../src/commands/registry.ts";
 import { DoctorReportSchema } from "../src/contracts/doctor.ts";
 import { ResultSchema } from "../src/contracts/result.ts";
+import { installTools } from "./tool-packages.ts";
 
 const commands = createCommands({ adapters: adaptersFor });
 const KEPT = ".ropes/configs/presets/oxlint.ts";
@@ -36,6 +37,7 @@ const MISSING =
 beforeEach(async () => {
   root = await realpath(await mkdtemp(path.join(tmpdir(), "ropes-engine-")));
   await mkdir(path.join(root, ".git"));
+  await installTools(root);
   await Bun.write(
     path.join(root, "rope.toml"),
     "pilot = 0\n[lint]\npreset = true\n[markdown]\npreset = false\n"

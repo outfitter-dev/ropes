@@ -8,6 +8,7 @@ import {
   proof,
   runEntry,
 } from "../../core/tests/acceptance-repo.ts";
+import { installTools } from "../../core/tests/tool-packages.ts";
 import manifest from "../package.json" with { type: "json" };
 
 const ROPE = new URL(manifest.bin.rope, new URL("../", import.meta.url));
@@ -62,6 +63,7 @@ proof(
       path.join(main.root, "rope.toml"),
       "pilot = 0\n[lint]\npreset = true\n[format]\npreset = true\n[typescript]\npreset = true\n"
     );
+    await installTools(main.root);
     await Bun.write(
       path.join(main.root, "node_modules/ultracite/package.json"),
       '{"name":"ultracite","version":"8.1.1"}'
