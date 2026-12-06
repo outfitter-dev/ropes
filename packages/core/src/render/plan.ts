@@ -144,7 +144,11 @@ const scopedSteps = (batches: readonly PlanBatch[]): string[] =>
 
 export const toolLine = (status: ToolStatus): string => {
   if (status.problem !== undefined) {
-    return `  ${status.tool}  unavailable: ${status.problem}`;
+    // A tool that was not found states no version, so the line says which
+    // one to install.
+    const needs =
+      status.version === undefined ? ` (needs ${status.versionRange})` : "";
+    return `  ${status.tool}  unavailable: ${status.problem}${needs}`;
   }
   const name = [status.tool, status.version].filter(Boolean).join(" ");
   const line = `  ${name}  available, needs ${status.versionRange}`;

@@ -33,6 +33,8 @@ The lint and formatter presets import from `ultracite`, so the repository needs 
 
 The presets are written for `ultracite` 8.1.1. `rope check` and `rope doctor` report a finding on a kept preset when `ultracite` is not installed, is older than that, or is another major version. A later release of the same major passes. Ropes does not install it, so the finding is not one `doctor --fix` can clear: install the version the message names.
 
+The lint preset also turns on type-aware rules, which Oxlint runs through a separate engine it does not ship: `tsrs`, or `oxlint-tsgolint`. Without one, lint cannot start and `rope check` is incomplete. `rope check` and `rope doctor` report a finding on the kept lint preset when neither is installed, and the message names the package and version to add. Any installed version of either passes, since which release serves is between Oxlint and the engine.
+
 ## Extend them
 
 The root configs stay the repository's own, and each must build on its preset while the preset is on. `rope check` and `rope doctor` report one that does not.

@@ -1,6 +1,11 @@
 import type { Adapter, FileOutcome, StepInput } from "./adapter.ts";
-import { BUILT_ON_RULE, builtOnProblem, installedVersion } from "./built-on.ts";
-import type { BuiltOn } from "./built-on.ts";
+import {
+  BUILT_ON_RULE,
+  builtOnProblem,
+  installedVersion,
+  oneOfProblem,
+} from "./built-on.ts";
+import type { BuiltOn, NeedsOneOf } from "./built-on.ts";
 import { managedAdapter } from "./managed.ts";
 import type { ManagedFile } from "./managed.ts";
 import { shippedText } from "./shipped-text.ts";
@@ -24,6 +29,8 @@ export interface ShippedOptions {
   readonly root: ManagedFile;
   /** The package the preset imports, when it imports one. */
   readonly builtOn?: BuiltOn;
+  /** Packages of which the preset needs any one to run what it turns on. */
+  readonly engine?: NeedsOneOf;
 }
 
 /** The lines that say whose the copy is, in the file's own comment form. */
@@ -45,7 +52,7 @@ const withPackage =
   (
     id: string,
     presetPath: string,
-    needs: BuiltOn,
+    needs: Pick<ShippedOptions, "builtOn" | "engine">,
     run: Adapter["check"]
   ): Adapter["check"] =>
   async (input: StepInput): Promise<readonly FileOutcome[]> => {
@@ -54,24 +61,30 @@ const withPackage =
     if (preset?.status !== "passed" && preset?.status !== "fixed") {
       return outcomes;
     }
-    const found = await installedVersion(needs.name, input.root);
-    const message = builtOnProblem(needs, found);
-    return message === null
+    const { builtOn, engine } = needs;
+    const version = (name: string) => installedVersion(name, input.root);
+    const messages = [
+      builtOn === undefined
+        ? null
+        : builtOnProblem(builtOn, await version(builtOn.name)),
+      engine === undefined
+        ? null
+        : oneOfProblem(engine, await Promise.all(engine.names.map(version))),
+    ].filter((message) => message !== null);
+    return messages.length === 0
       ? outcomes
       : outcomes.map((outcome) =>
           outcome === preset
             ? {
-                findings: [
-                  {
-                    fixable: false,
-                    message,
-                    path: outcome.path,
-                    range: { start: { column: 1, line: 1 } },
-                    rule: BUILT_ON_RULE,
-                    severity: "error",
-                    source: id,
-                  },
-                ],
+                findings: messages.map((message) => ({
+                  fixable: false,
+                  message,
+                  path: outcome.path,
+                  range: { start: { column: 1, line: 1 } },
+                  rule: BUILT_ON_RULE,
+                  severity: "error" as const,
+                  source: id,
+                })),
                 path: outcome.path,
                 status: "findings",
               }
@@ -102,12 +115,11 @@ export const shippedPreset = (options: ShippedOptions): Adapter => {
     optIn: true,
     preset: options.preset,
   });
-  const { builtOn } = options;
-  return builtOn === undefined
+  return options.builtOn === undefined && options.engine === undefined
     ? kept
     : {
         ...kept,
-        check: withPackage(options.id, options.path, builtOn, kept.check),
-        fix: withPackage(options.id, options.path, builtOn, kept.fix),
+        check: withPackage(options.id, options.path, options, kept.check),
+        fix: withPackage(options.id, options.path, options, kept.fix),
       };
 };

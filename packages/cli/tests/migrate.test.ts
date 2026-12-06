@@ -66,6 +66,10 @@ proof(
       path.join(main.root, "node_modules/ultracite/package.json"),
       '{"name":"ultracite","version":"8.1.1"}'
     );
+    await Bun.write(
+      path.join(main.root, "node_modules/tsrs/package.json"),
+      '{"name":"tsrs","version":"7.1.0"}'
+    );
     const setup = await main.rope(["doctor", "--fix"]);
     expect(setup.exitCode).toBe(0);
     const references = [

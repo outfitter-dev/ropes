@@ -84,6 +84,7 @@ test("adding a preset that is off says which setting switches it on", async () =
 test("an update that names no preset passes over the ones that are off", async () => {
   await config("[lint]\npreset = true\n");
   await install("ultracite", "8.1.1");
+  await install("tsrs", "7.1.0");
   const updated = await run("preset", { action: "update" });
   expect(updated.exitCode).toBe(0);
   expect(await exists("oxlint.ts")).toBe(true);
@@ -98,6 +99,7 @@ test("an update that names no preset passes over the ones that are off", async (
 test("a preset the config asks for is written with a header, then current", async () => {
   await config(ON);
   await install("ultracite", "8.1.1");
+  await install("tsrs", "7.1.0");
   const before = await run("check");
   expect(before.exitCode).toBe(1);
   const fixed = await run("doctor", { fix: true });
