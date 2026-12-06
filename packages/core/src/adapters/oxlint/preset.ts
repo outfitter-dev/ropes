@@ -1,7 +1,7 @@
 import { LEGACY_MANAGED_DIR } from "../../contracts/managed-config.ts";
 import type { ManagedDir } from "../../contracts/managed-config.ts";
 import type { Adapter } from "../adapter.ts";
-import type { NeedsOneOf } from "../built-on.ts";
+import type { NeedsEngine } from "../engine.ts";
 import { PRESET_BASE } from "../preset-base.ts";
 import { moduleRoot } from "../root-module.ts";
 import { shippedPreset } from "../shipped.ts";
@@ -14,12 +14,16 @@ export const ROOT_PATH = "oxlint.config.ts";
 
 /**
  * The preset turns on type-aware rules, which Oxlint runs through a
- * separate engine it does not ship. Without one, lint cannot start.
+ * separate engine it does not ship. Without one, lint cannot start. Oxlint
+ * looks for the engine as a command, so that is what is looked for here,
+ * and a root config that sets `typeAware: false` needs none.
  */
-export const TYPE_AWARE: NeedsOneOf = {
+export const TYPE_AWARE: NeedsEngine = {
+  commands: ["tsrs-lint", "tsgolint"],
   install: "tsrs 7.1.0-beta.tsrs3",
-  names: ["tsrs", "oxlint-tsgolint"],
+  override: "OXLINT_TSGOLINT_PATH",
   purpose: "type-aware lint rules",
+  unless: { path: ROOT_PATH, setting: /\btypeAware["']?\s*:\s*false\b/u },
 };
 
 /**

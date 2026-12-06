@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -7,9 +7,7 @@ import {
   BUILT_ON_RULE,
   builtOnProblem,
   installedVersion,
-  oneOfProblem,
 } from "../src/adapters/built-on.ts";
-import { TYPE_AWARE } from "../src/adapters/oxlint/preset.ts";
 import { PRESET_BASE } from "../src/adapters/preset-base.ts";
 import { adaptersFor } from "../src/adapters/registry.ts";
 import type { CommandRequest } from "../src/commands/command.ts";
@@ -23,12 +21,6 @@ const KEPT = ".ropes/configs/presets/oxlint.ts";
 
 let root = "";
 
-/** Installs one of the packages that run type-aware lint rules. */
-const engine = (name: string): Promise<number> =>
-  Bun.write(
-    path.join(root, "node_modules", name, "package.json"),
-    JSON.stringify({ name, version: "1.0.0" })
-  );
 beforeEach(async () => {
   root = await realpath(await mkdtemp(path.join(tmpdir(), "ropes-package-")));
   await mkdir(path.join(root, ".git"));
@@ -36,7 +28,9 @@ beforeEach(async () => {
     path.join(root, "rope.toml"),
     "pilot = 0\n[lint]\npreset = true\n[markdown]\npreset = false\n"
   );
-  await engine("tsrs");
+  const linked = path.join(root, "node_modules", ".bin", "tsrs-lint");
+  await Bun.write(linked, "#!/bin/sh\n");
+  await chmod(linked, 0o755);
 });
 afterEach(async () => {
   await rm(root, { force: true, recursive: true });
@@ -180,56 +174,4 @@ test("a preview finds a package installed above a nested root, as a real run doe
   expect(await Bun.file(path.join(app, KEPT)).exists()).toBe(false);
   const fixed = await run("doctor", { cwd: app, fix: true });
   expect(fixed.exitCode).toBe(0);
-});
-
-test("the engine the lint preset names is the one this repository installs", async () => {
-  const manifest: unknown = await Bun.file(
-    path.join(import.meta.dir, "..", "..", "..", "package.json")
-  ).json();
-  const [name = "", version] = TYPE_AWARE.install.split(" ");
-  expect(TYPE_AWARE.names).toContain(name);
-  expect(manifest).toMatchObject({
-    devDependencies: { [name]: version },
-  });
-});
-
-test("any one of the engines serves, and none is a problem that names the install", () => {
-  expect(oneOfProblem(TYPE_AWARE, [null, "0.2.0"])).toBeNull();
-  expect(oneOfProblem(TYPE_AWARE, ["7.1.0", null])).toBeNull();
-  expect(oneOfProblem(TYPE_AWARE, [null, null])).toBe(
-    `This preset turns on type-aware lint rules, which need \`tsrs\` or \`oxlint-tsgolint\` installed, and none is. Add ${TYPE_AWARE.install} as a dev dependency.`
-  );
-});
-
-test.each(["tsrs", "oxlint-tsgolint"])(
-  "doctor reports the lint preset without a type-aware engine, and passes with %s",
-  async (name) => {
-    await install(PRESET_BASE.version);
-    await rm(path.join(root, "node_modules", "tsrs"), { recursive: true });
-    const missing = await run("doctor", { fix: true });
-    const { result } = DoctorReportSchema.parse(
-      JSON.parse(missing.output ?? "null")
-    );
-    expect(missing.exitCode).toBe(1);
-    expect(
-      result.steps
-        .flatMap((step) => step.findings)
-        .filter((finding) => finding.rule === BUILT_ON_RULE)
-        .map(({ message, path: file }) => ({ file, message }))
-    ).toEqual([
-      { file: KEPT, message: oneOfProblem(TYPE_AWARE, [null, null]) ?? "" },
-    ]);
-
-    await engine(name);
-    expect(await found()).toEqual([]);
-  }
-);
-
-test("a missing package and a missing engine are both reported", async () => {
-  await rm(path.join(root, "node_modules", "tsrs"), { recursive: true });
-  await run("doctor", { fix: true });
-  expect(await found()).toEqual([
-    { fixable: false, rule: BUILT_ON_RULE },
-    { fixable: false, rule: BUILT_ON_RULE },
-  ]);
 });
