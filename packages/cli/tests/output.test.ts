@@ -10,6 +10,7 @@ test("control and formatting characters print as escapes; layout stays", () => {
   );
   expect(printable("one\n\ttwo é 日本")).toBe("one\n\ttwo é 日本");
   expect(printable("x\u{E0001}y")).toBe("x\\udb40\\udc01y");
+  expect(printable("+a\r\n+b\rc\r")).toBe("+a\r\n+b\\u000dc\\u000d");
 });
 
 test("escaped JSON output still parses to the original text", () => {
