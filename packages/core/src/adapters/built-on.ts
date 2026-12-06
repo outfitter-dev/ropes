@@ -74,29 +74,3 @@ export const builtOnProblem = (
     ? null
     : `This preset was written for ${name} ${version}, and ${found} is installed. Install ${version}, or a later release of the same major version.`;
 };
-
-/** Packages of which a preset needs any one installed, to run what it turns on. */
-export interface NeedsOneOf {
-  /** The package names that serve, the preferred one first. */
-  readonly names: readonly string[];
-  /** What the preset turns on that needs one, as the object of "turns on". */
-  readonly purpose: string;
-  /** The package and version to add when none is there. */
-  readonly install: string;
-}
-
-/**
- * What is wrong when a preset needs one of several packages, or null when
- * one is installed. Which release serves is the tool's own business, so any
- * installed version counts.
- */
-export const oneOfProblem = (
-  needs: NeedsOneOf,
-  found: readonly (string | null)[]
-): string | null => {
-  if (found.some((version) => version !== null)) {
-    return null;
-  }
-  const names = needs.names.map((name) => `\`${name}\``).join(" or ");
-  return `This preset turns on ${needs.purpose}, which need ${names} installed, and none is. Add ${needs.install} as a dev dependency.`;
-};

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -26,9 +26,10 @@ beforeEach(async () => {
     JSON.stringify({ name: "ultracite", version: "8.1.1" })
   );
   await Bun.write(
-    path.join(root, "node_modules/tsrs/package.json"),
-    JSON.stringify({ name: "tsrs", version: "7.1.0" })
+    path.join(root, "node_modules/.bin/tsrs-lint"),
+    "#!/bin/sh\n"
   );
+  await chmod(path.join(root, "node_modules/.bin/tsrs-lint"), 0o755);
 });
 afterEach(async () => {
   await rm(root, { force: true, recursive: true });

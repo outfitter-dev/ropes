@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { rm } from "node:fs/promises";
+import { chmod, rm } from "node:fs/promises";
 import path from "node:path";
 
 import {
@@ -67,9 +67,10 @@ proof(
       '{"name":"ultracite","version":"8.1.1"}'
     );
     await Bun.write(
-      path.join(main.root, "node_modules/tsrs/package.json"),
-      '{"name":"tsrs","version":"7.1.0"}'
+      path.join(main.root, "node_modules/.bin/tsrs-lint"),
+      "#!/bin/sh\n"
     );
+    await chmod(path.join(main.root, "node_modules/.bin/tsrs-lint"), 0o755);
     const setup = await main.rope(["doctor", "--fix"]);
     expect(setup.exitCode).toBe(0);
     const references = [

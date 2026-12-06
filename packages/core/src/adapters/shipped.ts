@@ -1,11 +1,8 @@
 import type { Adapter, FileOutcome, StepInput } from "./adapter.ts";
-import {
-  BUILT_ON_RULE,
-  builtOnProblem,
-  installedVersion,
-  oneOfProblem,
-} from "./built-on.ts";
-import type { BuiltOn, NeedsOneOf } from "./built-on.ts";
+import { BUILT_ON_RULE, builtOnProblem, installedVersion } from "./built-on.ts";
+import type { BuiltOn } from "./built-on.ts";
+import { engineProblem, turnedOff } from "./engine.ts";
+import type { NeedsEngine } from "./engine.ts";
 import { managedAdapter } from "./managed.ts";
 import type { ManagedFile } from "./managed.ts";
 import { shippedText } from "./shipped-text.ts";
@@ -29,8 +26,8 @@ export interface ShippedOptions {
   readonly root: ManagedFile;
   /** The package the preset imports, when it imports one. */
   readonly builtOn?: BuiltOn;
-  /** Packages of which the preset needs any one to run what it turns on. */
-  readonly engine?: NeedsOneOf;
+  /** The executable the tool starts to run something the preset turns on. */
+  readonly engine?: NeedsEngine;
 }
 
 /** The lines that say whose the copy is, in the file's own comment form. */
@@ -45,7 +42,8 @@ export const shippedHeader = (comment: string): string =>
 /**
  * Adds a finding to the kept preset when the package
  * the preset imports is missing or is not a version the preset can count
- * on. A file that still differs says so first. Ropes installs no package,
+ * on, or when the tool would find no engine for what the preset turns on.
+ * A file that still differs says so first. Ropes installs no package,
  * so the finding is never fixable.
  */
 const withPackage =
@@ -62,14 +60,18 @@ const withPackage =
       return outcomes;
     }
     const { builtOn, engine } = needs;
-    const version = (name: string) => installedVersion(name, input.root);
+    // A dry run works on a copy, and what is installed is beside the original.
+    const installedAt = input.sourceRoot ?? input.root;
     const messages = [
       builtOn === undefined
         ? null
-        : builtOnProblem(builtOn, await version(builtOn.name)),
-      engine === undefined
+        : builtOnProblem(
+            builtOn,
+            await installedVersion(builtOn.name, input.root)
+          ),
+      engine === undefined || (await turnedOff(engine, input.root))
         ? null
-        : oneOfProblem(engine, await Promise.all(engine.names.map(version))),
+        : await engineProblem(engine, installedAt),
     ].filter((message) => message !== null);
     return messages.length === 0
       ? outcomes

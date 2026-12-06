@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -44,6 +44,13 @@ const install = (name: string, version: string): Promise<number> =>
     JSON.stringify({ name, version })
   );
 
+/** Links the command that runs type-aware lint rules. */
+const engine = async (): Promise<void> => {
+  const file = path.join(root, "node_modules/.bin/tsrs-lint");
+  await Bun.write(file, "#!/bin/sh\n");
+  await chmod(file, 0o755);
+};
+
 const exists = (file: string): Promise<boolean> =>
   Bun.file(path.join(root, PRESETS, file)).exists();
 
@@ -84,7 +91,7 @@ test("adding a preset that is off says which setting switches it on", async () =
 test("an update that names no preset passes over the ones that are off", async () => {
   await config("[lint]\npreset = true\n");
   await install("ultracite", "8.1.1");
-  await install("tsrs", "7.1.0");
+  await engine();
   const updated = await run("preset", { action: "update" });
   expect(updated.exitCode).toBe(0);
   expect(await exists("oxlint.ts")).toBe(true);
@@ -99,7 +106,7 @@ test("an update that names no preset passes over the ones that are off", async (
 test("a preset the config asks for is written with a header, then current", async () => {
   await config(ON);
   await install("ultracite", "8.1.1");
-  await install("tsrs", "7.1.0");
+  await engine();
   const before = await run("check");
   expect(before.exitCode).toBe(1);
   const fixed = await run("doctor", { fix: true });
