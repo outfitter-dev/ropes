@@ -19,6 +19,8 @@ import { collectPreviewInputs } from "./preview-inputs.ts";
 import { CopyError, withCopy } from "./scratch.ts";
 import { setupLinkProblem } from "./setup-links.ts";
 import { prepareSetup } from "./setup.ts";
+import { toolIgnores } from "./tool-ignores.ts";
+import type { AskTools } from "./tool-ignores.ts";
 
 /** `fix` writes the repository's files, and `doctor` the Ropes setup. */
 export type WriteMode = "doctor" | "fix" | "init";
@@ -146,9 +148,10 @@ export const writePlan = async (
 export const runWrite = async (
   request: FixRequest,
   deps: CommandDeps,
-  options: Omit<WriteOptions, "dryRun">
+  options: Omit<WriteOptions, "dryRun">,
+  askTools?: AskTools
 ): Promise<FixRun> => {
-  const prepared = await prepare(request, deps);
+  const prepared = await prepare(request, deps, false, undefined, askTools);
   return prepared.ok
     ? await writePlan(prepared.value, {
         ...options,
@@ -201,7 +204,7 @@ export const runFix = async (
 ): Promise<FixRun> =>
   request.at === undefined
     ? ((await brokenSetup(request, deps)) ??
-      (await runWrite(request, deps, { mode: "fix" })))
+      (await runWrite(request, deps, { mode: "fix" }, toolIgnores)))
     : {
         error: "An explicit evaluation time is only for explain and check.",
         ok: false,

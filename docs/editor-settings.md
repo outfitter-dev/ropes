@@ -36,7 +36,7 @@ Findings name the editor setting, such as `indent_style` or `final_newline`, and
 
 The declared charset selects strict decoding for UTF-8, UTF-8 with a BOM, UTF-16LE, UTF-16BE or Latin-1. Conflicting or missing required BOMs and invalid declared encodings are charset findings. Without a declared charset, a BOM selects UTF-16 or UTF-8, otherwise text must decode as UTF-8. Undecodable input and binary control characters make the check incomplete. The checker validates compatibility with the declared encoding and performs no heuristic charset detection. Use the ordinary include and exclude policy to scope selected text.
 
-`check` and `fix` report these findings without repairing files. A formatter that ignores a selected file remains incomplete through its existing coverage check. Disable that formatter for the path through a policy override to select the editor fallback.
+`check` and `fix` report these findings without repairing files. A formatter that ignores a selected file gets no step for it, and the editor fallback does not take its place. Disable that formatter for the path through a policy override to select the editor fallback.
 
 ## Who writes the file
 

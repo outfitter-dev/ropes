@@ -17,7 +17,7 @@ Omit paths to compare the workspace. Named paths narrow both sides: the tool is 
 For each tool, the report gives the number of files both sides check and two lists.
 
 - Files only the tool checks on its own. Each comes with the reason Ropes leaves it out.
-- Files only Ropes hands to the tool. The tool's own ignore settings leave these out when it runs by itself.
+- Files only Ropes hands to the tool. The tool takes these when Ropes names them, and does not find them when it walks the repository by itself.
 
 | Reason | Meaning | What to change |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ For each tool, the report gives the number of files both sides check and two lis
 | `no-step` | Ropes plans the file and gives it to other checks only. | See `rope explain <file>`. |
 | `unseen` | Ropes does not find the file, as with a file version control ignores. | Stop ignoring the file, or leave it unchecked. |
 
-A file that only Ropes hands to the tool usually means the tool's own config ignores it. Add the same paths to `exclude` in the Ropes config to keep the two the same.
+A file the tool's own config ignores is on neither list. Ropes plans no step of that tool for it, and `rope explain <file>` says so. See [a tool's own ignore settings](selection.md#a-tools-own-ignore-settings). A file that only Ropes hands to the tool is one the tool's own walk skips, such as a file in a folder whose name starts with a dot.
 
 Plain output shows the first 20 paths of each list. `--json` prints every path. `rope schema compare` prints the JSON Schema of the report.
 

@@ -16,10 +16,15 @@ interface Asked {
   readonly asked: (readonly string[])[];
 }
 
-/** A lint adapter whose tool lists `answer` as the files it checks alone. */
+/**
+ * A lint adapter whose tool lists `answer` as the files it checks alone.
+ * With `takesNamed`, it takes every file named to it outright, as the plan
+ * names them, so only its own walk leaves a file out.
+ */
 const lint = (
   answer: Covered,
-  fake: Parameters<typeof fakeAdapter>[0] = {}
+  fake: Parameters<typeof fakeAdapter>[0] = {},
+  takesNamed = false
 ): Asked => {
   const asked: (readonly string[])[] = [];
   return {
@@ -37,7 +42,11 @@ const lint = (
       }),
       covers: (_root, paths) => {
         asked.push(paths);
-        return Promise.resolve(answer);
+        const files =
+          paths.length > 0 && paths.every((file) => file.endsWith(".ts"));
+        return Promise.resolve(
+          takesNamed && files ? { files: paths, ok: true } : answer
+        );
       },
     },
     asked,
@@ -99,7 +108,9 @@ test("the same files both ways is clean", async () => {
       toolOnly: [],
     },
   ]);
-  expect(asked).toEqual([[]]);
+  // The plan asks about the files it would hand over, then compare asks
+  // what the tool finds on its own.
+  expect(asked).toEqual([["gen/g.ts", "src/a.ts", "src/b.ts"], []]);
   const plain = await run(LINT_ON, [adapter], { json: false });
   expect(plain.output).toBe(
     "fake-lint: Ropes and fake-lint on its own check the same 3 files."
@@ -108,7 +119,9 @@ test("the same files both ways is clean", async () => {
 
 test("a difference names each file, the side that checks it and the setting", async () => {
   const { adapter } = lint(
-    listing("gen/g.ts", "node_modules/dep/d.ts", "src/a.ts")
+    listing("gen/g.ts", "node_modules/dep/d.ts", "src/a.ts"),
+    {},
+    true
   );
   const config = `pilot = 0\nexclude = ["gen/**"]\n[lint]\nenabled = true\n`;
   const { exitCode, report } = await run(config, [adapter]);
@@ -236,7 +249,8 @@ test("a tool check would not run as installed is not compared", async () => {
       status: "incomplete",
     },
   ]);
-  expect(asked).toHaveLength(1);
+  // Only the loose run asked: once for the plan and once to compare.
+  expect(asked).toHaveLength(2);
 });
 
 test("a file handed to another tool names the delegation", async () => {
@@ -300,5 +314,5 @@ test("named paths narrow both sides, and no check runs", async () => {
   });
   expect(exitCode).toBe(0);
   expect(report?.compared).toMatchObject([{ both: 2, status: "same" }]);
-  expect(asked).toEqual([["src"]]);
+  expect(asked).toEqual([["src/a.ts", "src/b.ts"], ["src"]]);
 });

@@ -8,6 +8,7 @@ import { compileGlobs } from "../../policy/glob.ts";
 import { runPlan } from "../../runner/run.ts";
 import { prepare } from "../prepare.ts";
 import type { CommandDeps } from "../prepare.ts";
+import { toolIgnores } from "../tool-ignores.ts";
 import { materialize } from "./git.ts";
 import type { Entry } from "./git.ts";
 
@@ -77,7 +78,10 @@ export const scanCleanup = async (
   await materialize(options.cwd, input.entries, options.destination);
   const prepared = await prepare(
     { at: options.at, cwd: options.destination, paths: [], strict: true },
-    deps
+    deps,
+    false,
+    undefined,
+    toolIgnores
   );
   if (!prepared.ok) {
     throw new Error(prepared.error);

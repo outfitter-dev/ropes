@@ -6,6 +6,7 @@ import type { PackageTarget } from "../contracts/targets.ts";
 import { inRunOrder, packageOf, toStep } from "./batches.ts";
 import { delegatedAdapter, protectedAt } from "./delegates.ts";
 import type { Matcher } from "./glob.ts";
+import { withoutIgnored } from "./ignored.ts";
 import { targetSteps } from "./targets.ts";
 
 export interface PathPlanInput {
@@ -13,6 +14,8 @@ export interface PathPlanInput {
   readonly config: RopesConfig;
   /** In execution order. */
   readonly descriptors: readonly AdapterDescriptor[];
+  /** By adapter id, the files its own tool said it leaves out. */
+  readonly ignored?: ReadonlyMap<string, ReadonlySet<string>>;
   /**
    * Root-relative directories that are packages. A file belongs to the
    * nearest one above it, or to the workspace when there is none.
@@ -195,7 +198,7 @@ export const planPath = (
       steps: [],
     };
   }
-  const candidates = guarded(
+  const wanted = guarded(
     path,
     stepsFor(
       path,
@@ -217,6 +220,11 @@ export const planPath = (
     })),
     input.descriptors
   );
+  const { ignored, kept: candidates } = withoutIgnored(
+    path,
+    wanted,
+    input.ignored
+  );
   const { steps, targets } = targetSteps(
     candidates,
     input.descriptors,
@@ -231,6 +239,7 @@ export const planPath = (
   return {
     ...(layer === undefined ? {} : { layer }),
     ...(delegated.length === 0 ? {} : { delegated }),
+    ...(ignored.length === 0 ? {} : { ignored }),
     ...(protectedBy.length === 0 ? {} : { protected: protectedBy }),
     package: inPackage,
     path,

@@ -104,6 +104,15 @@ export const SkippedSchema = z
 export type Skipped = z.infer<typeof SkippedSchema>;
 
 /**
+ * A check whose own tool leaves the file out, by its ignore settings or its
+ * config. Policy leaves the check on, and nothing of it runs on the file.
+ */
+export const IgnoredSchema = z
+  .object({ adapter: z.string().min(1), tool: z.string().min(1) })
+  .readonly();
+export type Ignored = z.infer<typeof IgnoredSchema>;
+
+/**
  * One start of an engine for a set of selected files. The batches are
  * what `check` and `fix` run, in this order.
  */
@@ -133,6 +142,8 @@ export const PlannedPathSchema = z
   .object({
     /** Domains delegated to external owners. These have no Ropes verdict. */
     delegated: z.array(DelegatedSchema).min(1).readonly().optional(),
+    /** Checks left on by policy whose own tool leaves this file out. */
+    ignored: z.array(IgnoredSchema).min(1).readonly().optional(),
     /** Present for a file that is one layer of a tool's config. */
     layer: LayerSchema.optional(),
     /** The package the file is checked with. `.` is the workspace itself. */
