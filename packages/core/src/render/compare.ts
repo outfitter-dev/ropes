@@ -28,6 +28,9 @@ const why = (entry: ToolOnly): string => {
         ? `the check is off: ${setting(entry, "enabled")}`
         : "the check is off";
     }
+    case "delegated": {
+      return `${setting(entry, "delegates")} hands it to another tool`;
+    }
     case "no-step": {
       return "Ropes plans it without this check";
     }
@@ -47,19 +50,23 @@ const listed = (lines: readonly string[]): string[] => [
     : []),
 ];
 
+/** Two checks can drive one tool, so the check is named beside it. */
+const label = ({ adapter, tool }: ComparedTool): string =>
+  adapter === tool ? tool : `${tool} (${adapter})`;
+
 const one = (tool: ComparedTool): string[] => {
   if (tool.status === "incomplete") {
     return [
-      `${tool.tool}: not compared, because its own file list could not be read: ${tool.reason ?? "no reason given"}.`,
+      `${label(tool)}: not compared, because its own file list could not be read: ${tool.reason ?? "no reason given"}.`,
     ];
   }
   if (tool.status === "same") {
     return [
-      `${tool.tool}: Ropes and ${tool.tool} on its own check the same ${files(tool.both)}.`,
+      `${label(tool)}: Ropes and ${tool.tool} on its own check the same ${files(tool.both)}.`,
     ];
   }
   return [
-    `${tool.tool}: ${files(tool.both)} checked both ways.`,
+    `${label(tool)}: ${files(tool.both)} checked both ways.`,
     ...(tool.toolOnly.length === 0
       ? []
       : [

@@ -155,6 +155,24 @@ test("a check that is off is the reason for every file its tool reads", async ()
   ]);
 });
 
+test("a file handed to another tool names the delegation", async () => {
+  const { adapter } = lint(listing("gen/g.ts", "src/a.ts", "src/b.ts"));
+  const config = `${LINT_ON}[delegates.other]\ndomains = ["lint"]\npaths = ["gen/**"]\n`;
+  const { exitCode, report } = await run(config, [adapter]);
+  expect(exitCode).toBe(1);
+  expect(report?.compared[0]?.toolOnly).toEqual([
+    {
+      path: "gen/g.ts",
+      source: { file: "rope.toml", key: "delegates.other", kind: "file" },
+      why: "delegated",
+    },
+  ]);
+  const plain = await run(config, [adapter], { json: false });
+  expect(plain.output).toContain(
+    "gen/g.ts  (`delegates.other` in rope.toml hands it to another tool)"
+  );
+});
+
 test("an unread list is incomplete for a check that is on, and left out for one that is off", async () => {
   const { adapter } = lint({ ok: false, reason: "fake-lint is not installed" });
   const on = await run(LINT_ON, [adapter]);

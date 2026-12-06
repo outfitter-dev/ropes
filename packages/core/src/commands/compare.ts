@@ -44,7 +44,13 @@ const leftOut = (
     const { reason, source } = entry.skipped;
     return { path: file, source, why: reason };
   }
-  return { path: file, why: "no-step" };
+  const [domain] = descriptor.enabledBy.split(".");
+  const handed = entry.delegated?.find(({ domains }) =>
+    domains.some((name) => name === domain)
+  );
+  return handed === undefined
+    ? { path: file, why: "no-step" }
+    : { path: file, source: handed.source, why: "delegated" };
 };
 
 const NO_LIST = "the tool cannot list the files it checks on its own";

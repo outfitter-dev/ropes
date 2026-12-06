@@ -5,14 +5,16 @@ import { ProvenanceSchema, SCHEMA_VERSION } from "./plan.ts";
 /**
  * Why Ropes does not check a file with a tool that checks it on its own.
  * `excluded` and `not-included` are the config leaving the file out, `off`
- * is the check not being switched on, `no-step` is a file Ropes plans and
- * hands to other checks only, and `unseen` is a file Ropes does not find,
- * such as one version control ignores.
+ * is the check not being switched on, `delegated` is a file the config
+ * hands to another tool for this kind of check, `no-step` is a file Ropes
+ * plans and hands to other checks only, and `unseen` is a file Ropes does
+ * not find, such as one version control ignores.
  */
 export const ComparedWhySchema = z.enum([
   "excluded",
   "not-included",
   "off",
+  "delegated",
   "no-step",
   "unseen",
 ]);

@@ -24,6 +24,7 @@ For each tool, the report gives the number of files both sides check and two lis
 | `excluded` | `exclude` in the Ropes config covers the file. | Take the file out of `exclude`. |
 | `not-included` | `include` does not cover the file. The default `include` covers the file endings each enabled check reads. | Add the file to `include`. |
 | `off` | The check is not switched on. | Set the check's `enabled` key to `true`. |
+| `delegated` | `[delegates]` in the Ropes config hands this kind of check on the file to another tool. | Nothing, when that tool is meant to own the file. |
 | `no-step` | Ropes plans the file and gives it to other checks only. | See `rope explain <file>`. |
 | `unseen` | Ropes does not find the file, as with a file version control ignores. | Stop ignoring the file, or leave it unchecked. |
 
@@ -33,9 +34,14 @@ Plain output shows the first 20 paths of each list. `--json` prints every path. 
 
 ## Which tools are compared
 
-A tool is compared when it can list the files it would check without checking them. Oxlint can, through `oxlint --debug=files`, from version 1.93.0.
+A tool is compared when it can list the files it would check without checking them.
 
-A check that is on and whose tool has no such list is named as not compared, under `notCompared` in the JSON report, so a missing comparison is never read as a match. The formatter, rumdl and Taplo are in this group today.
+| Tool          | How it lists its files                      |
+| ------------- | ------------------------------------------- |
+| Oxlint        | `oxlint --debug=files`, from version 1.93.0 |
+| The formatter | `bun fmt --list-files`                      |
+
+A check that is on and whose tool has no such list is named as not compared, under `notCompared` in the JSON report, so a missing comparison is never read as a match. rumdl, Taplo, Lychee, the type check and the shipped rules are in this group today.
 
 A check that is off is compared when its tool is installed, and every file the tool reads is reported with the reason `off`. When the tool is not installed either, the repository does not use it and the report leaves it out.
 

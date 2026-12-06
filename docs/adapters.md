@@ -66,7 +66,7 @@ A source lives in its own folder under the adapter: `adapters/<engine>/migrate/<
 
 ## Listing the files a tool checks on its own
 
-An adapter whose tool can name the files it would check, without checking them, has `covers`. `rope compare` sets that list beside the plan, as [compare](compare.md) describes. `covers` starts the tool from the root, with the named paths when there are any, and returns root-relative files or the reason the list could not be read. It never writes. Oxlint has one today.
+An adapter whose tool can name the files it would check, without checking them, has `covers`. `rope compare` sets that list beside the plan, as [compare](compare.md) describes. `covers` starts the tool from the root, with the named paths when there are any, and returns root-relative files or the reason the list could not be read. It never writes. Oxlint and the formatter have one today.
 
 ## Batches
 
