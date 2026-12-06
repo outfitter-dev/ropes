@@ -75,11 +75,9 @@ The compiler preset states no `include`, because which files are the project is 
 
 ## Run the linter, the type check and the formatter
 
-Keeping a preset and running a tool are separate switches. To have `rope check` and `rope fix` run Oxlint, the type check and the formatter, name the files in `include` and switch them on:
+Keeping a preset and running a tool are separate switches. To have `rope check` and `rope fix` run Oxlint, the type check and the formatter, switch them on:
 
 ```toml
-include = ["**/*.md", "**/*.toml", "**/*.ts", "**/*.json"]
-
 [lint]
 enabled = true
 preset = true
@@ -93,7 +91,7 @@ enabled = true
 preset = true
 ```
 
-`rope explain <file>` then shows the steps, and [adapters](adapters.md) says how each runs. The formatter also formats the Markdown and TOML files `include` names.
+`rope explain <file>` then shows the steps, and [adapters](adapters.md) says how each runs. A config that states no `include` covers every kind of file these tools read, so the formatter also formats JSON, YAML, Markdown and TOML. A config that states `include` has to name the files, such as `**/*.ts`. See [selecting files](selection.md).
 
 ## Not yet
 

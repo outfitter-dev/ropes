@@ -226,3 +226,88 @@ test("a kept file is still left out when excluded or switched off", () => {
   });
   expect(excluded.skipped?.reason).toBe("excluded");
 });
+
+const lint = describeFake({
+  enabledBy: "lint.enabled",
+  extensions: [".ts"],
+  id: "fake-lint",
+  optIn: true,
+});
+const everything = describeFake({
+  enabledBy: "editor.enabled",
+  extensions: ["*"],
+  id: "fake-text",
+});
+const lintOn = (key: string): PolicyValue => ({
+  key: "lint.enabled",
+  source: file(key),
+  value: true,
+});
+const unstated: RopesConfig = {
+  ...DEFAULT_CONFIG,
+  file: "rope.toml",
+  settings: [...DEFAULT_CONFIG.settings, lintOn("lint.enabled")],
+};
+const source = [markdown, lint, everything];
+
+test("with no include, a check that is on brings in the files it reads", () => {
+  const planned = only("src/a.ts", { config: unstated, descriptors: source });
+  expect(planned.skipped).toBeUndefined();
+  expect(planned.steps.map((step) => step.adapter)).toEqual([
+    "fake-lint",
+    "fake-text",
+  ]);
+});
+
+test("with no include, a check that is off brings in nothing", () => {
+  const planned = only("src/a.ts", {
+    config: { ...DEFAULT_CONFIG, file: "rope.toml" },
+    descriptors: source,
+  });
+  expect(planned.skipped).toEqual({
+    reason: "not-included",
+    source: { kind: "default" },
+  });
+});
+
+test("an adapter that accepts every path widens no default", () => {
+  const planned = only("notes.txt", { config: unstated, descriptors: source });
+  expect(planned.skipped?.reason).toBe("not-included");
+});
+
+test("a stated include is exact, whatever is switched on", () => {
+  const planned = only("src/a.ts", {
+    config: {
+      ...unstated,
+      include: { source: file("include"), value: ["**/*.md"] },
+    },
+    descriptors: source,
+  });
+  expect(planned.skipped).toEqual({
+    reason: "not-included",
+    source: file("include"),
+  });
+});
+
+test("an override that switches a check on brings in its files there only", () => {
+  const scoped: RopesConfig = {
+    ...DEFAULT_CONFIG,
+    file: "rope.toml",
+    overrides: [
+      {
+        paths: ["packages/a/**"],
+        settings: [lintOn("overrides.0.lint.enabled")],
+      },
+    ],
+  };
+  const inside = only("packages/a/x.ts", {
+    config: scoped,
+    descriptors: source,
+  });
+  expect(inside.steps.map((step) => step.adapter)).toContain("fake-lint");
+  const outside = only("packages/b/x.ts", {
+    config: scoped,
+    descriptors: source,
+  });
+  expect(outside.skipped?.reason).toBe("not-included");
+});

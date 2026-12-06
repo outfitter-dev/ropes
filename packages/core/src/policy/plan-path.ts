@@ -120,6 +120,22 @@ const guarded = (
   );
 };
 
+/**
+ * Whether a check that policy leaves on reads this kind of file. An adapter
+ * that accepts every path, such as the editor's text check, names no kind,
+ * so it brings no file in.
+ */
+const isRead = (
+  path: string,
+  policy: readonly PolicyValue[],
+  descriptors: readonly AdapterDescriptor[]
+): boolean =>
+  stepsFor(
+    path,
+    policy,
+    descriptors.filter((descriptor) => !descriptor.extensions.includes("*"))
+  ).length > 0;
+
 /** Whether an adapter that policy leaves on keeps this exact file. */
 const isKept = (
   path: string,
@@ -155,9 +171,13 @@ export const planPath = (
     };
   }
   // A kept file needs no `include` entry. When policy switches its adapter
-  // off, the path is treated like any other.
+  // off, the path is treated like any other. A config that states no
+  // `include` also covers each kind of file a check it switches on reads.
   const included =
-    isKept(path, policy, input.descriptors) || scope.included(path);
+    isKept(path, policy, input.descriptors) ||
+    scope.included(path) ||
+    (input.config.include.source.kind === "default" &&
+      isRead(path, policy, input.descriptors));
   if (delegated.length === 0 && protectedBy.length === 0 && !included) {
     return {
       package: inPackage,
