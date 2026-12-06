@@ -64,6 +64,10 @@ An adapter that replaces a tool, or adopts a hand-written config of its own tool
 
 A source lives in its own folder under the adapter: `adapters/<engine>/migrate/<tool>/`, with an `index.ts` that exports the source. Adding one is that folder and one entry in the adapter's `migrates` list. The Markdown preset has one today, for markdownlint. It writes the carried rules itself, in the step that keeps `.rumdl.toml`, because a source never writes.
 
+## Listing the files a tool checks on its own
+
+An adapter whose tool can name the files it would check, without checking them, has `covers`. `rope compare` sets that list beside the plan, as [compare](compare.md) describes. `covers` starts the tool from the root, with the named paths when there are any, and returns root-relative files or the reason the list could not be read. It never writes. Oxlint and the formatter have one today.
+
 ## Batches
 
 Each batch supplies the repository root, the package directory and the selected paths. The nearest directory containing `package.json`, `pyproject.toml`, `Cargo.toml` or `go.mod` determines a file's package. A file with no such directory belongs to the root scope, written `.`.

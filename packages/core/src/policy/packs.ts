@@ -16,6 +16,41 @@ export const isWanted = (
   return says(true) || somewhere || (optIn !== true && !says(false));
 };
 
+/** Whether policy asks for the adapter on one file, and the setting that says. */
+export interface WantedAt {
+  readonly on: boolean;
+  readonly source?: Provenance;
+}
+
+/**
+ * Whether policy asks for the adapter on each file. The base setting comes
+ * first, then every override whose globs match the file, in file order, and
+ * the last one to name the key decides.
+ */
+export const wantedAt = (
+  { enabledBy, optIn }: AdapterDescriptor,
+  config: RopesConfig
+): ((path: string) => WantedAt) => {
+  const layers = [
+    { matches: () => true, settings: config.settings },
+    ...config.overrides.map(({ paths, settings }) => ({
+      matches: compileGlobs(paths),
+      settings,
+    })),
+  ];
+  return (path) => {
+    const said = layers
+      .filter(({ matches }) => matches(path))
+      .flatMap(({ settings }) => settings)
+      .findLast(({ key }) => key === enabledBy);
+    if (said === undefined) {
+      return { on: optIn !== true };
+    }
+    const on = optIn === true ? said.value === true : said.value !== false;
+    return { on, source: said.source };
+  };
+};
+
 /**
  * The files Ropes writes whole. A root config is kept too, and is still the
  * repository's own file, so it is not among them.

@@ -33,6 +33,8 @@ This repository checks and fixes itself through `rope`. Ropes reads `rope.toml` 
 
 Capture two resolved rule policies with `rope policy snapshot` and compare them with `rope policy compare`. See [policy previews](docs/policy-preview.md).
 
+Before Ropes replaces a tool's own command, run `rope compare` to see whether both check the same files. See [compare the files a tool checks on its own](docs/compare.md).
+
 ## Ropes commands
 
 Given a path, Ropes resolves one plan: which policy applies, where each value came from, and which tools will run. Four verbs read that same plan, and each may write only its own files.
@@ -42,6 +44,7 @@ Given a path, Ropes resolves one plan: which policy applies, where each value ca
 | `rope explain [path...]` | Show the plan without running anything |
 | `rope check [path...]` | Run the plan read-only and report findings |
 | `rope fix [path...]` | Fix the repository's own files. `--dry-run` previews without touching the checkout. It never writes a file Ropes manages, and it stops when the setup needs repair. See [docs/fix.md](docs/fix.md) |
+| `rope compare [path...]` | Set the files each tool checks on its own beside the files the plan hands it. It runs no check. See [docs/compare.md](docs/compare.md) |
 | `rope doctor` | Check managed setup files and pinned tools. `--fix` repairs it, and `--fix --dry-run` previews that. See [docs/doctor.md](docs/doctor.md) |
 | `rope init` | First-time setup. Set up the config and presets a repository needs. It only shows the change. `--yes` writes it. See [docs/presets.md](docs/presets.md) |
 | `rope preset` | List the shared configs Ropes manages in the repository and whether each is current. `preset add <name>` and `preset update [name]` write them. `preset adopt <name>` and `preset eject <name>` move a tool's settings between its own config and the Ropes config |
@@ -52,7 +55,7 @@ Every command prints plain text that can be piped, or one JSON document with `--
 
 | Verb | What it may write |
 | --- | --- |
-| `explain`, `check`, `doctor` | Nothing |
+| `explain`, `check`, `compare`, `doctor` | Nothing |
 | `fix` | The repository's own files: what the plan's engines fix |
 | `doctor --fix` | The presets and generated configs Ropes keeps under `.ropes/configs/`, a root config Ropes creates when there is none, and the `extends` line in one a person wrote |
 | `preset adopt`, `preset eject` | With `--yes`, a tool's settings, moved between its root config and its table in the Ropes config, and the generated config rewritten to match |

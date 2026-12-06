@@ -22,6 +22,7 @@ import {
 
 import { incompatibleOption, invocation } from "./args.ts";
 import { migrationCommand } from "./cleanup.ts";
+import { comparePaths } from "./compare.ts";
 import { delegate } from "./delegate.ts";
 import { showExplanation } from "./explain.ts";
 import { HELP, version } from "./help.ts";
@@ -74,6 +75,9 @@ const dispatch = async (
     }
     case "check": {
       return await checkPaths(request, json);
+    }
+    case "compare": {
+      return await comparePaths(request, json);
     }
     case "doctor": {
       const ran = await doctor({

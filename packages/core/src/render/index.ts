@@ -6,6 +6,7 @@ export { renderPlan } from "./plan.ts";
 export { renderTrace } from "./trace.ts";
 
 export { renderCleanup } from "./cleanup.ts";
+export { renderCompare } from "./compare.ts";
 export { renderPolicyPreview } from "./policy-preview.ts";
 
 export { doctorOutcome, renderDoctor, renderDoctorJson } from "./doctor.ts";

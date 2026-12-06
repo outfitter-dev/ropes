@@ -3,6 +3,7 @@ import { adaptersFor } from "./adapters/registry.ts";
 import { runCheck } from "./commands/check.ts";
 import { runCleanup } from "./commands/cleanup.ts";
 import type { FixRequest, ReadRequest } from "./commands/command.ts";
+import { runCompare } from "./commands/compare.ts";
 import { runDoctor } from "./commands/doctor.ts";
 import type { DoctorRequest } from "./commands/doctor.ts";
 import { runExplainRule } from "./commands/explain-rule.ts";
@@ -66,6 +67,9 @@ export const explainRule = (request: RuleRequest) =>
   runExplainRule(request, deps);
 export const doctor = (request: DoctorRequest) => runDoctor(request, deps);
 export const check = (request: ReadRequest) => runCheck(request, deps);
+export const compare = (request: ReadRequest) => runCompare(request, deps);
+export { compareExitCode } from "./commands/compare.ts";
+export type { CompareReport } from "./contracts/compare.ts";
 export const explain = (request: ReadRequest, probeTools = false) =>
   runExplain(request, deps, probeTools);
 export const fix = (request: FixRequest) => runFix(request, deps);

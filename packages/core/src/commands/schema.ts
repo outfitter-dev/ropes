@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ROPES_FILE } from "../config/load.ts";
 import { configJsonSchema } from "../config/schema.ts";
 import { CleanupReportSchema } from "../contracts/cleanup.ts";
+import { CompareReportSchema } from "../contracts/compare.ts";
 import { DoctorReportSchema } from "../contracts/doctor.ts";
 import { FailureSchema } from "../contracts/failure.ts";
 import { FixReportSchema } from "../contracts/fix.ts";
@@ -24,6 +25,7 @@ import type { Command } from "./command.ts";
 export const OUTPUT_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   check: ResultSchema,
   "check migration": CleanupReportSchema,
+  compare: CompareReportSchema,
   doctor: DoctorReportSchema,
   explain: PlanSchema,
   "explain migration": CleanupReportSchema,

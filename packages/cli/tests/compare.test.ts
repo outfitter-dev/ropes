@@ -1,0 +1,69 @@
+import { expect, test } from "bun:test";
+import { chmod } from "node:fs/promises";
+import path from "node:path";
+
+import { json, withFixture } from "../../core/tests/acceptance-repo.ts";
+
+const LINT_ON =
+  "pilot = 0\n[markdown]\nenabled = false\n[lint]\nenabled = true\n";
+
+/** A stand-in linter that only knows how to list the files it would lint. */
+const LISTER = `#!/bin/sh
+[ "$1" = "--version" ] && echo "Version: 1.93.0" && exit 0
+[ "$1" = "--debug=files" ] || exit 9
+printf 'src/a.ts\\nsrc/extra.vue\\n'
+`;
+
+test("compare sets the linter's own file list beside the plan and writes nothing", async () => {
+  await withFixture(async ({ main, emptyPath }) => {
+    const linter = path.join(main.root, "node_modules/.bin/oxlint");
+    await Promise.all([
+      Bun.write(path.join(main.root, "rope.toml"), LINT_ON),
+      Bun.write(path.join(main.root, "src/a.ts"), "export {};\n"),
+      Bun.write(path.join(main.root, "src/b.ts"), "export {};\n"),
+      Bun.write(path.join(main.root, "src/extra.vue"), "<template />\n"),
+      Bun.write(linter, LISTER),
+    ]);
+    await chmod(linter, 0o755);
+    const before = await main.files();
+    const run = (args: readonly string[]) =>
+      main.rope(["compare", ...args], { path: emptyPath });
+
+    const plain = await run([]);
+    expect(plain.exitCode).toBe(1);
+    expect(plain.stdout).toContain("oxlint: 1 file checked both ways.");
+    expect(plain.stdout).toContain(
+      "src/extra.vue  (the default `include` does not cover it)"
+    );
+    expect(plain.stdout).toContain("1 file only Ropes hands to oxlint:");
+
+    const structured = await run(["--json"]);
+    expect(structured.exitCode).toBe(1);
+    expect(json(structured)).toMatchObject({
+      compared: [
+        {
+          adapter: "oxlint",
+          both: 1,
+          ropesOnly: ["src/b.ts"],
+          status: "differs",
+          toolOnly: [{ path: "src/extra.vue", why: "not-included" }],
+        },
+      ],
+    });
+    expect(await main.files()).toEqual(before);
+  });
+});
+
+test("compare is incomplete when a check is on and its tool cannot be asked", async () => {
+  await withFixture(async ({ main, emptyPath }) => {
+    await Promise.all([
+      Bun.write(path.join(main.root, "rope.toml"), LINT_ON),
+      Bun.write(path.join(main.root, "src/a.ts"), "export {};\n"),
+    ]);
+    const ran = await main.rope(["compare"], { path: emptyPath });
+    expect(ran.exitCode).toBe(2);
+    expect(ran.stdout).toContain(
+      "oxlint: not compared, because its own file list could not be read"
+    );
+  });
+});

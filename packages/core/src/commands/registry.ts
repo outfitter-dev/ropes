@@ -1,6 +1,7 @@
 import { adaptersFor } from "../adapters/registry.ts";
 import { check } from "./check.ts";
 import type { Command } from "./command.ts";
+import { compare } from "./compare.ts";
 import { doctor } from "./doctor.ts";
 import { explain } from "./explain.ts";
 import { fix } from "./fix.ts";
@@ -18,6 +19,7 @@ export const createCommands = (
   deps: CommandDeps
 ): Readonly<Record<string, Command>> => ({
   check: check(deps),
+  compare: compare(deps),
   doctor: doctor(deps),
   explain: explain(deps),
   fix: fix(deps),

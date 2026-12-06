@@ -32,6 +32,7 @@ test("rope lists public schemas and describes real versioned output", async () =
       commands: [
         "check",
         "check migration",
+        "compare",
         "doctor",
         "explain",
         "explain migration",

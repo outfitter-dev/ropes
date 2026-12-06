@@ -8,6 +8,7 @@ import { allIncomplete } from "../batch.ts";
 import { markFixed } from "../changed.ts";
 import { probeOnPath } from "../on-path.ts";
 import { heldTo } from "../pins.ts";
+import { covers } from "./covers.ts";
 import { readFacts } from "./facts.ts";
 import { checkBatch, fixBatch } from "./run.ts";
 
@@ -70,6 +71,7 @@ export const bunFmtAdapter = (options: BunFmtOptions = {}): Adapter => {
   };
   return {
     check: (input) => withBinary(input, (binary) => checkBatch(binary, input)),
+    covers: (root, paths) => covers(command, root, paths),
     descriptor,
     facts: (root, paths) =>
       readFacts(command, root, paths, options.compatibilityConfigs),
