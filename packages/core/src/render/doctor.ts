@@ -58,7 +58,7 @@ const packs = ({ notAdopted }: DoctorReport, command: string): string[] =>
         ].join("\n"),
       ];
 
-const idle = ({ idle: checks }: DoctorReport): string[] =>
+const idle = ({ idle: checks = [] }: DoctorReport): string[] =>
   checks.length === 0
     ? []
     : [

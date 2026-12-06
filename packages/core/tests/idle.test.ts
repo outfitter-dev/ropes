@@ -50,16 +50,15 @@ test("a check the config switches on is idle when include leaves out its files",
   expect(found).toEqual([
     {
       adapter: "fake-lint",
+      blockers: [{ setting: "include", source: file("include") }],
       example: "src/a.ts",
       files: 2,
-      reason: "not-included",
       setting: "lint.enabled",
-      source: file("include"),
       tool: "fake-lint",
     },
   ]);
   expect(describeIdle(found[0] ?? fail())).toBe(
-    "`lint.enabled` is on, and fake-lint has no file to check: `include` in rope.toml leaves out all 2 files it reads, such as src/a.ts. Add them to `include`, or remove `include` to cover every file the checks that are on read."
+    "`lint.enabled` is on, and fake-lint has no file to check: `include` in rope.toml leaves out all 2 files it reads, such as src/a.ts. Add them to `include` or remove `include` to cover every file the checks that are on read."
   );
 });
 
@@ -68,8 +67,49 @@ test("exclude that removes every file of a check is reported as excluded", () =>
     ...lintOn,
     exclude: { source: file("exclude"), value: ["src/**"] },
   });
-  expect(found?.reason).toBe("excluded");
-  expect(found?.source).toEqual(file("exclude"));
+  expect(found?.blockers).toEqual([
+    { setting: "exclude", source: file("exclude") },
+  ]);
+  expect(describeIdle(found ?? fail())).toEndWith(
+    "such as src/a.ts. Take them out of `exclude` to run it."
+  );
+});
+
+test("both filters are named when each leaves the file out", () => {
+  const [found] = idle(
+    {
+      ...lintOn,
+      exclude: { source: file("exclude"), value: ["src/**"] },
+      include: { source: file("include"), value: ["README.md"] },
+    },
+    ["README.md", "src/a.ts"]
+  );
+  expect(found?.blockers.map((one) => one.setting)).toEqual([
+    "include",
+    "exclude",
+  ]);
+  expect(describeIdle(found ?? fail())).toBe(
+    "`lint.enabled` is on, and fake-lint has no file to check: `include` in rope.toml and `exclude` in rope.toml between them leave out the one file it reads, such as src/a.ts. Add it to `include` or remove `include`, and take it out of `exclude` to run it."
+  );
+});
+
+test("a file delegated for another kind of work still counts", () => {
+  const [found] = idle({
+    ...lintOn,
+    delegates: [
+      {
+        domains: ["format"],
+        paths: ["src/**"],
+        source: { file: "rope.toml", key: "delegates.other", kind: "file" },
+        tool: "other",
+      },
+    ],
+    include: { source: file("include"), value: ["README.md"] },
+  });
+  expect(found?.blockers).toEqual([
+    { setting: "include", source: file("include") },
+  ]);
+  expect(found?.files).toBe(2);
 });
 
 test("a check that reads at least one of its files is not idle", () => {

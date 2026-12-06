@@ -29,6 +29,16 @@ export const ToolStatusSchema = z
   .readonly();
 export type ToolStatus = z.infer<typeof ToolStatusSchema>;
 
+/** A file filter that has to change before an idle check reads a file. */
+export const IdleBlockerSchema = z
+  .object({
+    setting: z.enum(["include", "exclude"]),
+    /** Where that filter is stated. */
+    source: ProvenanceSchema,
+  })
+  .readonly();
+export type IdleBlocker = z.infer<typeof IdleBlockerSchema>;
+
 /**
  * A check that is switched on and that the config leaves without a file to
  * read, although the repository has files of its kind.
@@ -36,15 +46,17 @@ export type ToolStatus = z.infer<typeof ToolStatusSchema>;
 export const IdleCheckSchema = z
   .object({
     adapter: z.string().min(1),
+    /**
+     * The filters that leave the files out, `include` first. Each one named
+     * has to change for the check to read every file of its kind.
+     */
+    blockers: z.array(IdleBlockerSchema).min(1).max(2).readonly(),
     /** One of the files left out. */
     example: z.string().min(1),
     /** How many files of its kind the check would read with none left out. */
     files: z.number().int().positive(),
-    reason: z.enum(["excluded", "not-included"]),
     /** The policy key that switches the check on. */
     setting: z.string().min(1),
-    /** The setting that leaves the files out. */
-    source: ProvenanceSchema,
     tool: z.string().min(1),
   })
   .readonly();
@@ -62,9 +74,10 @@ export const DoctorReportSchema = FixReportSchema.unwrap()
     fix: z.boolean(),
     /**
      * The checks that are on and have no file to read here. They do not
-     * change the outcome.
+     * change the outcome. Absent in a report written before the field
+     * existed.
      */
-    idle: z.array(IdleCheckSchema).readonly(),
+    idle: z.array(IdleCheckSchema).readonly().optional(),
     /**
      * The rule packs that apply here and that the config neither names nor
      * turns off. They do not change the outcome.

@@ -1,5 +1,5 @@
 import type { AdapterDescriptor } from "../adapters/adapter.ts";
-import type { IdleCheck } from "../contracts/doctor.ts";
+import type { IdleBlocker, IdleCheck } from "../contracts/doctor.ts";
 import type { PlannedPath } from "../contracts/plan.ts";
 import { resolvePlan } from "./resolve.ts";
 import type { ResolveInput } from "./resolve.ts";
@@ -38,37 +38,52 @@ const ranBy =
   (planned: PlannedPath | undefined): boolean =>
     planned?.steps.some((step) => step.adapter === id) === true;
 
+const byPath = (paths: readonly PlannedPath[]) =>
+  new Map(paths.map((planned) => [planned.path, planned]));
+
 /**
  * The checks that are switched on, have files of their kind here, and run on
  * none of them because `include` or `exclude` leaves every one out. Pure: the
- * plan as it stands is compared with the plan the same policy would give if
- * no file were left out. A file Ropes keeps is planned whatever `include`
- * says, so it does not count as a file the check reads.
+ * plan as it stands is compared with the plans the same policy would give
+ * with one filter lifted, and with both. A filter is named when lifting the
+ * other alone still leaves a file out, so each one named has to change. A
+ * file Ropes keeps is planned whatever `include` says, so it does not count
+ * as a file the check reads.
  */
 export const idleChecks = (input: IdleInput): IdleCheck[] => {
   const { config } = input;
-  const all = {
-    ...input,
-    // When a rule starts to block does not change which files a check
-    // reads, so a scheduled rule is resolved at a fixed instant.
-    evaluation: { at: "1970-01-01T00:00:00.000Z", simulated: false },
-    paths: input.present,
-    selection: { kind: "workspace" as const },
-  };
-  const real = new Map(
-    resolvePlan(all).paths.map((planned) => [planned.path, planned])
-  );
-  const open = resolvePlan({
-    ...all,
-    config: {
-      ...config,
-      exclude: { ...config.exclude, value: [] },
-      include: { ...config.include, value: ["**/*"] },
-    },
-  }).paths;
+  const plan = (
+    lift: readonly IdleBlocker["setting"][]
+  ): readonly PlannedPath[] =>
+    resolvePlan({
+      ...input,
+      config: {
+        ...config,
+        ...(lift.includes("exclude")
+          ? { exclude: { ...config.exclude, value: [] } }
+          : {}),
+        ...(lift.includes("include")
+          ? { include: { ...config.include, value: ["**/*"] } }
+          : {}),
+      },
+      // When a rule starts to block does not change which files a check
+      // reads, so a scheduled rule is resolved at a fixed instant.
+      evaluation: { at: "1970-01-01T00:00:00.000Z", simulated: false },
+      paths: input.present,
+      selection: { kind: "workspace" as const },
+    }).paths;
+  const real = byPath(plan([]));
+  const open = plan(["exclude", "include"]);
   const kept = new Set(
     input.descriptors.flatMap((descriptor) => descriptor.owns ?? [])
   );
+  // Only built when a check turns out to be idle.
+  const lifted = new Map<IdleBlocker["setting"], Map<string, PlannedPath>>();
+  const without = (setting: IdleBlocker["setting"]) => {
+    const made = lifted.get(setting) ?? byPath(plan([setting]));
+    lifted.set(setting, made);
+    return made;
+  };
   const seen = new Set<string>();
   return input.descriptors
     .filter(judged(config))
@@ -86,24 +101,26 @@ export const idleChecks = (input: IdleInput): IdleCheck[] => {
       ) {
         return [];
       }
-      const skipped = wanted.flatMap(
-        (planned) => real.get(planned.path)?.skipped ?? []
-      );
-      const decided =
-        skipped.find((one) => one.reason === "not-included") ?? skipped[0];
-      // Left without a step for another reason, such as a delegate.
-      if (decided === undefined || skipped.length < wanted.length) {
+      // `include` leaves a file out when lifting `exclude` alone does not
+      // bring it in, and the other way round.
+      const leaves = (setting: IdleBlocker["setting"]): boolean => {
+        const other = without(setting === "include" ? "exclude" : "include");
+        return wanted.some((planned) => !ran(other.get(planned.path)));
+      };
+      const blockers = (["include", "exclude"] as const)
+        .filter(leaves)
+        .map((setting) => ({ setting, source: config[setting].source }));
+      if (blockers.length === 0) {
         return [];
       }
       seen.add(name);
       return [
         {
           adapter: descriptor.id,
+          blockers,
           example: first.path,
           files: wanted.length,
-          reason: decided.reason,
           setting: descriptor.enabledBy,
-          source: decided.source,
           tool: descriptor.tool,
         },
       ];
