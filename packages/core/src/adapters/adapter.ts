@@ -65,6 +65,14 @@ export interface PreviewInput {
   readonly source: string;
 }
 
+/**
+ * The root-relative files a tool checks when it is started on its own, by
+ * its own config and ignore files, or why that could not be read.
+ */
+export type Covered =
+  | { readonly ok: true; readonly files: readonly string[] }
+  | { readonly ok: false; readonly reason: string };
+
 /** The files a config that an adapter replaces chose to check. */
 export interface Inherited {
   /** The root-relative file the choices came from. */
@@ -187,4 +195,13 @@ export interface Adapter {
    * its engine in the engine's own files. It reads, and never writes.
    */
   readonly settled?: (root: string) => Promise<Settled>;
+  /**
+   * The files the tool itself would check from the root with no Ropes plan:
+   * every file it finds, or only what it finds under `paths` when some are
+   * named. It asks the tool, checks nothing and never writes.
+   */
+  readonly covers?: (
+    root: string,
+    paths: readonly string[]
+  ) => Promise<Covered>;
 }

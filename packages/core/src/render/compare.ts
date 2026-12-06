@@ -1,0 +1,96 @@
+import type {
+  CompareReport,
+  ComparedTool,
+  ToolOnly,
+} from "../contracts/compare.ts";
+
+/** How many paths of one list a person is shown. `--json` has them all. */
+const SHOWN = 20;
+
+const files = (count: number): string =>
+  count === 1 ? "1 file" : `${count} files`;
+
+const setting = ({ source }: ToolOnly, fallback: string): string =>
+  source?.kind === "file"
+    ? `\`${source.key}\` in ${source.file}`
+    : `the default \`${fallback}\``;
+
+const why = (entry: ToolOnly): string => {
+  switch (entry.why) {
+    case "excluded": {
+      return `${setting(entry, "exclude")} leaves it out`;
+    }
+    case "not-included": {
+      return `${setting(entry, "include")} does not cover it`;
+    }
+    case "off": {
+      return entry.source?.kind === "file"
+        ? `the check is off: ${setting(entry, "enabled")}`
+        : "the check is off";
+    }
+    case "no-step": {
+      return "Ropes plans it without this check";
+    }
+    case "unseen": {
+      return "Ropes does not find it, as with a file version control ignores";
+    }
+    default: {
+      return entry.why satisfies never;
+    }
+  }
+};
+
+const listed = (lines: readonly string[]): string[] => [
+  ...lines.slice(0, SHOWN).map((line) => `    ${line}`),
+  ...(lines.length > SHOWN
+    ? [`    and ${lines.length - SHOWN} more. Run with --json for all of them.`]
+    : []),
+];
+
+const one = (tool: ComparedTool): string[] => {
+  if (tool.status === "incomplete") {
+    return [
+      `${tool.tool}: not compared, because its own file list could not be read: ${tool.reason ?? "no reason given"}.`,
+    ];
+  }
+  if (tool.status === "same") {
+    return [
+      `${tool.tool}: Ropes and ${tool.tool} on its own check the same ${files(tool.both)}.`,
+    ];
+  }
+  return [
+    `${tool.tool}: ${files(tool.both)} checked both ways.`,
+    ...(tool.toolOnly.length === 0
+      ? []
+      : [
+          `  ${files(tool.toolOnly.length)} only ${tool.tool} checks on its own:`,
+          ...listed(
+            tool.toolOnly.map((entry) => `${entry.path}  (${why(entry)})`)
+          ),
+        ]),
+    ...(tool.ropesOnly.length === 0
+      ? []
+      : [
+          `  ${files(tool.ropesOnly.length)} only Ropes hands to ${tool.tool}:`,
+          ...listed(tool.ropesOnly),
+        ]),
+  ];
+};
+
+/** One line for each reason, naming every tool it holds for once. */
+const unlisted = ({ notCompared }: CompareReport): string[] => {
+  const reasons = [...new Set(notCompared.map(({ reason }) => reason))];
+  return reasons.map((reason) => {
+    const tools = notCompared
+      .filter((entry) => entry.reason === reason)
+      .map(({ tool }) => tool);
+    return `Not compared, because ${reason}: ${[...new Set(tools)].join(", ")}.`;
+  });
+};
+
+export const renderCompare = (report: CompareReport): string => {
+  const lines = [...report.compared.flatMap(one), ...unlisted(report)];
+  return lines.length === 0
+    ? "Nothing to compare: no check that is on has a tool that lists its own files."
+    : lines.join("\n");
+};

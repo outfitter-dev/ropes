@@ -1,0 +1,166 @@
+import type { Adapter } from "../adapters/adapter.ts";
+import type {
+  CompareReport,
+  ComparedTool,
+  NotCompared,
+  ToolOnly,
+} from "../contracts/compare.ts";
+import { SCHEMA_VERSION } from "../contracts/plan.ts";
+import type { PlannedPath } from "../contracts/plan.ts";
+import { EXIT_CODE } from "../contracts/result.ts";
+import type { ExitCode } from "../contracts/result.ts";
+import { isWanted } from "../policy/packs.ts";
+import { renderCompare } from "../render/compare.ts";
+import type { Command, Operation, ReadRequest } from "./command.ts";
+import { prepare } from "./prepare.ts";
+import type { CommandDeps, Prepared } from "./prepare.ts";
+
+const runs = (entry: PlannedPath, id: string): boolean =>
+  entry.skipped === undefined &&
+  entry.steps.some((step) => step.adapter === id && step.setup !== true);
+
+/** Why Ropes does not hand `file` to the adapter, though its tool reads it. */
+const leftOut = (
+  file: string,
+  { descriptor }: Adapter,
+  { config }: Prepared,
+  planned: ReadonlyMap<string, PlannedPath>
+): ToolOnly => {
+  if (!isWanted(descriptor, config)) {
+    const said = config.settings.find(
+      ({ key }) => key === descriptor.enabledBy
+    );
+    return {
+      path: file,
+      ...(said === undefined ? {} : { source: said.source }),
+      why: "off",
+    };
+  }
+  const entry = planned.get(file);
+  if (entry === undefined) {
+    return { path: file, why: "unseen" };
+  }
+  if (entry.skipped !== undefined) {
+    const { reason, source } = entry.skipped;
+    return { path: file, source, why: reason };
+  }
+  return { path: file, why: "no-step" };
+};
+
+const NO_LIST = "the tool cannot list the files it checks on its own";
+
+interface Asked {
+  readonly adapter: Adapter;
+  readonly on: boolean;
+  readonly mine: ReadonlySet<string>;
+}
+
+const compareOne = async (
+  { adapter, mine, on }: Asked,
+  prepared: Prepared,
+  planned: ReadonlyMap<string, PlannedPath>
+): Promise<ComparedTool | NotCompared | null> => {
+  const { plan, root } = prepared;
+  const { id, tool } = adapter.descriptor;
+  if (adapter.covers === undefined) {
+    return on ? { adapter: id, reason: NO_LIST, tool } : null;
+  }
+  const named = plan.selection.kind === "paths" ? plan.selection.paths : [];
+  const listed = await adapter.covers(root.root, named);
+  if (!listed.ok) {
+    // A tool the repository does not use is not a comparison that failed.
+    return on
+      ? {
+          adapter: id,
+          both: 0,
+          reason: listed.reason,
+          ropesOnly: [],
+          status: "incomplete",
+          tool,
+          toolOnly: [],
+        }
+      : null;
+  }
+  const theirs = new Set(listed.files);
+  const toolOnly = listed.files
+    .filter((file) => !mine.has(file))
+    .map((file) => leftOut(file, adapter, prepared, planned));
+  const ropesOnly = [...mine].filter((file) => !theirs.has(file)).toSorted();
+  return {
+    adapter: id,
+    both: listed.files.length - toolOnly.length,
+    ropesOnly,
+    status: toolOnly.length + ropesOnly.length === 0 ? "same" : "differs",
+    tool,
+    toolOnly,
+  };
+};
+
+/**
+ * Sets the files each tool checks when it runs on its own beside the files
+ * the plan hands it. It asks the tools for their lists and runs no check, so
+ * it writes nothing and reports no finding of theirs.
+ */
+export const runCompare = async (
+  request: ReadRequest,
+  deps: CommandDeps
+): Promise<Operation<CompareReport>> => {
+  const prepared = await prepare(request, deps, true);
+  if (!prepared.ok) {
+    return prepared;
+  }
+  const { adapters, plan, present } = prepared.value;
+  const planned = new Map(plan.paths.map((entry) => [entry.path, entry]));
+  const there = new Set(present);
+  const answers = await Promise.all(
+    adapters.map((adapter) => {
+      // A file Ropes keeps is planned before it exists. No tool lists it.
+      const mine = new Set(
+        plan.paths
+          .filter((entry) => runs(entry, adapter.descriptor.id))
+          .map((entry) => entry.path)
+          .filter((file) => there.has(file))
+      );
+      const on = plan.paths.some((entry) => runs(entry, adapter.descriptor.id));
+      return compareOne({ adapter, mine, on }, prepared.value, planned);
+    })
+  );
+  const compared: ComparedTool[] = [];
+  const notCompared: NotCompared[] = [];
+  for (const answer of answers) {
+    if (answer !== null && "status" in answer) {
+      compared.push(answer);
+    } else if (answer !== null) {
+      notCompared.push(answer);
+    }
+  }
+  return {
+    ok: true,
+    value: { compared, notCompared, schemaVersion: SCHEMA_VERSION },
+  };
+};
+
+/** Incomplete wins, then a difference, then the same files everywhere. */
+export const compareExitCode = ({ compared }: CompareReport): ExitCode => {
+  if (compared.some(({ status }) => status === "incomplete")) {
+    return EXIT_CODE.incomplete;
+  }
+  return compared.some(({ status }) => status === "differs")
+    ? EXIT_CODE.findings
+    : EXIT_CODE.clean;
+};
+
+export const compare =
+  (deps: CommandDeps): Command =>
+  async (request) => {
+    const ran = await runCompare(request, deps);
+    if (!ran.ok) {
+      return { error: `rope: ${ran.error}`, exitCode: EXIT_CODE.incomplete };
+    }
+    return {
+      exitCode: compareExitCode(ran.value),
+      output: request.json
+        ? JSON.stringify(ran.value, null, 2)
+        : renderCompare(ran.value),
+    };
+  };

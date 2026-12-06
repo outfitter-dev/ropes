@@ -8,6 +8,7 @@ import type {
 import { markFixed } from "../changed.ts";
 import { exec } from "../exec.ts";
 import { heldTo } from "../pins.ts";
+import { covers } from "./covers.ts";
 import { fixBatch, locate, runBatch } from "./run.ts";
 
 const ID = "oxlint";
@@ -65,6 +66,7 @@ export const oxlintAdapter = (options: OxlintOptions = {}): Adapter => {
     markFixed(input, () => fixBatch(command, input));
   return {
     check: (input) => runBatch(command, input, []),
+    covers: (root, paths) => covers(command, root, paths),
     descriptor,
     fix,
     probe,
