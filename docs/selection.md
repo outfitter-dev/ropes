@@ -32,6 +32,8 @@ A stated `include` is exact. Switching a check on then adds no file, and `includ
 
 `exclude` applies either way.
 
+A stated `include` is exact, so it can leave a check with nothing to read. When the config switches a check on and `include` or `exclude` leaves out every file of its kind, a whole-repository `rope check` says so in a `Note:` line and still exits as it would have. `rope doctor` lists the same checks under `Checks with no files`.
+
 ## A file you name is always shown
 
 A file you pass by name stays in the plan even when an ignore rule or the config leaves it out. Nothing runs on a file the config leaves out, and `rope explain` says which setting decided that:

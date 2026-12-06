@@ -59,6 +59,8 @@ Doctor has no way of its own to write a file. The files Ropes keeps are steps in
 
 `rope doctor` also lists each rule pack that applies to the repository and that the config neither names nor turns off, under `Rule packs not adopted`. That is a note: it does not change the exit code, and `--fix` does not adopt a pack, because which rules run is the repository's choice. `rope rules adopt` shows the change and `--yes` writes it. A config that states `enabled = false` under `[rules]` gets no such note. In `--json` the names are in `notAdopted`.
 
+`rope doctor` also lists each check the config switches on that has no file to read, under `Checks with no files`. A check is listed when the repository has files of its kind and `include` or `exclude` leaves every one of them out, so the check passes without reading anything. Each line names the setting that switches the check on, the setting that leaves the files out, how many files there are, and one of them. That is a note too: it does not change the exit code, and `--fix` does not change `include`. A check that is on only by default is not listed. In `--json` the entries are in `idle`.
+
 `rope doctor --json` prints one report. It is provisional and carries `schemaVersion: 6`.
 
 | Field | Meaning |
@@ -67,6 +69,7 @@ Doctor has no way of its own to write a file. The files Ropes keeps are steps in
 | `diff` | Unified diff of every changed file |
 | `dryRun` | `true` when the steps ran on a copy |
 | `fix` | `true` when the run was asked to repair |
+| `idle` | The checks the config switches on that read no file here: `adapter`, `tool`, `setting`, `files`, `example`, `reason` (`not-included` or `excluded`) and the `source` of the setting that leaves the files out |
 | `notAdopted` | The names of the rule packs that apply here and that the config neither names nor turns off |
 | `result` | The setup steps and their findings, in the shape `check --json` prints |
 | `schemaVersion` | `5` |

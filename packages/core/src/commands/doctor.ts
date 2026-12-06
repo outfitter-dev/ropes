@@ -16,6 +16,7 @@ import type {
 } from "./command.ts";
 import { writePlan } from "./fix.ts";
 import type { FixRun } from "./fix.ts";
+import { idleOf } from "./idle.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps, Prepared } from "./prepare.ts";
 import { oldConfigs } from "./retire.ts";
@@ -177,6 +178,7 @@ const inspectDoctor = async (
   const report: DoctorReport = {
     ...ran.value,
     fix: fixing,
+    idle: idleOf(setup),
     notAdopted: declined(setup.config)
       ? []
       : unadopted(setup.config, setup.adapters, setup.present),

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { FactObservationSchema, FactSchema } from "./facts.ts";
 import { FixReportSchema } from "./fix.ts";
+import { ProvenanceSchema } from "./plan.ts";
 import { StepResultSchema } from "./result.ts";
 
 export const SettingsReportSchema = z
@@ -29,6 +30,27 @@ export const ToolStatusSchema = z
 export type ToolStatus = z.infer<typeof ToolStatusSchema>;
 
 /**
+ * A check that is switched on and that the config leaves without a file to
+ * read, although the repository has files of its kind.
+ */
+export const IdleCheckSchema = z
+  .object({
+    adapter: z.string().min(1),
+    /** One of the files left out. */
+    example: z.string().min(1),
+    /** How many files of its kind the check would read with none left out. */
+    files: z.number().int().positive(),
+    reason: z.enum(["excluded", "not-included"]),
+    /** The policy key that switches the check on. */
+    setting: z.string().min(1),
+    /** The setting that leaves the files out. */
+    source: ProvenanceSchema,
+    tool: z.string().min(1),
+  })
+  .readonly();
+export type IdleCheck = z.infer<typeof IdleCheckSchema>;
+
+/**
  * Provisional and unstable. What `doctor` found: the run of the steps that
  * keep the Ropes setup, the tools the workspace's plan needs, and, with
  * `--fix`, what was written.
@@ -38,6 +60,11 @@ export const DoctorReportSchema = FixReportSchema.unwrap()
   .extend({
     /** True when the run was asked to repair, not only to report. */
     fix: z.boolean(),
+    /**
+     * The checks that are on and have no file to read here. They do not
+     * change the outcome.
+     */
+    idle: z.array(IdleCheckSchema).readonly(),
     /**
      * The rule packs that apply here and that the config neither names nor
      * turns off. They do not change the outcome.
