@@ -1,9 +1,11 @@
 import type { Result } from "../contracts/result.ts";
 import { EXIT_CODE, exitCodeOf } from "../contracts/result.ts";
 import { renderHuman } from "../render/human.ts";
+import { describeIdle } from "../render/idle.ts";
 import { renderJson } from "../render/json.ts";
 import { runPlan } from "../runner/run.ts";
 import type { Command, Operation, ReadRequest } from "./command.ts";
+import { idleOf } from "./idle.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps } from "./prepare.ts";
 
@@ -17,7 +19,20 @@ export const runCheck = async (
     return prepared;
   }
   const { adapters, plan } = prepared.value;
-  return { ok: true, value: await runPlan(plan, adapters, { mode: "check" }) };
+  const result = await runPlan(plan, adapters, { mode: "check" });
+  // A whole-repository run says which checks are on and read nothing. The
+  // notes change no outcome.
+  const idle =
+    plan.selection.kind === "workspace"
+      ? idleOf(prepared.value).map(describeIdle)
+      : [];
+  return {
+    ok: true,
+    value:
+      idle.length === 0
+        ? result
+        : { ...result, notices: [...(result.notices ?? []), ...idle] },
+  };
 };
 
 export const check =

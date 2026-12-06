@@ -2,6 +2,7 @@ import type { DoctorReport } from "../contracts/doctor.ts";
 import { EXIT_CODE, outcomeOf } from "../contracts/result.ts";
 import type { Outcome } from "../contracts/result.ts";
 import { pathBlocks } from "./human.ts";
+import { describeIdle } from "./idle.ts";
 import { toolLine } from "./plan.ts";
 import { renderSettings } from "./settings.ts";
 
@@ -57,6 +58,16 @@ const packs = ({ notAdopted }: DoctorReport, command: string): string[] =>
         ].join("\n"),
       ];
 
+const idle = ({ idle: checks = [] }: DoctorReport): string[] =>
+  checks.length === 0
+    ? []
+    : [
+        [
+          "Checks with no files",
+          ...checks.map((one) => `  ${describeIdle(one)}`),
+        ].join("\n"),
+      ];
+
 /** Text for a person: what was written, what is still wrong, and the tools. */
 export const renderDoctor = (report: DoctorReport, command = "rope"): string =>
   [
@@ -71,6 +82,7 @@ export const renderDoctor = (report: DoctorReport, command = "rope"): string =>
     ...(report.tools.length === 0
       ? []
       : [["Tools", ...report.tools.map(toolLine)].join("\n")]),
+    ...idle(report),
     ...packs(report, command),
     `${verdict(report, command)} Exit code ${EXIT_CODE[doctorOutcome(report)]}.`,
   ].join("\n\n");
