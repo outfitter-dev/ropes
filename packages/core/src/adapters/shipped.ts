@@ -28,7 +28,7 @@ export interface ShippedOptions {
   readonly root: ManagedFile;
   /** The package the preset imports, when it imports one. */
   readonly builtOn?: BuiltOn;
-  /** The tool's own package, which the config that builds on the copy imports. */
+  /** The tool's own package, which the preset imports. */
   readonly tool?: string;
   /** The executable the tool starts to run something the preset turns on. */
   readonly engine?: NeedsEngine;
@@ -77,7 +77,7 @@ const withPackage =
           ),
       tool === undefined || (await installedVersion(tool, input.root)) !== null
         ? null
-        : `The config that builds on this preset imports \`${tool}\`, which is not installed. Add ${tool} as a dev dependency.`,
+        : `This preset imports \`${tool}\`, which is not installed. Add ${tool} as a dev dependency.`,
       engine === undefined || (await turnedOff(engine, input.root))
         ? null
         : await engineProblem(engine, installedAt),
@@ -144,7 +144,9 @@ export const shippedPreset = (options: ShippedOptions): Adapter => {
     optIn: true,
     preset: options.preset,
   });
-  return options.builtOn === undefined && options.engine === undefined
+  return options.builtOn === undefined &&
+    options.engine === undefined &&
+    options.tool === undefined
     ? kept
     : {
         ...kept,

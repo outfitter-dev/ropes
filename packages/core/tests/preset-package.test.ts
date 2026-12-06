@@ -192,6 +192,6 @@ test("a kept preset whose tool is not installed says which package to add", asyn
       .filter((finding) => finding.rule === BUILT_ON_RULE)
       .map((finding) => finding.message)
   ).toEqual([
-    "The config that builds on this preset imports `oxlint`, which is not installed. Add oxlint as a dev dependency.",
+    "This preset imports `oxlint`, which is not installed. Add oxlint as a dev dependency.",
   ]);
 });

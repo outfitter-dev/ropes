@@ -135,7 +135,7 @@ test("a file choice carried from an old tool gains the files the offered checks 
     const preview = await runEntry(cli, ["init", "--json"], root);
     const { diff } = FixReportSchema.parse(JSON.parse(preview.stdout));
     expect(diff).toContain(
-      "+# So are the files the checks switched on below read."
+      "+# The files the checks switched on below read are included too."
     );
     expect(diff).toContain('"docs/**/*.md"');
     expect(diff).toContain('"**/*.ts"');

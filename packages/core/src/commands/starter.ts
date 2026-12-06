@@ -69,7 +69,7 @@ const carried = (
       ? ["# The files the rule packs named below read are included too."]
       : []),
     ...(forChecks.length > 0
-      ? ["# So are the files the checks switched on below read."]
+      ? ["# The files the checks switched on below read are included too."]
       : []),
     ...list("include", unique([...chose, ...forPacks, ...forChecks])),
     ...list("exclude", unique(inherited.flatMap((one) => one.exclude))),
