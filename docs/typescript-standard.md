@@ -42,6 +42,7 @@ The root configs stay the repository's own, and each must build on its preset wh
 - A root config that is missing is written by `rope doctor --fix`, as the smallest file that uses the preset. It will not write `oxlint.config.ts` beside an `.oxlintrc.json`, or `oxfmt.config.ts` beside an `.oxfmtrc.json`, `.oxfmtrc.jsonc` or `oxfmt.config.mts`. It names the file that is there.
 - A `tsconfig.json` with no `extends` gets the key from `rope doctor --fix`, as its first, and nothing else in the file changes. One that already extends something else is reported and left alone, because the order of the two decides which wins: make `extends` a list with the preset first.
 - An `oxlint.config.ts` or `oxfmt.config.ts` that does not import the preset is reported with the lines to add. Ropes does not rewrite a module a person wrote. The check is that the import is there. It does not prove the config uses it.
+- Each root config imports its preset by the full file name, `.ts` included, because the tool loads the config as a module and finds the preset no other way. A repository that keeps its own `tsconfig.json` without `allowImportingTsExtensions` would fail the type check on that line (TS5097), so the type check leaves that one error out, on that one import. The same error on any other import in the file is reported, and so is every other error.
 
 Written by hand, they look like this.
 

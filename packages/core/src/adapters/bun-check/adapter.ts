@@ -2,6 +2,8 @@ import type { Adapter, AdapterDescriptor, StepInput } from "../adapter.ts";
 import { allIncomplete } from "../batch.ts";
 import { probeOnPath } from "../on-path.ts";
 import { heldTo } from "../pins.ts";
+import { withoutKeptImports } from "./kept-imports.ts";
+import type { KeptImport } from "./kept-imports.ts";
 import { checkBatch } from "./run.ts";
 
 const ID = "bun-check";
@@ -18,6 +20,8 @@ export interface BunCheckOptions {
   readonly version?: string | undefined;
   /** The executable to look up on `PATH`. */
   readonly command?: string;
+  /** Root configs that must import a file Ropes keeps by its full name. */
+  readonly keptImports?: readonly KeptImport[];
 }
 
 /**
@@ -39,11 +43,15 @@ export const bunCheckAdapter = (options: BunCheckOptions = {}): Adapter => {
     unit: "file",
     writes: false,
   };
-  const run = (input: StepInput) => {
+  const run = async (input: StepInput) => {
     const binary = Bun.which(command);
     return binary === null
-      ? Promise.resolve(allIncomplete(input, `${command} is not on PATH`))
-      : checkBatch(binary, input);
+      ? allIncomplete(input, `${command} is not on PATH`)
+      : await withoutKeptImports(
+          input.root,
+          await checkBatch(binary, input),
+          options.keptImports ?? []
+        );
   };
   return {
     check: run,

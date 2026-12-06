@@ -40,6 +40,8 @@ export const gitOwns = async (
 /**
  * What git would let you commit under `dir`: tracked files plus untracked
  * ones that no ignore rule covers, minus files deleted from the working tree.
+ * An untracked `node_modules` is left out whether or not a rule ignores it:
+ * it holds installed packages, and listing them makes a run take minutes.
  * Null when git cannot answer for this repository, for example in a jj
  * workspace with no git directory, or when git is not installed.
  */
@@ -60,6 +62,7 @@ const fromGit = async (
         "--cached",
         "--others",
         "--exclude-standard",
+        "--exclude=node_modules/",
         "--deduplicate",
         ...scope,
       ]),

@@ -12,6 +12,12 @@ export const PRESET_PATH = `${LEGACY_MANAGED_DIR}/presets/oxlint.ts`;
 /** The tool's own config, which must build on the copy. */
 export const ROOT_PATH = "oxlint.config.ts";
 
+/** The import the root config must hold, as the type check is told of it. */
+export const rootImport = (managedDir: ManagedDir = LEGACY_MANAGED_DIR) => ({
+  from: ROOT_PATH,
+  to: `${managedDir}/presets/oxlint.ts`,
+});
+
 /**
  * The preset turns on type-aware rules, which Oxlint runs through a
  * separate engine it does not ship. Without one, lint cannot start. Oxlint
@@ -37,7 +43,7 @@ export const oxlintPreset = (
   managedDir: ManagedDir = LEGACY_MANAGED_DIR,
   signs: readonly string[] = []
 ): Adapter => {
-  const preset = `${managedDir}/presets/oxlint.ts`;
+  const preset = rootImport(managedDir).to;
   return shippedPreset({
     builtOn: PRESET_BASE,
     comment: "//",

@@ -1,0 +1,68 @@
+import path from "node:path";
+
+import type { FileOutcome } from "../adapter.ts";
+
+/**
+ * A root config that must import a file Ropes keeps, by that file's full
+ * name. Both paths are root-relative.
+ */
+export interface KeptImport {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** An import path ends in `.ts` and the compiler options do not allow it. */
+const EXTENSION_RULE = "TS5097";
+
+const QUOTED = /["'](?<specifier>[^"']+)["']/u;
+
+const namesKept = (line: string | undefined, kept: KeptImport): boolean => {
+  const specifier = QUOTED.exec(line ?? "")?.groups?.specifier;
+  return (
+    specifier !== undefined &&
+    specifier.startsWith(".") &&
+    path.posix.join(path.posix.dirname(kept.from), specifier) === kept.to
+  );
+};
+
+const settle = async (
+  root: string,
+  outcome: FileOutcome,
+  kept: KeptImport
+): Promise<FileOutcome> => {
+  const file = Bun.file(path.join(root, outcome.path));
+  const text = (await file.exists()) ? await file.text() : "";
+  const lines = text.split("\n");
+  const findings = outcome.findings.filter(
+    (finding) =>
+      finding.rule !== EXTENSION_RULE ||
+      !namesKept(lines[finding.range.start.line - 1], kept)
+  );
+  return {
+    ...outcome,
+    findings,
+    status: findings.length > 0 ? "findings" : "passed",
+  };
+};
+
+/**
+ * Drops the one error Ropes causes by its own rule. The tool that reads a
+ * root config loads it as a module and needs the full file name in the
+ * import, so the import of the kept file cannot be written another way. A
+ * repository whose compiler options do not allow that spelling would
+ * otherwise fail on the line Ropes told it to write. Every other error in
+ * the file stays, and so does this error on any other import.
+ */
+export const withoutKeptImports = (
+  root: string,
+  outcomes: readonly FileOutcome[],
+  kept: readonly KeptImport[]
+): Promise<FileOutcome[]> =>
+  Promise.all(
+    outcomes.map(async (outcome) => {
+      const match = kept.find((entry) => entry.from === outcome.path);
+      return match === undefined || outcome.status !== "findings"
+        ? outcome
+        : await settle(root, outcome, match);
+    })
+  );

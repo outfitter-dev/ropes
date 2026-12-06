@@ -15,9 +15,10 @@ import { lycheeAdapter } from "./lychee/adapter.ts";
 import {
   CONFIG_FILES as FORMAT_CONFIG_FILES,
   oxfmtPreset,
+  rootImport as formatImport,
 } from "./oxfmt/preset.ts";
 import { oxlintAdapter } from "./oxlint/adapter.ts";
-import { oxlintPreset } from "./oxlint/preset.ts";
+import { oxlintPreset, rootImport as lintImport } from "./oxlint/preset.ts";
 import type { Pins } from "./pins.ts";
 import { rumdlAdapter } from "./rumdl/adapter.ts";
 import { RUMDL_TABLE, rumdlPresetAdapter } from "./rumdl/preset.ts";
@@ -66,7 +67,10 @@ export const adaptersFor = (
   taploAdapter({ version: pins.taplo }),
   oxlintAdapter({ version: pins.oxlint }),
   compilerApiAdapter(pins.bun, "tsconfig.json"),
-  bunCheckAdapter({ version: pins.bun }),
+  bunCheckAdapter({
+    keptImports: [lintImport(managedDir), formatImport(managedDir)],
+    version: pins.bun,
+  }),
   rulesAdapter({ local: localRules, version: pins["ast-grep"] }),
   bunFmtAdapter({
     compatibilityConfigs: FORMAT_CONFIG_FILES,

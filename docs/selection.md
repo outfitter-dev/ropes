@@ -18,7 +18,7 @@ A path that does not exist, or that sits outside the root, ends the run with exi
 
 When Ropes expands a directory or the workspace, it keeps a file only if all of these hold:
 
-- Git would let you commit it. Tracked files and new untracked files count. Files that an ignore rule covers do not, and neither does a tracked file you have deleted.
+- Git would let you commit it. Tracked files and new untracked files count. Files that an ignore rule covers do not, and neither does a tracked file you have deleted. An untracked `node_modules` folder is left out even when no ignore rule covers it, since it holds installed packages. Files in one that you have committed are kept.
 - The config includes it and does not exclude it.
 - It is inside the root. A symlink that leads out of the root is not followed.
 

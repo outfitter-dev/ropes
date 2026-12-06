@@ -34,8 +34,12 @@ if (args.includes("--help")) {
       for (const error of report.errors) {
         console.error(printable(`${error.path}: ${error.message}`));
       }
+      const count = report.findings.length;
+      const found = `${count} ${count === 1 ? "finding" : "findings"}`;
+      const ending =
+        report.outcome === "incomplete" ? `${found}; incomplete` : found;
       printLine(
-        `${report.coverage.rules.length} rule files and ${report.coverage.suppressions.length} source files inspected; ${report.findings.length} findings. ${report.outcome}.`
+        `${report.coverage.rules.length} rule files and ${report.coverage.suppressions.length} source files inspected; ${ending}.`
       );
       if (report.coverage.javascriptRules.length > 0) {
         printLine(
