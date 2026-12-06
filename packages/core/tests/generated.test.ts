@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -99,4 +99,17 @@ test("a file an adapter keeps is planned even when it is marked", async () => {
   expect(
     plan.paths.find((entry) => entry.path === "docs/a.md")?.skipped
   ).toBeUndefined();
+});
+
+test("a checkout above the workspace does not mark its files", async () => {
+  await Bun.write(path.join(root, ".gitattributes"), "** linguist-generated\n");
+  const inner = path.join(root, "inner");
+  await mkdir(path.join(inner, ".jj"), { recursive: true });
+  await Bun.write(path.join(inner, "rope.toml"), "pilot = 0\n");
+  await Bun.write(path.join(inner, "a.md"), "# A\n");
+  const explained = await run("explain", { cwd: inner, paths: ["a.md"] });
+  const plan = PlanSchema.parse(JSON.parse(explained.output ?? ""));
+  expect(plan.paths.map((entry) => [entry.path, entry.skipped])).toEqual([
+    ["a.md", undefined],
+  ]);
 });

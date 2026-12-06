@@ -173,7 +173,7 @@ export const prepare = async (
   ]);
   const [packages, generated] = await Promise.all([
     packagesAbove(root.root, all),
-    generatedAmong(root.root, all),
+    generatedAmong(root, all),
   ]);
   const resolve = (
     paths: readonly string[],
