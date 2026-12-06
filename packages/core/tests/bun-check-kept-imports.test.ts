@@ -64,3 +64,19 @@ test("the same error on another import, and any other error, stays", async () =>
     ["TS2322", 4],
   ]);
 });
+
+test("a second import on the line of the required one keeps its error", async () => {
+  if (!onPath) {
+    console.warn("skipped: bun is not on PATH, so the type check did not run");
+    return;
+  }
+  const { told } = await check(
+    'import preset from "./.ropes/configs/presets/tool.ts"; import other from "./other.ts";\n\nexport default { ...preset, ...other };\n'
+  );
+  expect(
+    told[0]?.findings.map((finding) => [
+      finding.rule,
+      finding.range.start.column,
+    ])
+  ).toEqual([["TS5097", 74]]);
+});

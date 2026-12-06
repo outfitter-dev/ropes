@@ -14,10 +14,16 @@ export interface KeptImport {
 /** An import path ends in `.ts` and the compiler options do not allow it. */
 const EXTENSION_RULE = "TS5097";
 
-const QUOTED = /["'](?<specifier>[^"']+)["']/u;
+/** The quoted import path that starts where the compiler points. */
+const QUOTED = /^["'](?<specifier>[^"']+)["']/u;
 
-const namesKept = (line: string | undefined, kept: KeptImport): boolean => {
-  const specifier = QUOTED.exec(line ?? "")?.groups?.specifier;
+const namesKept = (
+  line: string | undefined,
+  column: number,
+  kept: KeptImport
+): boolean => {
+  const at = (line ?? "").slice(column - 1);
+  const specifier = QUOTED.exec(at)?.groups?.specifier;
   return (
     specifier !== undefined &&
     specifier.startsWith(".") &&
@@ -36,7 +42,11 @@ const settle = async (
   const findings = outcome.findings.filter(
     (finding) =>
       finding.rule !== EXTENSION_RULE ||
-      !namesKept(lines[finding.range.start.line - 1], kept)
+      !namesKept(
+        lines[finding.range.start.line - 1],
+        finding.range.start.column,
+        kept
+      )
   );
   return {
     ...outcome,
