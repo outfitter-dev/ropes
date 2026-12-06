@@ -23,7 +23,7 @@ export const TYPE_AWARE: NeedsEngine = {
   install: "tsrs 7.1.0-beta.tsrs3",
   override: "OXLINT_TSGOLINT_PATH",
   purpose: "type-aware lint rules",
-  unless: { path: ROOT_PATH, setting: /\btypeAware["']?\s*:\s*false\b/u },
+  unless: { path: ROOT_PATH, setting: "typeAware", table: "options" },
 };
 
 /**

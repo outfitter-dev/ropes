@@ -118,6 +118,8 @@ test("the variable that names the engine is the only place looked when it is set
   expect(await at(path.join(elsewhere, "tsgolint"))).toBeNull();
 
   await link("tsrs-lint");
+  // Oxlint runs at the root, so a relative path starts there.
+  expect(await at("tools/tsgolint")).toBeNull();
   const gone = path.join(root, "gone");
   expect(await at(gone)).toBe(
     `This preset turns on type-aware lint rules, and \`OXLINT_TSGOLINT_PATH\` names \`${gone}\`, where there is no \`tsrs-lint\` or \`tsgolint\` to run them. Point it at one, or unset it.`
@@ -165,6 +167,14 @@ test("a root config that turns type-aware rules off needs no engine", async () =
   const off = (options: string): string =>
     text.replace("extends: [preset]", `extends: [preset], ${options}`);
   await Bun.write(config, off("// options: { typeAware: false }\n"));
+  expect(await found()).toEqual([{ fixable: false, rule: BUILT_ON_RULE }]);
+  // Something spread in, or a second mention, could turn it back on.
+  await Bun.write(config, off("options: { typeAware: false, ...shared }"));
+  expect(await found()).toEqual([{ fixable: false, rule: BUILT_ON_RULE }]);
+  await Bun.write(
+    config,
+    off("options: { typeAware: false }, other: { typeAware: true }")
+  );
   expect(await found()).toEqual([{ fixable: false, rule: BUILT_ON_RULE }]);
   await Bun.write(config, off("options: { typeAware: false }"));
   expect(await found()).toEqual([]);

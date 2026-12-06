@@ -13,8 +13,15 @@ export interface NeedsEngine {
   readonly purpose: string;
   /** The package and version to add when none is there. */
   readonly install: string;
-  /** The tool's own config, and the setting in it that turns the purpose off. */
-  readonly unless: { readonly path: string; readonly setting: RegExp };
+  /**
+   * The tool's own config, and the setting that turns the purpose off when
+   * the table it sits in gives it `false`.
+   */
+  readonly unless: {
+    readonly path: string;
+    readonly table: string;
+    readonly setting: string;
+  };
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -27,11 +34,16 @@ const isFile = async (file: string): Promise<boolean> => {
 const named = (needs: NeedsEngine): string =>
   needs.commands.map((command) => `\`${command}\``).join(" or ");
 
-/** The variable's value serves when it is the executable, or a folder that holds one. */
+/**
+ * The variable's value serves when it is the executable, or a folder that
+ * holds one. The tool runs at the root, so a relative value starts there.
+ */
 const overridden = async (
   needs: NeedsEngine,
-  value: string
+  root: string,
+  given: string
 ): Promise<boolean> => {
+  const value = path.resolve(root, given);
   if (await isFile(value)) {
     return true;
   }
@@ -55,7 +67,7 @@ export const engineProblem = async (
 ): Promise<string | null> => {
   const value = env[needs.override];
   if (value !== undefined) {
-    return (await overridden(needs, value))
+    return (await overridden(needs, root, value))
       ? null
       : `This preset turns on ${needs.purpose}, and \`${needs.override}\` names \`${value}\`, where there is no ${named(needs)} to run them. Point it at one, or unset it.`;
   }
@@ -68,17 +80,32 @@ const COMMENTS = /\/\*[\s\S]*?\*\/|\/\/.*$/gmu;
 
 /**
  * Whether the tool's own config turns the purpose off. The file is read as
- * text and never run, so a setting worked out in code is not seen, and the
- * engine is still asked for.
+ * text and never run, so only the plain case counts: the setting is named
+ * once in the file, in the table, as `false`, and nothing is spread into
+ * that table that could turn it back on. Anything else is taken as on, and
+ * the engine is still asked for.
  */
 export const turnedOff = async (
   needs: NeedsEngine,
   root: string
 ): Promise<boolean> => {
-  const file = Bun.file(path.join(root, needs.unless.path));
+  const { path: config, setting, table } = needs.unless;
+  const file = Bun.file(path.join(root, config));
   if (!(await file.exists())) {
     return false;
   }
-  const text = await file.text().catch(() => "");
-  return needs.unless.setting.test(text.replaceAll(COMMENTS, ""));
+  const raw = await file.text().catch(() => "");
+  const text = raw.replaceAll(COMMENTS, "");
+  if (text.split(setting).length !== 2) {
+    return false;
+  }
+  const inside = new RegExp(
+    `\\b${table}["']?\\s*:\\s*\\{([^{}]*)\\}`,
+    "u"
+  ).exec(text)?.[1];
+  return (
+    inside !== undefined &&
+    !inside.includes("...") &&
+    new RegExp(`\\b${setting}["']?\\s*:\\s*false\\b`, "u").test(inside)
+  );
 };
