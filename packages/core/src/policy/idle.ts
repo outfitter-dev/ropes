@@ -13,25 +13,32 @@ export type IdleInput = Omit<
 };
 
 /**
- * A check the config itself switches on, with files of its own kind: no
- * setup step, no every-path check. A check that is on only by default is
- * left out, since a config that narrows `include` did not ask for it.
+ * A check with files of its own kind: no setup step, no every-path check.
+ * A check that applies only where a package supports it is left out too,
+ * since whether it applies is not a matter of which files are selected.
  */
-const judged =
-  (config: IdleInput["config"]) =>
-  (descriptor: AdapterDescriptor): boolean =>
-    [config.settings, ...config.overrides.map(({ settings }) => settings)]
-      .flat()
-      .some(
-        ({ key, source, value }) =>
-          key === descriptor.enabledBy &&
-          value === true &&
-          source.kind === "file"
-      ) &&
-    descriptor.setup !== true &&
-    descriptor.fallbackFormat !== true &&
-    descriptor.extensions.length > 0 &&
-    !descriptor.extensions.includes("*");
+const judged = (descriptor: AdapterDescriptor): boolean =>
+  descriptor.setup !== true &&
+  descriptor.fallbackFormat !== true &&
+  descriptor.target === undefined &&
+  descriptor.extensions.length > 0 &&
+  !descriptor.extensions.includes("*");
+
+/**
+ * True when the config itself switches the check on for this file. A check
+ * that is on only by default is left out, since a config that narrows
+ * `include` did not ask for it, and so is a file an override written for
+ * other files does not reach.
+ */
+const asked =
+  (key: string) =>
+  (planned: PlannedPath): boolean =>
+    planned.policy.some(
+      (setting) =>
+        setting.key === key &&
+        setting.value === true &&
+        setting.source.kind === "file"
+    );
 
 const ranBy =
   (id: string) =>
@@ -85,44 +92,42 @@ export const idleChecks = (input: IdleInput): IdleCheck[] => {
     return made;
   };
   const seen = new Set<string>();
-  return input.descriptors
-    .filter(judged(config))
-    .flatMap((descriptor): IdleCheck[] => {
-      const ran = ranBy(descriptor.id);
-      const wanted = open.filter(
-        (planned) => !kept.has(planned.path) && ran(planned)
-      );
-      const [first] = wanted;
-      const name = `${descriptor.enabledBy}:${descriptor.tool}`;
-      if (
-        first === undefined ||
-        seen.has(name) ||
-        wanted.some((planned) => ran(real.get(planned.path)))
-      ) {
-        return [];
-      }
-      // `include` leaves a file out when lifting `exclude` alone does not
-      // bring it in, and the other way round.
-      const leaves = (setting: IdleBlocker["setting"]): boolean => {
-        const other = without(setting === "include" ? "exclude" : "include");
-        return wanted.some((planned) => !ran(other.get(planned.path)));
-      };
-      const blockers = (["include", "exclude"] as const)
-        .filter(leaves)
-        .map((setting) => ({ setting, source: config[setting].source }));
-      if (blockers.length === 0) {
-        return [];
-      }
-      seen.add(name);
-      return [
-        {
-          adapter: descriptor.id,
-          blockers,
-          example: first.path,
-          files: wanted.length,
-          setting: descriptor.enabledBy,
-          tool: descriptor.tool,
-        },
-      ];
-    });
+  return input.descriptors.filter(judged).flatMap((descriptor): IdleCheck[] => {
+    const ran = ranBy(descriptor.id);
+    const wanted = open
+      .filter((planned) => !kept.has(planned.path) && ran(planned))
+      .filter(asked(descriptor.enabledBy));
+    const [first] = wanted;
+    const name = `${descriptor.enabledBy}:${descriptor.tool}`;
+    if (
+      first === undefined ||
+      seen.has(name) ||
+      wanted.some((planned) => ran(real.get(planned.path)))
+    ) {
+      return [];
+    }
+    // `include` leaves a file out when lifting `exclude` alone does not
+    // bring it in, and the other way round.
+    const leaves = (setting: IdleBlocker["setting"]): boolean => {
+      const other = without(setting === "include" ? "exclude" : "include");
+      return wanted.some((planned) => !ran(other.get(planned.path)));
+    };
+    const blockers = (["include", "exclude"] as const)
+      .filter(leaves)
+      .map((setting) => ({ setting, source: config[setting].source }));
+    if (blockers.length === 0) {
+      return [];
+    }
+    seen.add(name);
+    return [
+      {
+        adapter: descriptor.id,
+        blockers,
+        example: first.path,
+        files: wanted.length,
+        setting: descriptor.enabledBy,
+        tool: descriptor.tool,
+      },
+    ];
+  });
 };

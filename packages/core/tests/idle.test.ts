@@ -139,3 +139,48 @@ test("a check that is on only by default is not reported", () => {
     })
   ).toEqual([]);
 });
+
+test("an override that reaches no file of the kind does not make a default check asked for", () => {
+  expect(
+    idle({
+      ...DEFAULT_CONFIG,
+      file: "rope.toml",
+      include: { source: file("include"), value: ["**/*.ts"] },
+      overrides: [
+        {
+          paths: ["docs/**"],
+          settings: [
+            {
+              key: "markdown.enabled",
+              source: file("overrides.0.markdown.enabled"),
+              value: true,
+            },
+          ],
+        },
+      ],
+    })
+  ).toEqual([]);
+});
+
+test("a check that applies only where a package supports it is not judged", () => {
+  const api = describeFake({
+    enabledBy: "lint.enabled",
+    extensions: [".ts"],
+    id: "fake-api",
+    optIn: true,
+    target: { atLeast: "5.0.0", dependency: "example" },
+    tool: "fake-api",
+  });
+  expect(
+    idleChecks({
+      config: {
+        ...lintOn,
+        include: { source: file("include"), value: ["**/*.md"] },
+      },
+      descriptors: [markdown, api],
+      packages: [],
+      present,
+      root: "/",
+    })
+  ).toEqual([]);
+});
