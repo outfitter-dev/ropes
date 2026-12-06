@@ -9,7 +9,12 @@ const PRESET = ".ropes/configs/presets/oxlint.ts";
 const source = proposes({
   id: "lint-offer",
   own: ["oxlint.config.ts", ".oxlintrc.json"],
-  preset: { path: PRESET, root: "oxlint.config.ts" },
+  preset: {
+    builds: (text) =>
+      Promise.resolve(/^import .*presets\/oxlint\.ts/mu.test(text)),
+    path: PRESET,
+    root: "oxlint.config.ts",
+  },
   runs: "lint",
   signs: ["tsconfig.json"],
   table: "lint",
@@ -66,6 +71,26 @@ test("a config that already builds on the kept preset keeps the preset", async (
   });
   expect(found?.keeps).toEqual([PRESET, "oxlint.config.ts"]);
   expect(found?.tables).toContain("preset = true");
+});
+
+test("a config that only mentions the kept preset is kept as it stands", async () => {
+  const found = await offer({
+    "oxlint.config.ts": `// Not using ./${PRESET} here.\nexport default {};\n`,
+  });
+  expect(found?.keeps).toBeUndefined();
+  expect(found?.tables).not.toContain("preset = true");
+});
+
+test("only the config the preset's own check reads can build on it", async () => {
+  const found = await offer({
+    ".oxlintrc.json": `{ "extends": ["./${PRESET}"] }\n`,
+  });
+  expect(found?.keeps).toBeUndefined();
+});
+
+test("an offer names the setting it switches on", async () => {
+  const found = await offer({ "tsconfig.json": "{}\n" });
+  expect(found?.enables).toEqual(["lint.enabled"]);
 });
 
 test("an offer chooses no files, so the default selection stands", async () => {

@@ -125,7 +125,14 @@ export const shippedPreset = (options: ShippedOptions): Adapter => {
             proposes({
               ...options.offers,
               id: `${options.id}-offer`,
-              preset: { path: options.path, root: options.root.path },
+              preset: {
+                builds: async (text, root) => {
+                  const wanted = await options.root.want(text, root, false);
+                  return wanted.ok && wanted.text === text;
+                },
+                path: options.path,
+                root: options.root.path,
+              },
             }),
           ],
         }),

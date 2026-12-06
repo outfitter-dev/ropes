@@ -83,6 +83,13 @@ export interface Inherited {
   readonly tables?: readonly string[];
   /** Root-relative files Ropes keeps once `tables` are in its config. */
   readonly keeps?: readonly string[];
+  /** The policy keys `tables` switch on, such as `lint.enabled`. */
+  readonly enables?: readonly string[];
+  /**
+   * Globs for the files the checks under `enables` read. `init` fills this
+   * in from the adapters, so a carried `include` can gain them.
+   */
+  readonly reads?: readonly string[];
 }
 
 /** What is left of a tool an adapter takes over from. */

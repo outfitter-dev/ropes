@@ -104,3 +104,39 @@ test("init keeps the repository's own tool configs and switches the checks on", 
     );
   });
 });
+
+test("init treats a config that only mentions the preset in a comment as the repository's own", async () => {
+  const own = {
+    ...SOURCE,
+    "oxlint.config.ts":
+      "// Not built on ./.ropes/configs/presets/oxlint.ts yet.\nexport default {};\n",
+    "tsconfig.json": TSCONFIG,
+  };
+  await inRepo(own, async (root) => {
+    const preview = await runEntry(cli, ["init", "--json"], root);
+    const { diff } = FixReportSchema.parse(JSON.parse(preview.stdout));
+    expect(diff).toContain(
+      "+# oxlint.config.ts is here, so Ropes runs lint with it as it stands."
+    );
+    expect(diff).toContain("+[lint]\n+enabled = true\n+\n");
+  });
+});
+
+test("a file choice carried from an old tool gains the files the offered checks read", async () => {
+  const carried = {
+    ...SOURCE,
+    ".markdownlint-cli2.jsonc": '{ "globs": ["docs/**/*.md"] }\n',
+    "docs/a.md": "# A\n",
+    "tsconfig.json": TSCONFIG,
+  };
+  await inRepo(carried, async (root) => {
+    const preview = await runEntry(cli, ["init", "--json"], root);
+    const { diff } = FixReportSchema.parse(JSON.parse(preview.stdout));
+    expect(diff).toContain(
+      "+# So are the files the checks switched on below read."
+    );
+    expect(diff).toContain('"docs/**/*.md"');
+    expect(diff).toContain('"**/*.ts"');
+    expect(diff).not.toContain('"**/*.md"');
+  });
+});

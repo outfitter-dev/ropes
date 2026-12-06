@@ -20,6 +20,8 @@ export interface Proposal {
     readonly path: string;
     /** The tool's own config that builds on the copy, root-relative. */
     readonly root: string;
+    /** Whether that config, as it reads now, already builds on the copy. */
+    readonly builds: (text: string, root: string) => Promise<boolean>;
   };
 }
 
@@ -33,15 +35,17 @@ const firstHere = async (
   return files.find((_, index) => found[index] === true);
 };
 
-/** Whether a config the repository wrote already builds on the kept preset. */
+/**
+ * Whether a config the repository wrote already builds on the kept preset.
+ * Only the config the preset's own check reads can, and that check decides.
+ */
 const buildsOn = async (
   root: string,
   file: string,
-  preset: string
-): Promise<boolean> => {
-  const text = await Bun.file(path.join(root, file)).text();
-  return text.includes(preset) || text.includes(preset.replace(/\.ts$/u, ""));
-};
+  preset: Proposal["preset"]
+): Promise<boolean> =>
+  file === preset.root &&
+  (await preset.builds(await Bun.file(path.join(root, file)).text(), root));
 
 const offered = (
   proposal: Proposal,
@@ -49,6 +53,7 @@ const offered = (
   why: string,
   preset: boolean
 ): Inherited => ({
+  enables: [`${proposal.table}.enabled`],
   exclude: [],
   from,
   include: [],
@@ -75,7 +80,7 @@ export const proposes = (proposal: Proposal): MigrationSource => ({
   inherits: async (root) => {
     const own = await firstHere(root, proposal.own);
     if (own !== undefined) {
-      return (await buildsOn(root, own, proposal.preset.path))
+      return (await buildsOn(root, own, proposal.preset))
         ? offered(
             proposal,
             own,
