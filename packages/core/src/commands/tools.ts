@@ -39,8 +39,16 @@ export const toolStatuses = (
       });
     }
   }
+  // Several steps can use one tool. A person installs it once, so it is
+  // probed and listed once for each range asked of it.
+  const perTool = new Map(
+    [...steps.values()].map((step) => [
+      `${step.tool}\n${step.versionRange}\n${step.tolerates ?? ""}`,
+      step,
+    ])
+  );
   return Promise.all(
-    [...steps.values()].map(async (step) => {
+    [...perTool.values()].map(async (step) => {
       const adapter = adapters.find(
         (candidate) => candidate.descriptor.id === step.adapter
       );

@@ -25,6 +25,10 @@ beforeEach(async () => {
     path.join(root, "node_modules/ultracite/package.json"),
     JSON.stringify({ name: "ultracite", version: "8.1.1" })
   );
+  await Bun.write(
+    path.join(root, "node_modules/tsrs/package.json"),
+    JSON.stringify({ name: "tsrs", version: "7.1.0" })
+  );
 });
 afterEach(async () => {
   await rm(root, { force: true, recursive: true });
