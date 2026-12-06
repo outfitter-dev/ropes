@@ -155,6 +155,35 @@ test("a check that is off is the reason for every file its tool reads", async ()
   ]);
 });
 
+const override = (to: boolean) =>
+  `[[overrides]]\npaths = ["gen/**"]\n[overrides.lint]\nenabled = ${to}\n`;
+
+test("an override that switches a check names itself for the files it covers", async () => {
+  const { adapter } = lint(listing("gen/g.ts", "src/a.ts", "src/b.ts"));
+  const offThere = await run(`${LINT_ON}${override(false)}`, [adapter]);
+  expect(offThere.exitCode).toBe(1);
+  expect(offThere.report?.compared[0]?.toolOnly).toEqual([
+    {
+      path: "gen/g.ts",
+      source: {
+        file: "rope.toml",
+        key: "overrides.0.lint.enabled",
+        kind: "file",
+      },
+      why: "off",
+    },
+  ]);
+
+  const onThere = await run(`pilot = 0\n${override(true)}`, [adapter]);
+  expect(onThere.report?.compared[0]).toMatchObject({
+    both: 1,
+    toolOnly: [
+      { path: "src/a.ts", why: "off" },
+      { path: "src/b.ts", why: "off" },
+    ],
+  });
+});
+
 test("a file handed to another tool names the delegation", async () => {
   const { adapter } = lint(listing("gen/g.ts", "src/a.ts", "src/b.ts"));
   const config = `${LINT_ON}[delegates.other]\ndomains = ["lint"]\npaths = ["gen/**"]\n`;

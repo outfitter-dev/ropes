@@ -9,7 +9,8 @@ import { SCHEMA_VERSION } from "../contracts/plan.ts";
 import type { PlannedPath } from "../contracts/plan.ts";
 import { EXIT_CODE } from "../contracts/result.ts";
 import type { ExitCode } from "../contracts/result.ts";
-import { isWanted } from "../policy/packs.ts";
+import { wantedAt } from "../policy/packs.ts";
+import type { WantedAt } from "../policy/packs.ts";
 import { renderCompare } from "../render/compare.ts";
 import type { Command, Operation, ReadRequest } from "./command.ts";
 import { prepare } from "./prepare.ts";
@@ -23,16 +24,16 @@ const runs = (entry: PlannedPath, id: string): boolean =>
 const leftOut = (
   file: string,
   { descriptor }: Adapter,
-  { config }: Prepared,
+  wanted: WantedAt,
   planned: ReadonlyMap<string, PlannedPath>
 ): ToolOnly => {
-  if (!isWanted(descriptor, config)) {
-    const said = config.settings.find(
-      ({ key }) => key === descriptor.enabledBy
-    );
+  // The file's own policy decides, so an override that switches the check
+  // off for a folder is named as the reason for the files under it.
+  if (!wanted.on) {
+    const { source } = wanted;
     return {
       path: file,
-      ...(said === undefined ? {} : { source: said.source }),
+      ...(source === undefined ? {} : { source }),
       why: "off",
     };
   }
@@ -88,9 +89,10 @@ const compareOne = async (
       : null;
   }
   const theirs = new Set(listed.files);
+  const wanted = wantedAt(adapter.descriptor, prepared.config);
   const toolOnly = listed.files
     .filter((file) => !mine.has(file))
-    .map((file) => leftOut(file, adapter, prepared, planned));
+    .map((file) => leftOut(file, adapter, wanted(file), planned));
   const ropesOnly = [...mine].filter((file) => !theirs.has(file)).toSorted();
   return {
     adapter: id,
