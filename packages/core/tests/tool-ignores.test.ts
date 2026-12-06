@@ -163,3 +163,20 @@ test("doctor does not ask a tool, which would load its config", async () => {
   await run("doctor", [adapter]);
   expect(asked).toEqual([]);
 });
+
+test("a kept file git ignores is asked about once it is there", async () => {
+  await Bun.$`git init -q`.cwd(root).quiet();
+  await Bun.write(path.join(root, ".gitignore"), "gen/\n");
+  const owns = { descriptor: { owns: ["gen/kept.ts"] } };
+  const before = formatter(without("gen/kept.ts"), owns);
+  await run("explain", [before.adapter]);
+  expect(before.asked.flat()).not.toContain("gen/kept.ts");
+  await Bun.write(path.join(root, "gen/kept.ts"), "export {};\n");
+  const after = formatter(without("gen/kept.ts"), owns);
+  const explained = await run("explain", [after.adapter]);
+  expect(after.asked.flat()).toContain("gen/kept.ts");
+  expect(stepsAt(explained.output, "gen/kept.ts")).toMatchObject({
+    ignored: [{ adapter: "fake-fmt", tool: "fake-fmt" }],
+    steps: [],
+  });
+});

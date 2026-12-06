@@ -52,7 +52,7 @@ skills/a.ts
   bun-fmt not run: bun leaves this file out by its own ignore settings or config
 ```
 
-The tool gives the answer, so Ropes cannot name the line that decided it. Ask the tool, for example with `bun fmt --list-files skills/a.ts`. To answer, a tool loads its own config, as it does when it checks. `doctor`, `init` and `preset` do not ask. A tool that is missing, outside its version range, or unable to list files decides nothing: its steps stay planned and report the problem when they run. The Markdown and TOML tools cannot list files yet, so their own ignore settings are not read this way.
+The tool gives the answer, so Ropes cannot name the line that decided it. Ask the tool, for example with `bun fmt --list-files skills/a.ts`. To answer, a tool loads its own config, as it does when it checks. `doctor`, `init`, `preset` and a migration comparison, which reads a revision someone else may have written, do not ask. Only a file on disk is asked about, including a file Ropes keeps that git ignores. A tool that is missing, outside its version range, or unable to list files decides nothing: its steps stay planned and report the problem when they run. The Markdown and TOML tools cannot list files yet, so their own ignore settings are not read this way.
 
 ## When nothing is selected
 

@@ -51,6 +51,21 @@ test("the linter lists the files it would lint, after its own ignores", async ()
   });
 });
 
+test("a name with a leading space is listed as it stands", async () => {
+  if (!installed) {
+    console.warn("skipped: oxlint is not installed, so its list was not read");
+    return;
+  }
+  await inRepo({ ...FILES, " a.ts": "export const a = 1;\n" }, async (root) => {
+    expect(await oxlintAdapter().covers?.(root, [" a.ts", "src/a.ts"])).toEqual(
+      {
+        files: [" a.ts", "src/a.ts"],
+        ok: true,
+      }
+    );
+  });
+});
+
 test("a config the linter cannot read leaves the list unread", async () => {
   if (!installed) {
     console.warn("skipped: oxlint is not installed, so its list was not read");

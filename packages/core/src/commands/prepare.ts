@@ -224,7 +224,7 @@ export const prepare = async (
   const selectedPaths = candidates.filter((_, index) => inside[index] === true);
   const plan = await settlePlan(
     (targets, ignored) => resolve(selectedPaths, targets, ignored),
-    (first) => askTools?.(adapters, first, present),
+    (first) => askTools?.(adapters, first),
     root.root
   );
   return await validatePreparedDelegation({

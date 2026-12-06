@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import type { Adapter } from "../adapters/adapter.ts";
 import { chunkPaths } from "../adapters/batch.ts";
 import type { Plan } from "../contracts/plan.ts";
@@ -15,21 +17,30 @@ export type ToolIgnores = ReadonlyMap<string, ReadonlySet<string>>;
  */
 const ignoredBy = async (
   adapter: Adapter,
-  plan: Plan,
-  present: ReadonlySet<string>
+  plan: Plan
 ): Promise<readonly string[]> => {
   const { covers, descriptor } = adapter;
-  const mine = plan.paths.flatMap((entry) => {
+  const planned = plan.paths.flatMap((entry) => {
     const step = entry.steps.find(
       (candidate) =>
         candidate.adapter === descriptor.id && candidate.setup !== true
     );
-    return step !== undefined && present.has(entry.path)
-      ? [{ entry, step }]
-      : [];
+    return step === undefined ? [] : [{ entry, step }];
   });
+  if (covers === undefined || planned.length === 0) {
+    return [];
+  }
+  // A tool cannot list a file that is not there, so only a file on disk is
+  // asked about. The disk is read, not the walk: a kept file git ignores is
+  // planned too, and the tool may leave it out like any other.
+  const there = await Promise.all(
+    planned.map(({ entry }) =>
+      Bun.file(path.join(plan.root, entry.path)).exists()
+    )
+  );
+  const mine = planned.filter((_, index) => there[index] === true);
   const [first] = mine;
-  if (covers === undefined || first === undefined) {
+  if (first === undefined) {
     return [];
   }
   const { tolerates, tool, versionRange } = first.step;
@@ -58,8 +69,7 @@ const ignoredBy = async (
 
 export type AskTools = (
   adapters: readonly Adapter[],
-  plan: Plan,
-  present: readonly string[]
+  plan: Plan
 ) => Promise<ToolIgnores | undefined>;
 
 /**
@@ -68,12 +78,11 @@ export type AskTools = (
  * its own config to answer, as it does when it checks, so only the verbs
  * that start the tools ask: `doctor` and the setup verbs do not.
  */
-export const toolIgnores: AskTools = async (adapters, plan, present) => {
-  const there = new Set(present);
+export const toolIgnores: AskTools = async (adapters, plan) => {
   const answers = await Promise.all(
     adapters.map(
       async (adapter) =>
-        [adapter.descriptor.id, await ignoredBy(adapter, plan, there)] as const
+        [adapter.descriptor.id, await ignoredBy(adapter, plan)] as const
     )
   );
   const ignored = answers.filter(([, files]) => files.length > 0);
