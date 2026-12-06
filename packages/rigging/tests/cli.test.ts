@@ -59,3 +59,22 @@ test("distinguishes missing declared rule folders from empty folders", async () 
   expect(empty.outcome).toBe("clean");
   expect(empty.coverage.rules).toHaveLength(0);
 });
+
+test("ends the summary with the count of findings, said once", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "rigging-summary-"));
+  await writeFile(
+    path.join(root, "source.ts"),
+    "// @ts-ignore\nconst a = 1;\n"
+  );
+  const one = Bun.spawnSync([process.execPath, cli, root]);
+  expect(one.stdout.toString()).toContain("inspected; 1 finding.\n");
+  const missing = Bun.spawnSync([
+    process.execPath,
+    cli,
+    path.join(root, "missing"),
+  ]);
+  expect(missing.exitCode).toBe(2);
+  expect(missing.stdout.toString()).toContain(
+    "inspected; 0 findings; incomplete.\n"
+  );
+});

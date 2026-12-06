@@ -6,7 +6,7 @@ The broader [`outfitter` CLI](https://github.com/outfitter-dev/outfitter) lives 
 
 ## Status
 
-The `@ropes/core` package owns quality operations and setup under `packages/core/`. `@ropes/cli` supplies `rope init`, `rope explain`, `rope check`, `rope fix`, and `rope doctor` for setup inspection and repair. `fix --dry-run` previews content repairs. The Markdown fixture verifies matching plans, versioned results, and exits through the public core API and `rope`.
+The `@ropes/core` package owns quality operations and setup under `packages/core/`. `@ropes/cli` supplies `rope init`, `rope explain`, `rope check`, `rope fix`, and `rope doctor` for setup inspection and repair, `rope compare` to set a tool's own file list beside the plan, and `rope preset` and `rope rules` for shared configs and rule packs. `fix --dry-run` previews content repairs. `@ropes/core`, `@ropes/cli` and `@ropes/rigging` are on npm at 0.1.0 under the `latest` tag. The Markdown fixture verifies matching plans, versioned results, and exits through the public core API and `rope`.
 
 ## Quickstart
 

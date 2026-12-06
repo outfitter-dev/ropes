@@ -11,6 +11,12 @@ export const PRESET_PATH = `${LEGACY_MANAGED_DIR}/presets/oxfmt.ts`;
 /** The tool's own config, which must build on the copy. */
 export const ROOT_PATH = "oxfmt.config.ts";
 
+/** The import the root config must hold, as the type check is told of it. */
+export const rootImport = (managedDir: ManagedDir = LEGACY_MANAGED_DIR) => ({
+  from: ROOT_PATH,
+  to: `${managedDir}/presets/oxfmt.ts`,
+});
+
 /** Compatibility config names the repository's formatter can discover. */
 export const CONFIG_FILES = [
   ".oxfmtrc",
@@ -38,7 +44,7 @@ export const oxfmtPreset = (
   managedDir: ManagedDir = LEGACY_MANAGED_DIR,
   signs: readonly string[] = []
 ): Adapter => {
-  const preset = `${managedDir}/presets/oxfmt.ts`;
+  const preset = rootImport(managedDir).to;
   return shippedPreset({
     builtOn: PRESET_BASE,
     comment: "//",
