@@ -50,12 +50,10 @@ test("the starting config names the packs given, and none when there are none", 
   expect(starterConfig([], ["config"])).toBe(`${STARTER_CONFIG}\n${RULES}`);
 });
 
-test("the files a named pack reads join the default include, or the carried one", () => {
+test("the files a named pack reads join a carried include, and no new one is written for them", () => {
+  // A config with no `include` already covers what a pack that is on reads.
   const fresh = starterConfig([], ["config"], ["**/tsconfig.json"]);
-  expect(fresh).toContain(
-    '# The files the rule packs named below read are included too.\ninclude = [\n  "**/*.md",\n  "**/*.toml",\n  "**/tsconfig.json",\n]\n'
-  );
-  expect(fresh).toEndWith(RULES);
+  expect(fresh).toBe(`${STARTER_CONFIG}\n${RULES}`);
   const old = { exclude: [], from: "old.json", kinds: [".md"], notes: [] };
   const carried = starterConfig(
     [{ ...old, include: ["docs/**/*.md"] }],
@@ -63,7 +61,7 @@ test("the files a named pack reads join the default include, or the carried one"
     ["**/tsconfig.json"]
   );
   expect(carried).toContain(
-    'include = [\n  "docs/**/*.md",\n  "**/tsconfig.json",\n]\n'
+    '# The files the rule packs named below read are included too.\ninclude = [\n  "docs/**/*.md",\n  "**/tsconfig.json",\n]\n'
   );
   expect(starterConfig([], [], ["**/tsconfig.json"])).toBe(STARTER_CONFIG);
 });

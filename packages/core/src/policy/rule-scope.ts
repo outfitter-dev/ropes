@@ -14,6 +14,26 @@ export const ruleScope = (
   return (file) => includes(file) && !ignores(file);
 };
 
+/**
+ * The files an adapter's shipped rules read, when those rules are all it
+ * runs. An adapter that also runs a repository's own rules reads every file
+ * of its kind, and so does one with no packs: both give no matcher.
+ */
+export const readScope = (
+  descriptor: AdapterDescriptor,
+  active: readonly string[]
+): Matcher | undefined => {
+  if (
+    descriptor.packs === undefined ||
+    (descriptor.localRules ?? []).length > 0 ||
+    descriptor.foundRules !== undefined
+  ) {
+    return undefined;
+  }
+  const scopes = active.map((rule) => ruleScope(descriptor, rule));
+  return (file) => scopes.some((matches) => matches(file));
+};
+
 /** The files an enabled shipped rewrite may write. */
 export const rewriteScope = (
   descriptor: AdapterDescriptor,

@@ -47,7 +47,7 @@ export const ConfigFileSchema = z.strictObject({
   ),
   format: OPT_IN.format.optional(),
   include: Globs.optional().describe(
-    "Root-relative globs for the files Ropes checks."
+    "Root-relative globs for the files Ropes checks. Left out, Ropes checks Markdown and TOML, and each kind of file a check that is switched on reads. Stated, the list is exact."
   ),
   install: InstallSchema.optional(),
   lint: OPT_IN.lint.optional(),

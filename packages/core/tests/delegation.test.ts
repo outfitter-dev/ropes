@@ -192,6 +192,7 @@ test("delegated read-only settings are compared without running the content engi
 test("delegation keeps an omitted path visible without activating sibling domains", () => {
   const stated = config({
     delegates: { other: { domains: ["lint"], paths: ["src/**"] } },
+    include: ["**/*.md"],
     pilot: 0,
   });
   const plan = planFor(stated, ["src/a.ts"]);

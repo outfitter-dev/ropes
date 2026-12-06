@@ -78,7 +78,6 @@ Ropes reads `rope.toml`. It searches the current directory and its parents up to
 
 ```toml
 pilot = 0
-include = ["**/*.md", "**/*.toml"]
 exclude = ["vendor/**"]
 
 [markdown]
@@ -104,7 +103,7 @@ paths = ["docs/legacy/**"]
 enabled = false
 ```
 
-Overrides apply in file order. When more than one matches a path, the later one wins for each setting it states, and the plan names the override each value came from. A path that `exclude` matches, or that `include` does not, stays in the plan marked as skipped, with the setting that decided it.
+Overrides apply in file order. When more than one matches a path, the later one wins for each setting it states, and the plan names the override each value came from. A path that `exclude` matches, or that `include` does not, stays in the plan marked as skipped, with the setting that decided it. With no `include`, Ropes checks Markdown and TOML, and each kind of file a check that is switched on reads. A stated `include` is exact. See [selecting files](docs/selection.md).
 
 A table under `tools` is copied into the config Ropes generates for that tool, at `.ropes/configs/<tool>.<ext>`. That file extends the preset Ropes ships, and the tool's root config extends that file, so a rule is stated once, in the Ropes config, and plain `rumdl` or an editor sees it too. `rope doctor --fix` rewrites the generated file after the table changes. [The Markdown standard](docs/markdown-standard.md) has the details. Markdown is the first tool with a table.
 

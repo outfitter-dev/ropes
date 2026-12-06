@@ -156,7 +156,13 @@ test("an action it does not have is refused", async () => {
 
 test("a named pack whose files the config leaves out is noted", async () => {
   await put("tsconfig.json", "{}\n");
+  // With no `include`, the files a pack that is on reads are covered.
   await config("enabled = true\n");
+  expect(await report().then((one) => one.notes)).toEqual([]);
+  await put(
+    "rope.toml",
+    'pilot = 0\ninclude = ["**/*.md"]\n\n[rules]\nenabled = true\npacks = ["config"]\n'
+  );
   const note =
     'config will not run yet: rope.toml leaves out the files it reads, such as tsconfig.json. Add "**/tsconfig.json" to `include` to run it.';
   expect(await report().then((one) => one.notes)).toEqual([note]);
