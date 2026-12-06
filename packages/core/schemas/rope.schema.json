@@ -301,7 +301,7 @@
                 "type": "boolean"
               },
               "enforcement": {
-                "description": "Enforcement for a shipped rule ID: advisory, blocking, or a UTC deadline (YYYY-MM-DD). Unstated rules retain their blocking behavior.",
+                "description": "Enforcement for a shipped rule ID, a tool's own rule as <tool>/<rule>, or every rule of a tool as <tool>/*: advisory, blocking, or a UTC deadline (YYYY-MM-DD). Unstated rules retain their blocking behavior.",
                 "type": "object",
                 "propertyNames": {
                   "type": "string",
@@ -362,7 +362,7 @@
           "type": "boolean"
         },
         "enforcement": {
-          "description": "Enforcement for a shipped rule ID: advisory, blocking, or a UTC deadline (YYYY-MM-DD). Unstated rules retain their blocking behavior.",
+          "description": "Enforcement for a shipped rule ID, a tool's own rule as <tool>/<rule>, or every rule of a tool as <tool>/*: advisory, blocking, or a UTC deadline (YYYY-MM-DD). Unstated rules retain their blocking behavior.",
           "type": "object",
           "propertyNames": {
             "type": "string",

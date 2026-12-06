@@ -22,3 +22,13 @@ export const EnforcementSchema = z
   .readonly();
 
 export const ENFORCEMENT_PREFIX = "rules.enforcement.";
+
+/** In place of a rule, every rule of one tool: `"<tool>/*"`. */
+export const ANY_RULE = "*";
+
+/**
+ * The key for a rule of a tool that ships its own rules: the finding's
+ * `source`, a slash, and the finding's `rule`, as a report prints them.
+ */
+export const toolRuleKey = (source: string, rule: string): string =>
+  `${ENFORCEMENT_PREFIX}${source}/${rule}`;

@@ -135,7 +135,7 @@ test("policy preview compares the clock and package target without running engin
     await Bun.write(config, POLICY.replace(RULE, "config/renamed-rule"));
     const stale = await snapshot(AFTER, [FILE]);
     expect(stale.exitCode).toBe(2);
-    expect(stale.stderr).toContain("unknown shipped rule");
+    expect(stale.stderr).toContain("names unknown rule");
   });
 });
 

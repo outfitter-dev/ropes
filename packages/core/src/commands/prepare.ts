@@ -127,7 +127,7 @@ export const prepare = async (
   const unknownLevel = unknownEnforcement(config.value, descriptors);
   if (unknownLevel !== undefined) {
     return {
-      error: `${config.value.file ?? "the config"}: rules.enforcement names unknown shipped rule "${unknownLevel}".`,
+      error: `${config.value.file ?? "the config"}: rules.enforcement names unknown rule "${unknownLevel}". Use a shipped rule ID, or <tool>/<rule> with the tool a finding names as its source.`,
       ok: false,
     };
   }
