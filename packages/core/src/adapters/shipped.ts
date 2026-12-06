@@ -5,6 +5,8 @@ import { engineProblem, turnedOff } from "./engine.ts";
 import type { NeedsEngine } from "./engine.ts";
 import { managedAdapter } from "./managed.ts";
 import type { ManagedFile } from "./managed.ts";
+import { proposes } from "./proposal.ts";
+import type { Proposal } from "./proposal.ts";
 import { shippedText } from "./shipped-text.ts";
 
 export interface ShippedOptions {
@@ -28,6 +30,8 @@ export interface ShippedOptions {
   readonly builtOn?: BuiltOn;
   /** The executable the tool starts to run something the preset turns on. */
   readonly engine?: NeedsEngine;
+  /** What a first Ropes config is offered, when the repository has a use for it. */
+  readonly offers?: Pick<Proposal, "own" | "runs" | "signs" | "table">;
 }
 
 /** The lines that say whose the copy is, in the file's own comment form. */
@@ -114,6 +118,17 @@ export const shippedPreset = (options: ShippedOptions): Adapter => {
       { ...options.root, layer: "root" },
     ],
     id: options.id,
+    ...(options.offers === undefined
+      ? {}
+      : {
+          migrates: [
+            proposes({
+              ...options.offers,
+              id: `${options.id}-offer`,
+              preset: { path: options.path, root: options.root.path },
+            }),
+          ],
+        }),
     optIn: true,
     preset: options.preset,
   });

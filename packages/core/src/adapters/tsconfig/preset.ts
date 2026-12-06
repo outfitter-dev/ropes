@@ -2,6 +2,7 @@ import { LEGACY_MANAGED_DIR } from "../../contracts/managed-config.ts";
 import type { ManagedDir } from "../../contracts/managed-config.ts";
 import type { Adapter } from "../adapter.ts";
 import { shippedPreset } from "../shipped.ts";
+import { ROOT_PATH } from "./paths.ts";
 import { rootConfigFor } from "./root-config.ts";
 
 export { PRESET_PATH, ROOT_PATH } from "./paths.ts";
@@ -18,6 +19,12 @@ export const tsconfigPreset = (
     comment: "//",
     enabledBy: "typescript.preset",
     id: "tsconfig-preset",
+    offers: {
+      own: [ROOT_PATH],
+      runs: "the type check",
+      signs: [],
+      table: "typescript",
+    },
     path: preset,
     preset: "typescript",
     root: rootConfigFor(preset),

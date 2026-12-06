@@ -27,6 +27,12 @@ import { tsconfigPreset } from "./tsconfig/preset.ts";
 export { startTaploWorker as startBundledEngine } from "./taplo/wasm.ts";
 
 /**
+ * Root files that show a repository has source for the lint and formatter
+ * presets, so a first Ropes config is offered them.
+ */
+const HAS_SOURCE = ["tsconfig.json"];
+
+/**
  * The only place adapters are listed. Adding an engine is one new folder under
  * `adapters/` and one line here. Order is the order steps run on a file. Each
  * adapter is handed the version the repository pins for its tool. An engine's
@@ -52,8 +58,8 @@ export const adaptersFor = (
   editorTextAdapter(editor),
   bunInstallAdapter(install),
   rumdlPresetAdapter({ managedDir, table: tables[RUMDL_TABLE] }),
-  oxlintPreset(managedDir),
-  oxfmtPreset(managedDir),
+  oxlintPreset(managedDir, HAS_SOURCE),
+  oxfmtPreset(managedDir, HAS_SOURCE),
   tsconfigPreset(managedDir),
   rumdlAdapter({ version: pins.rumdl }),
   lycheeAdapter(pins.lychee),

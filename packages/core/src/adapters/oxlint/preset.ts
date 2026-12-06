@@ -29,10 +29,13 @@ export const TYPE_AWARE: NeedsEngine = {
 /**
  * The shared lint config. It builds on Ultracite, so a repository that
  * keeps it needs Ultracite and the linter installed. The root
- * `oxlint.config.ts` lists it under `extends`.
+ * `oxlint.config.ts` lists it under `extends`. `signs` are the
+ * root files that show a repository has a use for it, so a first Ropes
+ * config is offered the preset.
  */
 export const oxlintPreset = (
-  managedDir: ManagedDir = LEGACY_MANAGED_DIR
+  managedDir: ManagedDir = LEGACY_MANAGED_DIR,
+  signs: readonly string[] = []
 ): Adapter => {
   const preset = `${managedDir}/presets/oxlint.ts`;
   return shippedPreset({
@@ -41,6 +44,12 @@ export const oxlintPreset = (
     enabledBy: "lint.preset",
     engine: TYPE_AWARE,
     id: "oxlint-preset",
+    offers: {
+      own: [ROOT_PATH, ".oxlintrc.json"],
+      runs: "lint",
+      signs,
+      table: "lint",
+    },
     path: preset,
     preset: "lint",
     root: moduleRoot({
