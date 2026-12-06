@@ -60,6 +60,8 @@ const withPackage =
       return outcomes;
     }
     const { builtOn, engine } = needs;
+    // A dry run works on a copy, and what is installed is beside the original.
+    const installedAt = input.sourceRoot ?? input.root;
     const messages = [
       builtOn === undefined
         ? null
@@ -69,7 +71,7 @@ const withPackage =
           ),
       engine === undefined || (await turnedOff(engine, input.root))
         ? null
-        : await engineProblem(engine, input.root),
+        : await engineProblem(engine, installedAt),
     ].filter((message) => message !== null);
     return messages.length === 0
       ? outcomes

@@ -31,6 +31,13 @@ const isFile = async (file: string): Promise<boolean> => {
   return found?.isFile() === true;
 };
 
+/** The file names a command goes by: a package manager's shims on Windows. */
+export const fileNames = (
+  command: string,
+  platform: string = process.platform
+): readonly string[] =>
+  platform === "win32" ? [`${command}.CMD`, `${command}.exe`] : [command];
+
 const named = (needs: NeedsEngine): string =>
   needs.commands.map((command) => `\`${command}\``).join(" or ");
 
@@ -43,12 +50,18 @@ const overridden = async (
   root: string,
   given: string
 ): Promise<boolean> => {
+  // An empty value names nothing, and must not come to mean the root.
+  if (given === "") {
+    return false;
+  }
   const value = path.resolve(root, given);
   if (await isFile(value)) {
     return true;
   }
   const inside = await Promise.all(
-    needs.commands.map((command) => isFile(path.join(value, command)))
+    needs.commands
+      .flatMap((command) => fileNames(command))
+      .map((file) => isFile(path.join(value, file)))
   );
   return inside.includes(true);
 };
@@ -76,7 +89,15 @@ export const engineProblem = async (
     : `This preset turns on ${needs.purpose}, which need ${named(needs)} to run, and neither is installed here or on \`PATH\`. Add ${needs.install} as a dev dependency.`;
 };
 
-const COMMENTS = /\/\*[\s\S]*?\*\/|\/\/.*$/gmu;
+/**
+ * A string, or a comment. A string is matched first and kept, so a glob
+ * such as "dist/**" inside one neither opens nor closes a comment.
+ */
+const STRING_OR_COMMENT =
+  /(?<kept>"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/.*$/gmu;
+
+const withoutComments = (text: string): string =>
+  text.replaceAll(STRING_OR_COMMENT, (_all, kept?: string) => kept ?? "");
 
 /**
  * Whether the tool's own config turns the purpose off. The file is read as
@@ -95,7 +116,7 @@ export const turnedOff = async (
     return false;
   }
   const raw = await file.text().catch(() => "");
-  const text = raw.replaceAll(COMMENTS, "");
+  const text = withoutComments(raw);
   if (text.split(setting).length !== 2) {
     return false;
   }

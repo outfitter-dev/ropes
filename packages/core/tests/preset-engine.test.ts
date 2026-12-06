@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { BUILT_ON_RULE } from "../src/adapters/built-on.ts";
-import { engineProblem } from "../src/adapters/engine.ts";
+import { engineProblem, fileNames } from "../src/adapters/engine.ts";
 import { TYPE_AWARE } from "../src/adapters/oxlint/preset.ts";
 import { PRESET_BASE } from "../src/adapters/preset-base.ts";
 import { adaptersFor } from "../src/adapters/registry.ts";
@@ -118,6 +118,12 @@ test("the variable that names the engine is the only place looked when it is set
   expect(await at(path.join(elsewhere, "tsgolint"))).toBeNull();
 
   await link("tsrs-lint");
+  expect(await at("")).not.toBeNull();
+  expect(fileNames("tsgolint", "win32")).toEqual([
+    "tsgolint.CMD",
+    "tsgolint.exe",
+  ]);
+  expect(fileNames("tsgolint", "linux")).toEqual(["tsgolint"]);
   // Oxlint runs at the root, so a relative path starts there.
   expect(await at("tools/tsgolint")).toBeNull();
   const gone = path.join(root, "gone");
@@ -168,6 +174,14 @@ test("a root config that turns type-aware rules off needs no engine", async () =
     text.replace("extends: [preset]", `extends: [preset], ${options}`);
   await Bun.write(config, off("// options: { typeAware: false }\n"));
   expect(await found()).toEqual([{ fixable: false, rule: BUILT_ON_RULE }]);
+  // A glob inside a string is not a comment, so what sits between two is read.
+  await Bun.write(
+    config,
+    off(
+      'ignorePatterns: ["dist/**"], options: { typeAware: false }, overrides: [{ files: ["**/*.test.ts"], rules: {} }]'
+    )
+  );
+  expect(await found()).toEqual([]);
   // Something spread in, or a second mention, could turn it back on.
   await Bun.write(config, off("options: { typeAware: false, ...shared }"));
   expect(await found()).toEqual([{ fixable: false, rule: BUILT_ON_RULE }]);
