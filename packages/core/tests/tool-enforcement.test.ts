@@ -104,6 +104,7 @@ test("a tool's level never reaches a file it could not parse or a report Ropes m
   for (const rule of held) {
     // oxlint-disable-next-line no-await-in-loop -- each run has its own repository
     const named = await check(`"fake/${rule}" = "advisory"`, [rule]);
-    expect(named.exitCode).toBe(1);
+    expect(named.exitCode).toBe(2);
+    expect(named.error).toContain(`names unknown rule "fake/${rule}"`);
   }
 });

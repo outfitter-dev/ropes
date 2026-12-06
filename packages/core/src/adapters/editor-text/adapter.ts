@@ -1,6 +1,7 @@
 import path from "node:path";
 
 import type { EditorSettings } from "../../contracts/editor.ts";
+import { UNPARSED_RULE } from "../../contracts/enforcement.ts";
 import type { Finding } from "../../contracts/finding.ts";
 import type { Adapter, StepInput } from "../adapter.ts";
 import { eachFile } from "../batch.ts";
@@ -40,11 +41,13 @@ export const editorTextAdapter = (settings?: EditorSettings): Adapter => {
         }
         const findings: Finding[] = problems.map(
           ({ line, message, setting }) => ({
+            // Text that does not decode had none of its lines checked.
+            ...(decoded.text === undefined ? { nativeRule: setting } : {}),
             fixable: false,
             message: `[editor] ${setting}: ${message}`,
             path: file,
             range: { start: { column: 1, line } },
-            rule: setting,
+            rule: decoded.text === undefined ? UNPARSED_RULE : setting,
             severity: "error",
             source: ID,
           })

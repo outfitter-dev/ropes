@@ -27,17 +27,29 @@ export const ENFORCEMENT_PREFIX = "rules.enforcement.";
 export const ANY_RULE = "*";
 
 /**
- * The key for a rule of a tool that ships its own rules: the finding's
- * `source`, a slash, and the finding's `rule`, as a report prints them.
- */
-/**
  * The rule of a finding that says the tool could not parse the file, so the
  * tool checked nothing in it. Every adapter that reports one uses this id.
  */
 export const UNPARSED_RULE = "syntax";
 
-/** Rule ids under this prefix are reports Ropes makes, not a tool's rules. */
-export const OWN_RULE_PREFIX = "ropes/";
+/** The rule family of settings two configs state differently. */
+export const DRIFT_RULE = "shared-fact";
 
+/** Rule ids under these prefixes are reports Ropes makes, not a tool's rules. */
+const OWN_RULE_PREFIXES = ["ropes/", `${DRIFT_RULE}/`];
+
+/**
+ * True for a rule a tool-level setting can reach. A file the tool could not
+ * parse was not checked, and a report Ropes makes about a tool (a conflicting
+ * fix, settings that disagree) is no rule of that tool. Both always block.
+ */
+export const toolOwned = (rule: string): boolean =>
+  rule !== UNPARSED_RULE &&
+  !OWN_RULE_PREFIXES.some((prefix) => rule.startsWith(prefix));
+
+/**
+ * The key for a rule of a tool that ships its own rules: the finding's
+ * `source`, a slash, and the finding's `rule`, as a report prints them.
+ */
 export const toolRuleKey = (source: string, rule: string): string =>
   `${ENFORCEMENT_PREFIX}${source}/${rule}`;

@@ -1,6 +1,10 @@
 import type { AdapterDescriptor } from "../adapters/adapter.ts";
 import type { RopesConfig } from "../contracts/config.ts";
-import { ENFORCEMENT_PREFIX } from "../contracts/enforcement.ts";
+import {
+  ANY_RULE,
+  ENFORCEMENT_PREFIX,
+  toolOwned,
+} from "../contracts/enforcement.ts";
 
 /** The tool a `<tool>/<rule>` name is for, when a registered adapter has that id. */
 export const toolOf = (
@@ -9,7 +13,11 @@ export const toolOf = (
 ): string | undefined => {
   const slash = name.indexOf("/");
   const tool = name.slice(0, slash);
-  return slash > 0 && slash < name.length - 1 && tools.has(tool)
+  const rule = name.slice(slash + 1);
+  return slash > 0 &&
+    rule !== "" &&
+    (rule === ANY_RULE || toolOwned(rule)) &&
+    tools.has(tool)
     ? tool
     : undefined;
 };

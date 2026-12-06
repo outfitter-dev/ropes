@@ -106,3 +106,36 @@ test("undecodable and binary selected files are incomplete without guessing thei
     ).toContain("binary control");
   });
 });
+
+test("a level for the whole tool cannot pass a file that is not text in its declared charset", async () => {
+  await withFixture(async ({ main }) => {
+    await Bun.write(
+      path.join(main.root, "rope.toml"),
+      `${CONFIG}charset = "utf-8"\n[rules.enforcement]\n"editor-text/*" = "advisory"\n`
+    );
+    await main.rope(["doctor", "--fix", "--json"]);
+    await Bun.write(path.join(main.root, "bytes.txt"), new Uint8Array([0xff]));
+    await Bun.write(path.join(main.root, "long.txt"), "too long\n");
+    const ran = await runEntry(
+      ROPE,
+      ["check", "bytes.txt", "long.txt", "--json"],
+      main.root
+    );
+    expect(ran.exitCode).toBe(1);
+    const result = parseResult(json(ran));
+    if (!result.ok) {
+      throw new Error("expected a result");
+    }
+    const found = (file: string) =>
+      result.value.steps
+        .filter((step) => step.path === file)
+        .flatMap((step) => step.findings)
+        .map(({ enforcement, nativeRule, rule }) => [
+          rule,
+          nativeRule,
+          enforcement?.level,
+        ]);
+    expect(found("bytes.txt")).toEqual([["syntax", "charset", undefined]]);
+    expect(found("long.txt")).toEqual([["line_width", undefined, "advisory"]]);
+  });
+});
