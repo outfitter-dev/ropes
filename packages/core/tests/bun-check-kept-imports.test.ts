@@ -80,3 +80,27 @@ test("a second import on the line of the required one keeps its error", async ()
     ])
   ).toEqual([["TS5097", 74]]);
 });
+
+test("a path that only starts like the required one keeps its error", async () => {
+  if (!onPath) {
+    console.warn("skipped: bun is not on PATH, so the type check did not run");
+    return;
+  }
+  const { told } = await check(
+    `import other from "./.ropes/configs/presets/tool.ts'/../../../../other.ts";\n\nexport default { ...other };\n`
+  );
+  expect(told[0]?.findings.map((finding) => finding.rule)).toEqual(["TS5097"]);
+});
+
+test("the required import is found after a line break only the compiler counts", async () => {
+  if (!onPath) {
+    console.warn("skipped: bun is not on PATH, so the type check did not run");
+    return;
+  }
+  const { told } = await check(
+    'const s = 1;\u2028import preset from "./.ropes/configs/presets/tool.ts";\n\nexport default { ...preset, s };\n'
+  );
+  expect(told).toEqual([
+    { findings: [], path: "tool.config.ts", status: "passed" },
+  ]);
+});

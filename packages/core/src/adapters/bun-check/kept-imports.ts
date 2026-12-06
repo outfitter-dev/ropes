@@ -15,7 +15,10 @@ export interface KeptImport {
 const EXTENSION_RULE = "TS5097";
 
 /** The quoted import path that starts where the compiler points. */
-const QUOTED = /^["'](?<specifier>[^"']+)["']/u;
+const QUOTED = /^(?<quote>["'])(?<specifier>[^"']+)\k<quote>/u;
+
+/** Every line break the compiler counts, so its line numbers hold here. */
+const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/u;
 
 const namesKept = (
   line: string | undefined,
@@ -38,7 +41,7 @@ const settle = async (
 ): Promise<FileOutcome> => {
   const file = Bun.file(path.join(root, outcome.path));
   const text = (await file.exists()) ? await file.text() : "";
-  const lines = text.split("\n");
+  const lines = text.split(LINE_BREAK);
   const findings = outcome.findings.filter(
     (finding) =>
       finding.rule !== EXTENSION_RULE ||
