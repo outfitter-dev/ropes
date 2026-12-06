@@ -9,6 +9,7 @@ import { markFixed } from "../changed.ts";
 import { exec } from "../exec.ts";
 import { heldTo } from "../pins.ts";
 import { REPORTS, readFacts } from "./facts.ts";
+import { oldFindings } from "./migrate/markdownlint/findings.ts";
 import { runBatch } from "./run.ts";
 
 const ID = "rumdl";
@@ -66,5 +67,6 @@ export const rumdlAdapter = (options: RumdlOptions = {}): Adapter => {
     facts: (root) => readFacts(command, root),
     fix,
     probe,
+    replaces: oldFindings,
   };
 };

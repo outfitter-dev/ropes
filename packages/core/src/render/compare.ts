@@ -1,6 +1,8 @@
 import type {
   CompareReport,
+  ComparedFindings,
   ComparedTool,
+  Occurrence,
   ToolOnly,
 } from "../contracts/compare.ts";
 
@@ -87,6 +89,41 @@ const one = (tool: ComparedTool): string[] => {
   ];
 };
 
+const count = (number: number): string =>
+  number === 1 ? "1 finding" : `${number} findings`;
+
+const at = ({ line, path, rule }: Occurrence): string =>
+  `${path}:${line}  ${rule}`;
+
+const findingsOf = (entry: ComparedFindings): string[] => {
+  const { replaces, tool } = entry;
+  if (entry.status === "incomplete") {
+    return [
+      `${tool} beside ${replaces}: findings not compared: ${entry.reason ?? "no reason given"}.`,
+    ];
+  }
+  if (entry.status === "same") {
+    return [
+      `${tool} beside ${replaces}: the same ${count(entry.both)} on ${files(entry.files)}.`,
+    ];
+  }
+  return [
+    `${tool} beside ${replaces}: ${count(entry.both)} from both on ${files(entry.files)}.`,
+    ...(entry.replacedOnly.length === 0
+      ? []
+      : [
+          `  ${count(entry.replacedOnly.length)} only ${replaces} reports:`,
+          ...listed(entry.replacedOnly.map(at)),
+        ]),
+    ...(entry.ropesOnly.length === 0
+      ? []
+      : [
+          `  ${count(entry.ropesOnly.length)} only ${tool} reports:`,
+          ...listed(entry.ropesOnly.map(at)),
+        ]),
+  ];
+};
+
 /** One line for each reason, naming every tool it holds for once. */
 const unlisted = ({ notCompared }: CompareReport): string[] => {
   const reasons = [...new Set(notCompared.map(({ reason }) => reason))];
@@ -99,8 +136,12 @@ const unlisted = ({ notCompared }: CompareReport): string[] => {
 };
 
 export const renderCompare = (report: CompareReport): string => {
-  const lines = [...report.compared.flatMap(one), ...unlisted(report)];
+  const lines = [
+    ...report.compared.flatMap(one),
+    ...report.findings.flatMap(findingsOf),
+    ...unlisted(report),
+  ];
   return lines.length === 0
-    ? "Nothing to compare: no check that is on has a tool that lists its own files."
+    ? "Nothing to compare: no check that is on has a tool that lists its own files, and no replaced tool is still set up."
     : lines.join("\n");
 };

@@ -7,6 +7,7 @@ import type { CheckDescriptionResult } from "../contracts/trace.ts";
 import type { AdapterDescriptor } from "./descriptor.ts";
 import type { Settled } from "./found.ts";
 import type { Relocates } from "./relocation.ts";
+import type { Replaces } from "./replaced.ts";
 
 export type { AdapterDescriptor, Platform, Unit } from "./descriptor.ts";
 export type { Layer } from "../contracts/plan.ts";
@@ -206,4 +207,9 @@ export interface Adapter {
     root: string,
     paths: readonly string[]
   ) => Promise<Covered>;
+  /**
+   * The findings of the tool this adapter took over from, for a comparison
+   * with its own. Only an adapter that replaces another engine has one.
+   */
+  readonly replaces?: Replaces;
 }

@@ -1,6 +1,9 @@
-# Compare the files a tool checks on its own
+# Compare Ropes with the tools it replaces
 
-Before Ropes replaces a tool's own command, see whether both check the same files. `rope compare` asks each tool for the files it would check when it runs by itself, sets that list beside the files the Ropes plan hands the same tool, and reports every file only one side checks.
+Before Ropes replaces a tool's own command, see whether both check the same files and report the same problems. `rope compare` does two things.
+
+- **Files.** It asks each tool for the files it would check when it runs by itself, sets that list beside the files the Ropes plan hands the same tool, and reports every file only one side checks.
+- **Findings.** Where Ropes checks with a different engine than the repository used before, and the old tool is still set up, it runs both on the same files and reports every finding only one of them makes. See [findings from a replaced tool](#findings-from-a-replaced-tool).
 
 ```sh
 rope compare
@@ -10,7 +13,7 @@ rope compare --json
 
 Omit paths to compare the workspace. Named paths narrow both sides: the tool is asked about those paths and the plan is resolved for them.
 
-`compare` runs no check and writes nothing. It reports files, not rules or findings. Use `rope check` to see findings.
+`compare` writes nothing. For the files comparison it runs no check. For the findings comparison it runs the two tools as checks only. It does not compare which rules are on. Use `rope check` to see the findings of the Ropes plan.
 
 ## What the report says
 
@@ -50,12 +53,36 @@ A list counts only from a tool `check` would run. When the installed tool does n
 
 A check that is off is compared when its tool is installed, and every file the tool reads is reported with the reason `off`. When the tool is not installed either, the repository does not use it and the report leaves it out.
 
+## Findings from a replaced tool
+
+Oxlint and the formatter are the repository's own tools, started by Ropes with the repository's own config, so their findings are the same either way and only their files are compared. Markdown is different: Ropes checks it with rumdl, and a repository that comes from markdownlint has another engine's findings to account for.
+
+When the repository still has a markdownlint config, `compare` runs `markdownlint-cli2` from the repository's own install and rumdl as `check` would run it, both on the Markdown files the plan hands to rumdl. It matches findings by file, line and rule ID, and reports three numbers. The Markdown check must be on, with `[markdown] enabled = true`: with no file handed to rumdl there is nothing to set beside the old linter.
+
+- Findings both report.
+- Findings only markdownlint reports. These are what the move would lose, and they make the comparison fail.
+- Findings only rumdl reports. These are additions. They are listed, and they do not fail the comparison. `[rules.enforcement]` can hold them as advisory while they are cleared, as [portable enforcement](portable-enforcement.md) describes.
+
+A rule reported twice on one line counts twice. A finding the two engines place on different lines shows on both lists.
+
+The old linter is not run, and the comparison is incomplete with the reason, when:
+
+- its config is a script, which Ropes does not run to read;
+- its config sets `fix`, which would make it write, or `outputFormatters`, which changes what it prints;
+- a folder of the run holds its own `.markdownlint-cli2` config, which Ropes did not read;
+- `markdownlint-cli2` is not installed in the repository or on `PATH`;
+- its output could not be read in full. The count it prints must be the number of findings read.
+
+A file the old config ignores gets no finding from the old linter, so every rumdl finding on it shows as an addition. Once the lists are settled, `rope init` retires the old config, as [the Markdown standard](markdown-standard.md) describes.
+
+In the JSON report the comparison is under `findings`, one entry for each replaced tool, with `status` `same`, `additions`, `differs` or `incomplete`.
+
 ## Exit codes
 
 | Exit code | Meaning |
 | --- | --- |
-| 0 | Every compared tool checks the same files both ways. |
-| 1 | At least one file is checked on one side only. |
-| 2 | A check is on and its tool's own list could not be read, the installed tool is not the one `check` would run, or the run was unusable. |
+| 0 | Every compared tool checks the same files both ways, and no replaced tool reports a finding Ropes does not. |
+| 1 | At least one file is checked on one side only, or a replaced tool reports a finding Ropes does not. |
+| 2 | A check is on and its tool's own list could not be read, the installed tool is not the one `check` would run, a replaced tool or its replacement could not be run and read, or the run was unusable. |
 
 Incomplete takes precedence over a difference, as in [outcomes and exit codes](exit-codes.md).
