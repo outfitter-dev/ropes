@@ -199,6 +199,28 @@ test("a check that is on and handed no file still needs its tool's list", async 
   ]);
 });
 
+test("a check on for no file of the run, with no tool, is left out", async () => {
+  const { adapter } = lint({ ok: false, reason: "fake-lint is not installed" });
+  const config = `${LINT_ON}[[overrides]]\npaths = ["**"]\n[overrides.lint]\nenabled = false\n`;
+  const { exitCode, report } = await run(config, [adapter]);
+  expect(exitCode).toBe(0);
+  expect(report).toMatchObject({ compared: [], notCompared: [] });
+});
+
+test("a check handed no file still holds its tool to the range", async () => {
+  const { adapter, asked } = lint(listing("src/a.ts"), {
+    descriptor: { versionRange: "1.0.0" },
+    probe: () => Promise.resolve({ available: true, version: "0.5.0" }),
+  });
+  const config = `pilot = 0\ninclude = ["**/*.md"]\n[lint]\nenabled = true\n`;
+  const { exitCode, report } = await run(config, [adapter]);
+  expect(exitCode).toBe(2);
+  expect(report?.compared).toMatchObject([
+    { reason: "fake-lint 0.5.0 does not satisfy 1.0.0", status: "incomplete" },
+  ]);
+  expect(asked).toHaveLength(0);
+});
+
 test("a tool check would not run as installed is not compared", async () => {
   const { adapter, asked } = lint(listing("gen/g.ts", "src/a.ts", "src/b.ts"), {
     descriptor: { tested: "^1.0.0", versionRange: "1.0.0" },

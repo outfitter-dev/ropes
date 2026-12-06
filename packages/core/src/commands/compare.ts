@@ -9,7 +9,8 @@ import { SCHEMA_VERSION } from "../contracts/plan.ts";
 import type { PlannedPath } from "../contracts/plan.ts";
 import { EXIT_CODE } from "../contracts/result.ts";
 import type { ExitCode } from "../contracts/result.ts";
-import { isWanted, wantedAt } from "../policy/packs.ts";
+import { toStep } from "../policy/batches.ts";
+import { wantedAt } from "../policy/packs.ts";
 import type { WantedAt } from "../policy/packs.ts";
 import { renderCompare } from "../render/compare.ts";
 import { probeAdapter, versionProblem } from "../runner/ready.ts";
@@ -66,22 +67,32 @@ interface Asked {
 /**
  * Why `check` would not run the tool as installed, by the probe and the
  * version range the runner uses. A list from such a tool says nothing about
- * the tool the plan asks for, so it is not compared.
+ * the tool the plan asks for, so it is not compared. A check that is on and
+ * handed no file has no planned step, and is held to its registered range.
  */
 const unfit = async (
-  adapter: Adapter,
-  { plan }: Prepared
+  { adapter, on }: Asked,
+  { plan }: Prepared,
+  strict: boolean
 ): Promise<string | undefined> => {
-  const step = plan.paths
-    .flatMap((entry) => (entry.skipped === undefined ? entry.steps : []))
-    .find(({ adapter: id }) => id === adapter.descriptor.id);
-  if (step === undefined) {
+  const { id } = adapter.descriptor;
+  const planned = plan.paths
+    .flatMap((entry) => entry.steps)
+    .find((step) => step.adapter === id && step.setup !== true);
+  if (planned === undefined && !on) {
     return undefined;
   }
+  const { tolerates, tool, versionRange } =
+    planned ?? toStep(adapter.descriptor);
   const found = await probeAdapter(adapter, process.platform, plan.root);
   return (
     found.problem ??
-    versionProblem(step.tool, found.version, step.versionRange, step.tolerates)
+    versionProblem(
+      tool,
+      found.version,
+      versionRange,
+      planned === undefined && strict ? undefined : tolerates
+    )
   );
 };
 
@@ -99,16 +110,18 @@ const unread = (
 });
 
 const compareOne = async (
-  { adapter, mine, on }: Asked,
+  asked: Asked,
   prepared: Prepared,
-  planned: ReadonlyMap<string, PlannedPath>
+  planned: ReadonlyMap<string, PlannedPath>,
+  strict: boolean
 ): Promise<ComparedTool | NotCompared | null> => {
+  const { adapter, mine, on } = asked;
   const { plan, root } = prepared;
   const { id, tool } = adapter.descriptor;
   if (adapter.covers === undefined) {
     return on ? { adapter: id, reason: NO_LIST, tool } : null;
   }
-  const problem = await unfit(adapter, prepared);
+  const problem = await unfit(asked, prepared, strict);
   if (problem !== undefined) {
     return unread(adapter.descriptor, problem);
   }
@@ -160,9 +173,17 @@ export const runCompare = async (
           .filter((file) => there.has(file))
       );
       // Policy decides whether a failed list matters. A check that is on
-      // may still be handed no file, when `include` leaves its files out.
-      const on = mine.size > 0 || isWanted(adapter.descriptor, config);
-      return compareOne({ adapter, mine, on }, prepared.value, planned);
+      // for a file of the run may still be handed none, when `include`
+      // leaves its files out.
+      const wanted = wantedAt(adapter.descriptor, config);
+      const on =
+        mine.size > 0 || plan.paths.some(({ path }) => wanted(path).on);
+      return compareOne(
+        { adapter, mine, on },
+        prepared.value,
+        planned,
+        request.strict === true
+      );
     })
   );
   const compared: ComparedTool[] = [];
