@@ -22,6 +22,7 @@ import { validatePreparedDelegation } from "./delegates.ts";
 import { describeConfigError, describeRootError } from "./errors.ts";
 import { evaluationAt } from "./evaluation.ts";
 import { filesUnder } from "./files.ts";
+import { generatedAmong } from "./generated.ts";
 import { packagesAbove } from "./packages.ts";
 import { protectedPathsAt } from "./protected-config.ts";
 import { select } from "./select.ts";
@@ -170,7 +171,10 @@ export const prepare = async (
     ...all,
     ...owned,
   ]);
-  const packages = await packagesAbove(root.root, all);
+  const [packages, generated] = await Promise.all([
+    packagesAbove(root.root, all),
+    generatedAmong(root, all),
+  ]);
   const resolve = (
     paths: readonly string[],
     targets: readonly PackageTarget[] = [],
@@ -183,6 +187,7 @@ export const prepare = async (
         request.strict === true ? exactly(descriptor) : descriptor
       ),
       evaluation: evaluation.value,
+      generated,
       packages,
       paths,
       present,

@@ -94,10 +94,13 @@ export const PlanStepSchema = z
   .readonly();
 export type PlanStep = z.infer<typeof PlanStepSchema>;
 
-/** Why the config leaves a path out, and the setting that decided it. */
+/**
+ * Why a path is left out, and the setting that decided it: the Ropes
+ * config, or the mark git carries for a generated file.
+ */
 export const SkippedSchema = z
   .object({
-    reason: z.enum(["excluded", "not-included"]),
+    reason: z.enum(["excluded", "not-included", "generated"]),
     source: ProvenanceSchema,
   })
   .readonly();
@@ -154,7 +157,7 @@ export const PlannedPathSchema = z
     policy: z.array(PolicyValueSchema).readonly(),
     /** Exact authored config paths that every Ropes verb leaves alone. */
     protected: z.array(ProtectedSchema).min(1).readonly().optional(),
-    /** Present when the config leaves the path out. Then nothing runs. */
+    /** Present when the path is left out. Then nothing runs. */
     skipped: SkippedSchema.optional(),
     /** In execution order. Empty means nothing applies to the path. */
     steps: z.array(PlanStepSchema).readonly(),

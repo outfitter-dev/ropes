@@ -21,6 +21,23 @@ const entries = (listing: string): string[] =>
   listing.split("\0").filter((entry) => entry !== "");
 
 /**
+ * Whether the repository git finds from `root` is the one the workspace
+ * was found in. A different top level means git found some other
+ * repository above, whose files and attributes are not this workspace's.
+ */
+export const gitOwns = async (
+  root: string,
+  vcsRoot: string
+): Promise<boolean> => {
+  try {
+    const top = await git(root, ["rev-parse", "--show-toplevel"]);
+    return top !== null && (await realpath(top.trim())) === vcsRoot;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * What git would let you commit under `dir`: tracked files plus untracked
  * ones that no ignore rule covers, minus files deleted from the working tree.
  * Null when git cannot answer for this repository, for example in a jj
@@ -32,9 +49,7 @@ const fromGit = async (
   dir: string
 ): Promise<string[] | null> => {
   try {
-    const top = await git(root, ["rev-parse", "--show-toplevel"]);
-    // A different top level means git found some other repository above.
-    if (top === null || (await realpath(top.trim())) !== vcsRoot) {
+    if (!(await gitOwns(root, vcsRoot))) {
       return null;
     }
     const scope = ["--", dir === "" ? "." : dir];

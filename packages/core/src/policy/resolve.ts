@@ -1,6 +1,11 @@
 import { SCHEMA_VERSION } from "../contracts/plan.ts";
-import type { Evaluation, Plan, Selection } from "../contracts/plan.ts";
-import { batchesFor, guardedProjectPaths } from "./batches.ts";
+import type {
+  Evaluation,
+  Plan,
+  PlannedPath,
+  Selection,
+} from "../contracts/plan.ts";
+import { batchesFor, guardedProjectPaths, packageOf } from "./batches.ts";
 import { resolveDeadlines } from "./deadlines.ts";
 import { delegatedScope } from "./delegates.ts";
 import { sharedFacts } from "./facts.ts";
@@ -14,6 +19,11 @@ import { readScope, rewriteScope } from "./rule-scope.ts";
 export interface ResolveInput extends PathPlanInput {
   readonly root: string;
   readonly evaluation?: Evaluation;
+  /**
+   * The files version control marks as generated output. Nothing runs on
+   * one, unless an adapter keeps the file.
+   */
+  readonly generated?: ReadonlySet<string>;
   /** What the caller asked for. */
   readonly selection: Selection;
   /** The root-relative paths the selection expanded to. */
@@ -24,6 +34,18 @@ export interface ResolveInput extends PathPlanInput {
    */
   readonly present?: readonly string[];
 }
+
+/** A generated file: left out, with the mark that says so as the reason. */
+const generatedPath = (path: string, inPackage: string): PlannedPath => ({
+  package: inPackage,
+  path,
+  policy: [],
+  skipped: {
+    reason: "generated",
+    source: { file: ".gitattributes", key: "linguist-generated", kind: "file" },
+  },
+  steps: [],
+});
 
 /**
  * Turns a selection into a plan. Pure: it reads no files, spawns nothing and
@@ -83,7 +105,11 @@ export const resolvePlan = (given: ResolveInput): Plan => {
   const planned = [
     ...paths.filter((path) => kept.has(path)),
     ...paths.filter((path) => !kept.has(path)),
-  ].map((path) => planPath(path, input, scope));
+  ].map((path) =>
+    given.generated?.has(path) === true && !kept.has(path)
+      ? generatedPath(path, packageOf(path, input.packages))
+      : planPath(path, input, scope)
+  );
   const batches = batchesFor(planned, input.descriptors).map((batch) =>
     withPacks.has(batch.adapter)
       ? { ...batch, rules: rulesOn(rules, batch.adapter) }

@@ -23,6 +23,7 @@ For each tool, the report gives the number of files both sides check and two lis
 | --- | --- | --- |
 | `excluded` | `exclude` in the Ropes config covers the file. | Take the file out of `exclude`. |
 | `not-included` | `include` does not cover the file. The default `include` covers the file endings each enabled check reads. | Add the file to `include`. |
+| `generated` | A `.gitattributes` file marks the file `linguist-generated`. | Nothing, when the file is generated output. Otherwise take the mark off. |
 | `off` | The check is not switched on. | Set the check's `enabled` key to `true`. |
 | `delegated` | `[delegates]` in the Ropes config hands this kind of check on the file to another tool. | Nothing, when that tool is meant to own the file. |
 | `no-step` | Ropes plans the file and gives it to other checks only. | See `rope explain <file>`. |
