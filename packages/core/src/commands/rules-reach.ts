@@ -78,6 +78,11 @@ export const unreached = async (
       return [];
     }
     const [first = ""] = pack.files;
+    if (reasons.has("generated")) {
+      return [
+        `${pack.name} will not run yet: .gitattributes marks the files it reads as generated, such as ${first}. Drop their \`linguist-generated\` mark to run it.`,
+      ];
+    }
     const fix = reasons.has("not-included")
       ? `Add ${quoted(pack.relevant)} to \`include\``
       : "Take them out of `exclude`";

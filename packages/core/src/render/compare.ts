@@ -23,6 +23,9 @@ const why = (entry: ToolOnly): string => {
     case "not-included": {
       return `${setting(entry, "include")} does not cover it`;
     }
+    case "generated": {
+      return `${setting(entry, "linguist-generated")} marks it as generated`;
+    }
     case "off": {
       return entry.source?.kind === "file"
         ? `the check is off: ${setting(entry, "enabled")}`

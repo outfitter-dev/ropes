@@ -43,6 +43,24 @@ vendor/c.md
   left out: excluded (rope.toml: exclude)
 ```
 
+## Generated files
+
+Ropes leaves out a file that git marks as generated. The mark is the `linguist-generated` attribute in a `.gitattributes` file, the same one GitHub reads to collapse a file in a diff:
+
+```text
+plugins/** linguist-generated
+.agents/skills/** linguist-generated
+```
+
+Nothing runs on such a file, since the fix belongs in its source and not in the output. A file you name is still shown, with the reason:
+
+```text
+plugins/trails/skills/trails/SKILL.md
+  left out: generated (.gitattributes: linguist-generated)
+```
+
+To check a generated file anyway, take the mark off it with a later line such as `plugins/keep.md -linguist-generated`. A file Ropes keeps, such as a generated config under `.ropes/configs/`, is always checked. When git cannot answer, as in a workspace with no git directory, no file counts as generated.
+
 ## A tool's own ignore settings
 
 A linter or formatter can be told to pass over files in its own config or ignore file, such as a formatter ignore file or the linter's `ignorePatterns`. Ropes honours that. Before `explain`, `check`, `fix` or `compare` settles its plan, it names the planned files to each tool that can list what it would take, and plans no step of that tool for a file the tool leaves out. The file's other checks still run, and the fallback text check does not take the formatter's place. `rope explain` names the check and the tool:

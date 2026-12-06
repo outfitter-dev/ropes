@@ -4,7 +4,8 @@ import { ProvenanceSchema, SCHEMA_VERSION } from "./plan.ts";
 
 /**
  * Why Ropes does not check a file with a tool that checks it on its own.
- * `excluded` and `not-included` are the config leaving the file out, `off`
+ * `excluded` and `not-included` are the config leaving the file out,
+ * `generated` is git marking the file as generated output, `off`
  * is the check not being switched on, `delegated` is a file the config
  * hands to another tool for this kind of check, `no-step` is a file Ropes
  * plans and hands to other checks only, and `unseen` is a file Ropes does
@@ -13,6 +14,7 @@ import { ProvenanceSchema, SCHEMA_VERSION } from "./plan.ts";
 export const ComparedWhySchema = z.enum([
   "excluded",
   "not-included",
+  "generated",
   "off",
   "delegated",
   "no-step",

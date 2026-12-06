@@ -94,6 +94,7 @@ const LAYER = {
 
 const REASON = {
   excluded: "excluded",
+  generated: "generated",
   "not-included": "not included",
 } satisfies Record<NonNullable<PlannedPath["skipped"]>["reason"], string>;
 
