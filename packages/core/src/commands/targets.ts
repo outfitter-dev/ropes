@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { z } from "zod";
 
+import type { Plan } from "../contracts/plan.ts";
 import type { PackageTarget } from "../contracts/targets.ts";
 
 const Manifest = z.looseObject({
@@ -91,3 +92,26 @@ export const readTargets = (
       readTarget(root, request.package, request.dependency)
     )
   );
+
+/** The package manifests a plan's support conditions need read, once each. */
+export const targetRequestsOf = (
+  plan: Plan
+): { dependency: string; package: string }[] => {
+  const workspaceAdapters = new Set(
+    plan.batches
+      .filter(({ unit }) => unit === "workspace")
+      .map(({ adapter }) => adapter)
+  );
+  const requests = new Map(
+    plan.paths.flatMap((entry) =>
+      (entry.targets ?? []).map(({ adapter, condition }) => {
+        const directory = workspaceAdapters.has(adapter) ? "." : entry.package;
+        return [
+          `${directory}\0${condition.dependency}`,
+          { dependency: condition.dependency, package: directory },
+        ] as const;
+      })
+    )
+  );
+  return [...requests.values()];
+};

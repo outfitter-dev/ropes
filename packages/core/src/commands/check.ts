@@ -8,13 +8,14 @@ import type { Command, Operation, ReadRequest } from "./command.ts";
 import { idleOf } from "./idle.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps } from "./prepare.ts";
+import { toolIgnores } from "./tool-ignores.ts";
 
 /** Runs the plan read-only. No adapter is asked to write. */
 export const runCheck = async (
   request: ReadRequest,
   deps: CommandDeps
 ): Promise<Operation<Result>> => {
-  const prepared = await prepare(request, deps);
+  const prepared = await prepare(request, deps, false, undefined, toolIgnores);
   if (!prepared.ok) {
     return prepared;
   }

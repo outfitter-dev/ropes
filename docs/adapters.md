@@ -66,7 +66,7 @@ A source lives in its own folder under the adapter: `adapters/<engine>/migrate/<
 
 ## Listing the files a tool checks on its own
 
-An adapter whose tool can name the files it would check, without checking them, has `covers`. `rope compare` sets that list beside the plan, as [compare](compare.md) describes. `covers` starts the tool from the root, with the named paths when there are any, and returns root-relative files or the reason the list could not be read. It never writes. Oxlint and the formatter have one today.
+An adapter whose tool can name the files it would check, without checking them, has `covers`. `rope compare` sets that list beside the plan, as [compare](compare.md) describes. The plan of `explain`, `check`, `fix` and `compare` also names its files to `covers`, and gives the adapter no step for a file the tool leaves out, as [selection](selection.md#a-tools-own-ignore-settings) describes. `covers` starts the tool from the root, with the named paths when there are any, and returns root-relative files or the reason the list could not be read. It never writes. Oxlint and the formatter have one today.
 
 ## Batches
 
@@ -175,7 +175,7 @@ An adapter takes a root and the files of a batch and returns data. It does not r
 - It is off until the Ropes config sets `format.enabled = true`. A stated `include` has to name the files.
 - The tool is Bun itself, so the `bun` pin in `mise.toml` is the pin. Without one the adapter accepts the 1.x releases from 1.4.4, the version its output mapping was checked against. It runs `bun fmt --no-script`, so a `fmt` script in `package.json` is never run in its place.
 - A file that is not formatted is one finding under the rule `format`, at the top of the file, and it is fixable. The formatter does not say where the file differs. A file that does not parse is a finding under the rule `syntax`, at the place the formatter names. That holds when the formatter only warns and passes over the file, as it does for malformed TOML.
-- The formatter passes over a file that an ignore file or its own config leaves out, and says nothing. So the adapter first asks which of the files it would format (`--list-files`). A file that is there and that the formatter leaves out is incomplete, never passed. Leave such a file out of the Ropes config too, with `exclude` or an override that sets `format.enabled = false`.
+- The formatter passes over a file that an ignore file or its own config leaves out, and says nothing. The plan asks the formatter which of the files it would format (`--list-files`) and gives it no step for the others, so `explain` shows them as left out by the tool. The adapter asks again when it runs. A file that reaches it and that the formatter leaves out is incomplete, never passed: that only happens when the plan could not read the list.
 - Each file is handed over as `./file`. The formatter reads a name that starts with `!` as files to leave out, and would then take the whole folder.
 - A fixing run is followed by a check, and the adapter reports what the check finds. A file the formatter could not write is incomplete, with the reason it gave.
 - The formatter is the last step on a file. Markdown, TOML and TypeScript have a linter that runs before it, so the formatter has the last word on layout.

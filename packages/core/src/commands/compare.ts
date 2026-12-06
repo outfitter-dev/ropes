@@ -17,6 +17,7 @@ import { probeAdapter, versionProblem } from "../runner/ready.ts";
 import type { Command, Operation, ReadRequest } from "./command.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps, Prepared } from "./prepare.ts";
+import { toolIgnores } from "./tool-ignores.ts";
 
 const runs = (entry: PlannedPath, id: string): boolean =>
   entry.skipped === undefined &&
@@ -156,7 +157,7 @@ export const runCompare = async (
   request: ReadRequest,
   deps: CommandDeps
 ): Promise<Operation<CompareReport>> => {
-  const prepared = await prepare(request, deps, true);
+  const prepared = await prepare(request, deps, true, undefined, toolIgnores);
   if (!prepared.ok) {
     return prepared;
   }

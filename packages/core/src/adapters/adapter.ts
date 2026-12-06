@@ -198,7 +198,9 @@ export interface Adapter {
   /**
    * The files the tool itself would check from the root with no Ropes plan:
    * every file it finds, or only what it finds under `paths` when some are
-   * named. It asks the tool, checks nothing and never writes.
+   * named. It asks the tool, checks nothing and never writes. The plan
+   * also names its files here, and gives the adapter no step for a file
+   * the tool leaves out.
    */
   readonly covers?: (
     root: string,

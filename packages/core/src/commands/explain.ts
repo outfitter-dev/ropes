@@ -6,6 +6,7 @@ import { renderPlan } from "../render/plan.ts";
 import type { Command, Operation, ReadRequest } from "./command.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps } from "./prepare.ts";
+import { toolIgnores } from "./tool-ignores.ts";
 import { toolStatuses } from "./tools.ts";
 
 export interface Explanation {
@@ -20,7 +21,7 @@ export const runExplain = async (
   deps: CommandDeps,
   probeTools: boolean
 ): Promise<Operation<Explanation>> => {
-  const prepared = await prepare(request, deps);
+  const prepared = await prepare(request, deps, false, undefined, toolIgnores);
   if (!prepared.ok) {
     return prepared;
   }

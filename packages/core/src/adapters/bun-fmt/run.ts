@@ -32,8 +32,9 @@ const run = (binary: string, input: StepInput, flags: readonly string[]) =>
 /**
  * One start on some files. The formatter passes over a file an ignore file
  * or its config leaves out, and over one that is missing, and says nothing.
- * So it is first asked which of the files it would format, and a file that
- * is there and that it leaves out is incomplete, not passed. Then it lists
+ * The plan gives it no step for a file it leaves out. As a last guard it is
+ * asked again here which of the files it would format, and a file that is
+ * there and that it leaves out is incomplete, not passed. Then it lists
  * the ones that need formatting. It exits 0 when none does, 1 when one does and 2 when a file
  * did not parse.
  */

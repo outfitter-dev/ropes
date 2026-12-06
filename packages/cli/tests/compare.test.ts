@@ -7,10 +7,14 @@ import { json, withFixture } from "../../core/tests/acceptance-repo.ts";
 const LINT_ON =
   "pilot = 0\n[markdown]\nenabled = false\n[lint]\nenabled = true\n";
 
-/** A stand-in linter that only knows how to list the files it would lint. */
+/**
+ * A stand-in linter that only knows how to list the files it would lint. It
+ * takes every file named to it outright.
+ */
 const LISTER = `#!/bin/sh
 [ "$1" = "--version" ] && echo "Version: 1.93.0" && exit 0
 [ "$1" = "--debug=files" ] || exit 9
+[ "$2" = "--" ] && shift 2 && printf '%s\\n' "$@" && exit 0
 printf 'src/a.ts\\nsrc/extra.vue\\n'
 `;
 

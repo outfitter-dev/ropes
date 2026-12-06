@@ -43,6 +43,17 @@ vendor/c.md
   left out: excluded (rope.toml: exclude)
 ```
 
+## A tool's own ignore settings
+
+A linter or formatter can be told to pass over files in its own config or ignore file, such as a formatter ignore file or the linter's `ignorePatterns`. Ropes honours that. Before `explain`, `check`, `fix` or `compare` settles its plan, it names the planned files to each tool that can list what it would take, and plans no step of that tool for a file the tool leaves out. The file's other checks still run, and the fallback text check does not take the formatter's place. `rope explain` names the check and the tool:
+
+```text
+skills/a.ts
+  bun-fmt not run: bun leaves this file out by its own ignore settings or config
+```
+
+The tool gives the answer, so Ropes cannot name the line that decided it. Ask the tool, for example with `bun fmt --list-files skills/a.ts`. To answer, a tool loads its own config, as it does when it checks. `doctor`, `init`, `preset` and a migration comparison, which reads a revision someone else may have written, do not ask. Only a plain file on disk is asked about, including a file Ropes keeps that git ignores. A symbolic link is not asked about, so its steps stay planned. A tool that is missing, outside its version range, or unable to list files decides nothing: its steps stay planned and report the problem when they run. The Markdown and TOML tools cannot list files yet, so their own ignore settings are not read this way.
+
 ## When nothing is selected
 
 A selection that ends up with no files is clean and exits 0. The output says that nothing ran.

@@ -118,6 +118,10 @@ const pathBlock =
         ({ tool, source }) =>
           `  authored config protected for ${tool} (${origin(source)})`
       ),
+      ...(planned.ignored ?? []).map(
+        ({ adapter, tool }) =>
+          `  ${adapter} not run: ${tool} leaves this file out by its own ignore settings or config`
+      ),
       "  policy",
       ...planned.policy.map(policyLine),
       ...(planned.targets ?? []).map(targetLine),

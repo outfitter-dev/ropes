@@ -25,8 +25,9 @@ import { filesUnder } from "./files.ts";
 import { packagesAbove } from "./packages.ts";
 import { protectedPathsAt } from "./protected-config.ts";
 import { select } from "./select.ts";
+import { settlePlan } from "./settle-plan.ts";
 import { settle } from "./settle.ts";
-import { readTargets } from "./targets.ts";
+import type { AskTools, ToolIgnores } from "./tool-ignores.ts";
 import { protectedTableProblem } from "./tool-tables.ts";
 
 /** What a command needs from outside. Tests pass adapters of their own. */
@@ -76,7 +77,8 @@ export const prepare = async (
   request: ReadRequest,
   deps: CommandDeps,
   includeSkipped = false,
-  starter?: RopesConfig
+  starter?: RopesConfig,
+  askTools?: AskTools
 ): Promise<PrepareResult> => {
   const evaluation = evaluationAt(request.at);
   if (!evaluation.ok) {
@@ -171,10 +173,12 @@ export const prepare = async (
   const packages = await packagesAbove(root.root, all);
   const resolve = (
     paths: readonly string[],
-    targets: readonly PackageTarget[] = []
+    targets: readonly PackageTarget[] = [],
+    ignored?: ToolIgnores
   ): Plan =>
     resolvePlan({
       config: config.value,
+      ...(ignored === undefined ? {} : { ignored }),
       descriptors: adapters.map(({ descriptor }) =>
         request.strict === true ? exactly(descriptor) : descriptor
       ),
@@ -218,30 +222,11 @@ export const prepare = async (
     })
   );
   const selectedPaths = candidates.filter((_, index) => inside[index] === true);
-  const initialPlan = resolve(selectedPaths);
-  const workspaceAdapters = new Set(
-    initialPlan.batches
-      .filter(({ unit }) => unit === "workspace")
-      .map(({ adapter }) => adapter)
+  const plan = await settlePlan(
+    (targets, ignored) => resolve(selectedPaths, targets, ignored),
+    (first) => askTools?.(adapters, first),
+    root.root
   );
-  const targetRequests = new Map(
-    initialPlan.paths.flatMap((entry) =>
-      (entry.targets ?? []).map(({ adapter, condition }) => {
-        const directory = workspaceAdapters.has(adapter) ? "." : entry.package;
-        return [
-          `${directory}\0${condition.dependency}`,
-          { dependency: condition.dependency, package: directory },
-        ] as const;
-      })
-    )
-  );
-  const plan =
-    targetRequests.size === 0
-      ? initialPlan
-      : resolve(
-          selectedPaths,
-          await readTargets(root.root, [...targetRequests.values()])
-        );
   return await validatePreparedDelegation({
     adapters,
     config: config.value,
