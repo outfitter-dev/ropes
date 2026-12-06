@@ -5,6 +5,8 @@ import { engineProblem, turnedOff } from "./engine.ts";
 import type { NeedsEngine } from "./engine.ts";
 import { managedAdapter } from "./managed.ts";
 import type { ManagedFile } from "./managed.ts";
+import { proposes } from "./proposal.ts";
+import type { Proposal } from "./proposal.ts";
 import { shippedText } from "./shipped-text.ts";
 
 export interface ShippedOptions {
@@ -26,8 +28,12 @@ export interface ShippedOptions {
   readonly root: ManagedFile;
   /** The package the preset imports, when it imports one. */
   readonly builtOn?: BuiltOn;
+  /** The tool's own package, which the preset imports. */
+  readonly tool?: string;
   /** The executable the tool starts to run something the preset turns on. */
   readonly engine?: NeedsEngine;
+  /** What a first Ropes config is offered, when the repository has a use for it. */
+  readonly offers?: Pick<Proposal, "own" | "runs" | "signs" | "table">;
 }
 
 /** The lines that say whose the copy is, in the file's own comment form. */
@@ -50,7 +56,7 @@ const withPackage =
   (
     id: string,
     presetPath: string,
-    needs: Pick<ShippedOptions, "builtOn" | "engine">,
+    needs: Pick<ShippedOptions, "builtOn" | "engine" | "tool">,
     run: Adapter["check"]
   ): Adapter["check"] =>
   async (input: StepInput): Promise<readonly FileOutcome[]> => {
@@ -59,7 +65,7 @@ const withPackage =
     if (preset?.status !== "passed" && preset?.status !== "fixed") {
       return outcomes;
     }
-    const { builtOn, engine } = needs;
+    const { builtOn, engine, tool } = needs;
     // A dry run works on a copy, and what is installed is beside the original.
     const installedAt = input.sourceRoot ?? input.root;
     const messages = [
@@ -69,6 +75,9 @@ const withPackage =
             builtOn,
             await installedVersion(builtOn.name, input.root)
           ),
+      tool === undefined || (await installedVersion(tool, input.root)) !== null
+        ? null
+        : `This preset imports \`${tool}\`, which is not installed. Add ${tool} as a dev dependency.`,
       engine === undefined || (await turnedOff(engine, input.root))
         ? null
         : await engineProblem(engine, installedAt),
@@ -114,10 +123,30 @@ export const shippedPreset = (options: ShippedOptions): Adapter => {
       { ...options.root, layer: "root" },
     ],
     id: options.id,
+    ...(options.offers === undefined
+      ? {}
+      : {
+          migrates: [
+            proposes({
+              ...options.offers,
+              id: `${options.id}-offer`,
+              preset: {
+                builds: async (text, root) => {
+                  const wanted = await options.root.want(text, root, false);
+                  return wanted.ok && wanted.text === text;
+                },
+                path: options.path,
+                root: options.root.path,
+              },
+            }),
+          ],
+        }),
     optIn: true,
     preset: options.preset,
   });
-  return options.builtOn === undefined && options.engine === undefined
+  return options.builtOn === undefined &&
+    options.engine === undefined &&
+    options.tool === undefined
     ? kept
     : {
         ...kept,

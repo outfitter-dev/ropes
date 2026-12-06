@@ -48,17 +48,30 @@ const carried = (
     return [];
   }
   const chose = unique(inherited.flatMap((one) => one.include));
-  const added = chose.length > 0 && read.some((glob) => !chose.includes(glob));
+  const fresh = (globs: readonly string[]): string[] =>
+    chose.length === 0 ? [] : globs.filter((glob) => !chose.includes(glob));
+  const forPacks = fresh(read);
+  // An old tool's choice for its own kinds of file stands, so a check that
+  // is switched on gains only the kinds the old tool did not cover.
+  const kinds = inherited.flatMap((one) => one.kinds);
+  const forChecks = fresh(
+    found
+      .flatMap((one) => one.reads ?? [])
+      .filter((glob) => !kinds.some((kind) => glob.endsWith(kind)))
+  );
   const from = inherited.map((one) => one.from).join(" and ");
   const wasChosen = inherited.some(
     (one) => one.include.length + one.exclude.length > 0
   );
   return [
     ...(wasChosen ? [`# The files ${from} chose, carried over by Ropes.`] : []),
-    ...(added
+    ...(forPacks.length > 0
       ? ["# The files the rule packs named below read are included too."]
       : []),
-    ...list("include", added ? unique([...chose, ...read]) : chose),
+    ...(forChecks.length > 0
+      ? ["# The files the checks switched on below read are included too."]
+      : []),
+    ...list("include", unique([...chose, ...forPacks, ...forChecks])),
     ...list("exclude", unique(inherited.flatMap((one) => one.exclude))),
     ...inherited.flatMap((one) =>
       one.notes.map((note) => `# From ${one.from}: ${note}`)
@@ -116,6 +129,20 @@ const withOtherKinds = (one: Inherited): Inherited =>
         ],
       };
 
+/** The globs for the files the checks an offer switches on read. */
+const withReads = (one: Inherited, adapters: readonly Adapter[]): Inherited => {
+  const { enables } = one;
+  return enables === undefined
+    ? one
+    : {
+        ...one,
+        reads: adapters
+          .filter(({ descriptor }) => enables.includes(descriptor.enabledBy))
+          .flatMap(({ descriptor }) => descriptor.extensions)
+          .map((extension) => `**/*${extension}`),
+      };
+};
+
 /** What each source found to carry over, in adapter order. */
 export const inheritedBy = async (
   adapters: readonly Adapter[],
@@ -125,7 +152,7 @@ export const inheritedBy = async (
   const found = await Promise.all(
     sources.map(async (source) => {
       const one = (await source.inherits?.(root)) ?? null;
-      return one === null ? null : withOtherKinds(one);
+      return one === null ? null : withReads(withOtherKinds(one), adapters);
     })
   );
   return found.flatMap((one) => (one === null ? [] : [one]));

@@ -70,6 +70,13 @@ const starterFor = async ({
   return starterConfig(sparing(found, kept));
 };
 
+/** Puts the new config first in a report about the files Ropes keeps. */
+const withStarter = (report: FixReport, starter: string): FixReport => ({
+  ...report,
+  changed: [ROPES_FILE, ...report.changed],
+  diff: unifiedDiff(ROPES_FILE, "", starter) + report.diff,
+});
+
 const writeFresh = async (
   setup: Prepared,
   starter: string,
@@ -79,8 +86,12 @@ const writeFresh = async (
   // Installing a policy changes what every other command reads. Settle the
   // proposed setup in scratch first, including untracked migration inputs.
   const preview = await writePlan(setup, { dryRun: true, mode: "doctor" });
-  if (!preview.ok || preview.value.result.outcome !== "clean") {
+  if (!preview.ok) {
     return preview;
+  }
+  if (preview.value.result.outcome !== "clean") {
+    // Nothing is written, and the config that was proposed is still shown.
+    return { ok: true, value: withStarter(preview.value, starter) };
   }
   if (!dryRun) {
     const current = await loadConfig(root.root);
@@ -96,14 +107,7 @@ const writeFresh = async (
   if (!ran.ok) {
     return ran;
   }
-  return {
-    ok: true,
-    value: {
-      ...ran.value,
-      changed: [ROPES_FILE, ...ran.value.changed],
-      diff: unifiedDiff(ROPES_FILE, "", starter) + ran.value.diff,
-    },
-  };
+  return { ok: true, value: withStarter(ran.value, starter) };
 };
 
 export const runRopesInit = async (

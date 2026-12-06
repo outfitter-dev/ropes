@@ -30,10 +30,13 @@ export const CONFIG_FILES = [
 /**
  * The shared formatter config. It builds on Ultracite, so a repository that
  * keeps it needs Ultracite and the formatter installed. The root
- * `oxfmt.config.ts` spreads it.
+ * `oxfmt.config.ts` spreads it. `signs` are the
+ * root files that show a repository has a use for it, so a first Ropes
+ * config is offered the preset.
  */
 export const oxfmtPreset = (
-  managedDir: ManagedDir = LEGACY_MANAGED_DIR
+  managedDir: ManagedDir = LEGACY_MANAGED_DIR,
+  signs: readonly string[] = []
 ): Adapter => {
   const preset = `${managedDir}/presets/oxfmt.ts`;
   return shippedPreset({
@@ -41,6 +44,12 @@ export const oxfmtPreset = (
     comment: "//",
     enabledBy: "format.preset",
     id: "oxfmt-preset",
+    offers: {
+      own: CONFIG_FILES,
+      runs: "the formatter",
+      signs,
+      table: "format",
+    },
     path: preset,
     preset: "format",
     root: moduleRoot({
@@ -52,5 +61,6 @@ export const oxfmtPreset = (
       use: "spread it into the config",
     }),
     source: new URL("../../../presets/oxfmt.ts", import.meta.url),
+    tool: "oxfmt",
   });
 };

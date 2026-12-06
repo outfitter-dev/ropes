@@ -8,6 +8,7 @@ import type { CommandRequest } from "../src/commands/command.ts";
 import { createCommands } from "../src/commands/registry.ts";
 import { parseConfigTable } from "../src/config/parse.ts";
 import { PresetReportSchema } from "../src/contracts/preset.ts";
+import { installTools } from "./tool-packages.ts";
 
 const PRESETS = ".ropes/configs/presets";
 const SHIPPED = path.join(import.meta.dir, "..", "presets");
@@ -21,6 +22,7 @@ let root = "";
 beforeEach(async () => {
   root = await realpath(await mkdtemp(path.join(tmpdir(), "ropes-shipped-")));
   await mkdir(path.join(root, ".git"));
+  await installTools(root);
 });
 afterEach(async () => {
   await rm(root, { force: true, recursive: true });

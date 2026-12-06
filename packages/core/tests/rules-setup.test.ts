@@ -72,15 +72,17 @@ test("init starts a new config with the packs that apply here", async () => {
   expect(shown.output).toContain('+packs = ["config"]');
   expect(await Bun.file(path.join(root, "rope.toml")).exists()).toBe(false);
   await run("init", { yes: true });
-  expect(await Bun.file(path.join(root, "rope.toml")).text()).toEndWith(RULES);
+  expect(await Bun.file(path.join(root, "rope.toml")).text()).toContain(RULES);
   expect(await notAdopted()).toEqual([]);
   const explained = await run("explain", { paths: ["tsconfig.json"] });
   const plan = parsePlan(JSON.parse(explained.output ?? "null"));
   if (!plan.ok) {
     throw new Error("the plan did not parse");
   }
+  // The same file leads init to offer the formatter, which reads it too.
   expect(plan.value.paths[0]?.steps.map((step) => step.adapter)).toEqual([
     "ast-grep",
+    "bun-fmt",
   ]);
 });
 
