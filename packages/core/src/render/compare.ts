@@ -1,5 +1,6 @@
 import type {
   CompareReport,
+  CompareVerdict,
   ComparedFindings,
   ComparedRules,
   ComparedTool,
@@ -182,6 +183,25 @@ const unlisted = ({ notCompared }: CompareReport): string[] => {
   });
 };
 
+const VERDICTS: Readonly<Record<CompareVerdict, string>> = {
+  incomplete:
+    "Verdict: incomplete. Part of the comparison could not be made, so it says nothing about readiness yet.",
+  "not-ready":
+    "Verdict: not ready. A tool checks a file on its own, or a replaced tool reports a finding, that Ropes does not.",
+  "nothing-compared":
+    "Verdict: nothing compared. No tool was set beside the plan, so this says nothing about readiness.",
+  ready:
+    "Verdict: ready. Ropes checks the same files, and no replaced tool reports a finding Ropes does not.",
+  "ready-with-additions":
+    "Verdict: ready with additions. Ropes checks or reports more than the tools do on their own, and loses nothing they cover.",
+};
+
+/** A ready verdict speaks for the tools that were compared, and says so. */
+const verdictLine = ({ notCompared, verdict }: CompareReport): string =>
+  notCompared.length > 0 && verdict.startsWith("ready")
+    ? `${VERDICTS[verdict]} This covers the compared tools only.`
+    : VERDICTS[verdict];
+
 export const renderCompare = (report: CompareReport): string => {
   const lines = [
     ...report.compared.flatMap(one),
@@ -191,5 +211,5 @@ export const renderCompare = (report: CompareReport): string => {
   ];
   return lines.length === 0
     ? "Nothing to compare: no check that is on has a tool that lists its own files, and no replaced tool is still set up."
-    : lines.join("\n");
+    : [...lines, "", verdictLine(report)].join("\n");
 };

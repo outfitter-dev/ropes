@@ -152,6 +152,24 @@ export const ComparedRulesSchema = z
 export type ComparedRules = z.infer<typeof ComparedRulesSchema>;
 
 /**
+ * What the whole comparison comes to. `ready` is the same files both ways
+ * and no finding only a replaced tool reports. `ready-with-additions` is
+ * Ropes checking a file or reporting a finding the other side does not, and
+ * losing nothing. `not-ready` is a tool checking a file on its own, or a
+ * replaced tool reporting a finding, that Ropes does not. `incomplete` is a
+ * part that could not be compared. `nothing-compared` is a run with no tool
+ * to set beside the plan, which says nothing about readiness.
+ */
+export const CompareVerdictSchema = z.enum([
+  "ready",
+  "ready-with-additions",
+  "not-ready",
+  "incomplete",
+  "nothing-compared",
+]);
+export type CompareVerdict = z.infer<typeof CompareVerdictSchema>;
+
+/**
  * What `compare` prints: for each tool that can list the files it checks
  * when it runs on its own, how that list differs from the Ropes plan, and
  * for each tool Ropes replaced, how its findings and its rules differ from
@@ -167,6 +185,7 @@ export const CompareReportSchema = z
     /** Replaced tools whose config is still here, rule by rule. */
     rules: z.array(ComparedRulesSchema).readonly(),
     schemaVersion: z.literal(SCHEMA_VERSION),
+    verdict: CompareVerdictSchema,
   })
   .readonly();
 export type CompareReport = z.infer<typeof CompareReportSchema>;

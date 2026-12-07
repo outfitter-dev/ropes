@@ -8,7 +8,6 @@ import type {
 import { SCHEMA_VERSION } from "../contracts/plan.ts";
 import type { PlannedPath } from "../contracts/plan.ts";
 import { EXIT_CODE } from "../contracts/result.ts";
-import type { ExitCode } from "../contracts/result.ts";
 import { wantedAt } from "../policy/packs.ts";
 import type { WantedAt } from "../policy/packs.ts";
 import { renderCompare } from "../render/compare.ts";
@@ -17,6 +16,7 @@ import { compareFindings } from "./compare-findings.ts";
 import { unfit } from "./compare-fit.ts";
 import type { Asked } from "./compare-fit.ts";
 import { compareRules } from "./compare-rules.ts";
+import { compareExitCode, verdictOf } from "./compare-verdict.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps, Prepared } from "./prepare.ts";
 import { toolIgnores } from "./tool-ignores.ts";
@@ -173,28 +173,9 @@ export const runCompare = async (
       notCompared,
       rules,
       schemaVersion: SCHEMA_VERSION,
+      verdict: verdictOf({ compared, findings, rules }),
     },
   };
-};
-
-/**
- * Incomplete wins, then a difference, then the same everywhere. A finding
- * only Ropes reports is an addition, and no difference to settle first. A
- * rule set up differently explains the findings, and is no difference of
- * its own: only rules that could not be compared count.
- */
-export const compareExitCode = ({
-  compared,
-  findings,
-  rules,
-}: CompareReport): ExitCode => {
-  const all = [...compared, ...findings];
-  if ([...all, ...rules].some(({ status }) => status === "incomplete")) {
-    return EXIT_CODE.incomplete;
-  }
-  return all.some(({ status }) => status === "differs")
-    ? EXIT_CODE.findings
-    : EXIT_CODE.clean;
 };
 
 export const compare =

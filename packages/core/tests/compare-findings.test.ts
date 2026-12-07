@@ -109,6 +109,7 @@ test("a finding only the replaced tool reports is a difference", async () => {
   ]);
   const { exitCode, report } = await run(adapter);
   expect(exitCode).toBe(1);
+  expect(report?.verdict).toBe("not-ready");
   expect(report?.findings).toMatchObject([
     {
       both: 2,
@@ -130,6 +131,7 @@ test("findings only Ropes reports are additions, and no failure", async () => {
   expect(report?.findings).toMatchObject([
     { both: 0, replacedOnly: [], status: "additions" },
   ]);
+  expect(report?.verdict).toBe("ready-with-additions");
 });
 
 test("a replaced tool that could not be read is incomplete, and no check runs", async () => {

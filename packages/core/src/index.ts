@@ -68,7 +68,7 @@ export const explainRule = (request: RuleRequest) =>
 export const doctor = (request: DoctorRequest) => runDoctor(request, deps);
 export const check = (request: ReadRequest) => runCheck(request, deps);
 export const compare = (request: ReadRequest) => runCompare(request, deps);
-export { compareExitCode } from "./commands/compare.ts";
+export { compareExitCode } from "./commands/compare-verdict.ts";
 export type { CompareReport } from "./contracts/compare.ts";
 export const explain = (request: ReadRequest, probeTools = false) =>
   runExplain(request, deps, probeTools);
