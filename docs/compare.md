@@ -16,6 +16,20 @@ Omit paths to compare the workspace. Named paths narrow both sides: the tool is 
 
 `compare` writes nothing. For the files comparison it runs no check. For the findings comparison it runs the two tools as checks only. For the rules comparison it reads the old config as data and asks the tool Ropes runs for its settings. Use `rope check` to see the findings of the Ropes plan.
 
+## The verdict
+
+The report ends with one verdict for the whole comparison. In the JSON report it is `verdict`.
+
+| Verdict | JSON value | Meaning |
+| --- | --- | --- |
+| Ready | `ready` | Every compared tool checks the same files both ways, and no replaced tool reports a finding Ropes does not. |
+| Ready with additions | `ready-with-additions` | Ropes hands a tool a file the tool skips by itself, or reports a finding the replaced tool does not. Nothing the tools cover is lost. |
+| Not ready | `not-ready` | A tool checks a file by itself that Ropes does not hand it, or a replaced tool reports a finding Ropes does not. |
+| Incomplete | `incomplete` | Part of the comparison could not be made. |
+| Nothing compared | `nothing-compared` | No tool was set beside the plan, so the run says nothing about readiness. |
+
+A ready verdict speaks for the tools that were compared. When a check is on and its tool has no list to compare, the verdict line says it covers the compared tools only.
+
 ## What the report says
 
 For each tool, the report gives the number of files both sides check and two lists.
@@ -108,10 +122,12 @@ In the JSON report the comparison is under `rules`, one entry for each replaced 
 
 ## Exit codes
 
-| Exit code | Meaning |
-| --- | --- |
-| 0 | Every compared tool checks the same files both ways, and no replaced tool reports a finding Ropes does not. |
-| 1 | At least one file is checked on one side only, or a replaced tool reports a finding Ropes does not. |
-| 2 | A check is on and its tool's own list could not be read, the installed tool is not the one `check` would run, a replaced tool or its replacement could not be run and read, a replaced tool's rules could not be compared, or the run was unusable. |
+| Exit code | Verdict                                           |
+| --------- | ------------------------------------------------- |
+| 0         | Ready, ready with additions, or nothing compared. |
+| 1         | Not ready.                                        |
+| 2         | Incomplete, or the run was unusable.              |
+
+A file only Ropes hands to a tool is an addition and does not fail the comparison, the same as a finding only Ropes reports. The comparison is incomplete when a check is on and its tool's own list could not be read, when the installed tool is not the one `check` would run, when a replaced tool or its replacement could not be run and read, or when a replaced tool's rules could not be compared.
 
 Incomplete takes precedence over a difference, as in [outcomes and exit codes](exit-codes.md).

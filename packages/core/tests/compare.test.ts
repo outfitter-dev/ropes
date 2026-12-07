@@ -69,6 +69,9 @@ afterEach(async () => {
   await rm(root, { force: true, recursive: true });
 });
 
+const READY =
+  "Verdict: ready. Ropes checks the same files, and no replaced tool reports a finding Ropes does not.";
+
 const run = async (
   config: string,
   adapters: readonly Adapter[],
@@ -113,8 +116,9 @@ test("the same files both ways is clean", async () => {
   expect(asked).toEqual([["gen/g.ts", "src/a.ts", "src/b.ts"], []]);
   const plain = await run(LINT_ON, [adapter], { json: false });
   expect(plain.output).toBe(
-    "fake-lint: Ropes and fake-lint on its own check the same 3 files."
+    `fake-lint: Ropes and fake-lint on its own check the same 3 files.\n\n${READY}`
   );
+  expect(report?.verdict).toBe("ready");
 });
 
 test("a difference names each file, the side that checks it and the setting", async () => {
@@ -152,7 +156,26 @@ test("a difference names each file, the side that checks it and the setting", as
       "    node_modules/dep/d.ts  (Ropes does not find it, as with a file version control ignores)",
       "  1 file only Ropes hands to fake-lint:",
       "    src/b.ts",
+      "",
+      "Verdict: not ready. A tool checks a file on its own, or a replaced tool reports a finding, that Ropes does not.",
     ].join("\n")
+  );
+  expect(report?.verdict).toBe("not-ready");
+});
+
+test("a file only Ropes hands over is an addition, and the comparison is ready", async () => {
+  const { adapter } = lint(listing("gen/g.ts", "src/a.ts"), {}, true);
+  const { exitCode, report } = await run(LINT_ON, [adapter]);
+  expect(exitCode).toBe(0);
+  expect(report?.verdict).toBe("ready-with-additions");
+  expect(report?.compared[0]).toMatchObject({
+    ropesOnly: ["src/b.ts"],
+    status: "differs",
+    toolOnly: [],
+  });
+  const plain = await run(LINT_ON, [adapter], { json: false });
+  expect(plain.output).toEndWith(
+    "Verdict: ready with additions. Ropes checks or reports more than the tools do on their own, and loses nothing they cover."
   );
 });
 
@@ -280,7 +303,12 @@ test("an unread list is incomplete for a check that is on, and left out for one 
   ]);
   const off = await run("pilot = 0\n", [adapter]);
   expect(off.exitCode).toBe(0);
-  expect(off.report).toMatchObject({ compared: [], notCompared: [] });
+  expect(off.report).toMatchObject({
+    compared: [],
+    notCompared: [],
+    verdict: "nothing-compared",
+  });
+  expect(on.report?.verdict).toBe("incomplete");
   const plain = await run("pilot = 0\n", [adapter], { json: false });
   expect(plain.output).toStartWith("Nothing to compare");
 });
@@ -302,7 +330,7 @@ test("a tool that cannot list its files is named as not compared", async () => {
   expect(silent.calls).toEqual([]);
   const plain = await run(LINT_ON, [adapter, silent], { json: false });
   expect(plain.output).toEndWith(
-    "Not compared, because the tool cannot list the files it checks on its own: fake-fmt."
+    `Not compared, because the tool cannot list the files it checks on its own: fake-fmt.\n\n${READY} This covers the compared tools only.`
   );
 });
 
