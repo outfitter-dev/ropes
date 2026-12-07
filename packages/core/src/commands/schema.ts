@@ -14,6 +14,7 @@ import { RelocateReportSchema } from "../contracts/relocate.ts";
 import { EXIT_CODE, ResultSchema } from "../contracts/result.ts";
 import {
   RulesAdoptReportSchema,
+  RulesBaselineReportSchema,
   RulesReportSchema,
 } from "../contracts/rules-report.ts";
 import type { Command } from "./command.ts";
@@ -40,6 +41,7 @@ export const OUTPUT_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   "preset update": FixReportSchema,
   rules: RulesReportSchema,
   "rules adopt": RulesAdoptReportSchema,
+  "rules baseline": RulesBaselineReportSchema,
   "rules list": RulesReportSchema,
 };
 

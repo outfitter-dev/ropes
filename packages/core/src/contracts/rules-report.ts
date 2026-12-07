@@ -78,3 +78,63 @@ export const RulesAdoptReportSchema = z
   })
   .readonly();
 export type RulesAdoptReport = z.infer<typeof RulesAdoptReportSchema>;
+
+/** A file that holds findings its record does not cover. */
+export const PendingRecordSchema = z
+  .object({
+    found: z.number().int().min(1),
+    path: z.string().min(1),
+    /** 0 when the record has no count for the rule in this file. */
+    recorded: z.number().int().min(0),
+    /** `<tool>/<rule>`, as the record names it. */
+    rule: z.string().min(1),
+  })
+  .readonly();
+export type PendingRecord = z.infer<typeof PendingRecordSchema>;
+
+/**
+ * Provisional and unstable. What `rope rules baseline` did, or would do. It
+ * only ever writes the record of unfixed findings.
+ */
+export const RulesBaselineReportSchema = z
+  .object({
+    /** Findings the record gains. */
+    accepted: z.number().int().min(0),
+    action: z.literal("baseline"),
+    /** Unified diff of the change. Empty when the record is as it was. */
+    diff: z.string(),
+    /** Recorded files that are no longer in the repository. */
+    dropped: z.array(z.string().min(1)).readonly(),
+    file: z.string().min(1),
+    /** True when a step could not run. Nothing says its files are clean. */
+    incomplete: z.boolean(),
+    /** Recorded findings a completed check no longer reports. */
+    lowered: z.number().int().min(0),
+    /** What a person should know, one line each. */
+    notes: z.array(z.string()).readonly(),
+    /** Findings beyond the record. They stay out without `--accept-new`. */
+    pending: z.array(PendingRecordSchema).readonly(),
+    /** What the record holds after the change. */
+    recorded: z
+      .object({
+        files: z.number().int().min(0),
+        findings: z.number().int().min(0),
+      })
+      .readonly(),
+    schemaVersion: z.literal(SCHEMA_VERSION),
+    /**
+     * Rules Ropes does not ship that were recorded in two files or more and
+     * now have no count and no finding anywhere. A rule whose scope changed
+     * looks like this.
+     */
+    silent: z.array(z.string().min(1)).readonly(),
+    /**
+     * The part of `lowered` under rules Ropes does not ship, where a narrowed
+     * rule cannot be told from a fixed finding.
+     */
+    unconfirmed: z.number().int().min(0),
+    /** False for a preview: the record is as it was. */
+    written: z.boolean(),
+  })
+  .readonly();
+export type RulesBaselineReport = z.infer<typeof RulesBaselineReportSchema>;

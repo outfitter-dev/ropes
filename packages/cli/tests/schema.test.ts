@@ -8,6 +8,7 @@ import { PresetReportSchema } from "../../core/src/contracts/preset.ts";
 import { RelocateReportSchema } from "../../core/src/contracts/relocate.ts";
 import {
   RulesAdoptReportSchema,
+  RulesBaselineReportSchema,
   RulesReportSchema,
 } from "../../core/src/contracts/rules-report.ts";
 import { fixtureGit, runEntry } from "../../core/tests/acceptance-repo.ts";
@@ -47,6 +48,7 @@ test("rope lists public schemas and describes real versioned output", async () =
         "preset update",
         "rules",
         "rules adopt",
+        "rules baseline",
         "rules list",
       ],
       files: ["config"],
@@ -75,6 +77,7 @@ test("rope lists public schemas and describes real versioned output", async () =
       "preset update": FixReportSchema,
       rules: RulesReportSchema,
       "rules adopt": RulesAdoptReportSchema,
+      "rules baseline": RulesBaselineReportSchema,
       "rules list": RulesReportSchema,
     };
     await Promise.all(

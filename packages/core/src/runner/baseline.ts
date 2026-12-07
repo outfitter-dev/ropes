@@ -16,6 +16,51 @@ const ruleKey = (finding: Finding): string =>
 const groupKey = (path: string, rule: string): string => `${path}\0${rule}`;
 
 /**
+ * Whether a rule is one Ropes ships. Only for those does the plan say that
+ * the rule ran. For any other rule, Ropes knows what the tool reported and
+ * not why.
+ */
+export const shippedBy =
+  (plan: Plan): ((tool: string, rule: string) => boolean) =>
+  (tool, rule) =>
+    (plan.rules ?? []).some(
+      (pack) =>
+        pack.adapter === tool && pack.rules.some(({ id }) => id === rule)
+    );
+
+/**
+ * Whether a rule was evaluated on a file. A check that did not complete, a
+ * tool that could not read the file, and a shipped rule that was off say
+ * nothing about what is fixed.
+ */
+export const checkedBy = (
+  plan: Plan,
+  steps: readonly StepResult[]
+): ((tool: string, file: string, rule: string) => boolean) => {
+  const unfinished = new Set(
+    steps.flatMap((step) =>
+      step.status === "incomplete" ? [step.adapter] : []
+    )
+  );
+  const unread = new Set(
+    steps.flatMap((step) =>
+      step.findings
+        .filter((finding) => finding.rule === UNPARSED_RULE)
+        .map((finding) => groupKey(finding.path, step.adapter))
+    )
+  );
+  const shipped = shippedBy(plan);
+  return (tool, file, rule) =>
+    !unfinished.has(tool) &&
+    !unread.has(groupKey(file, tool)) &&
+    (!shipped(tool, rule) ||
+      plan.batches.some(
+        (batch) =>
+          batch.adapter === tool && batch.rules?.includes(rule) === true
+      ));
+};
+
+/**
  * Applies the record once every finding has its level. Counts need a file's
  * whole set of findings, so this runs after enforcement. A file at or under
  * its count for a rule has those findings reported as advisory. A file over
@@ -39,33 +84,7 @@ export const hold = (plan: Plan, steps: readonly StepResult[]): Held => {
       }
     }
   }
-  // A check that did not complete says nothing about what is fixed.
-  const unfinished = new Set(
-    steps.flatMap((step) =>
-      step.status === "incomplete" ? [step.adapter] : []
-    )
-  );
-  // Nor does a tool that could not read the file, or a rule that was off.
-  const unread = new Set(
-    steps.flatMap((step) =>
-      step.findings
-        .filter((finding) => finding.rule === UNPARSED_RULE)
-        .map((finding) => groupKey(finding.path, step.adapter))
-    )
-  );
-  const shipped = (tool: string, rule: string): boolean =>
-    (plan.rules ?? []).some(
-      (pack) =>
-        pack.adapter === tool && pack.rules.some(({ id }) => id === rule)
-    );
-  const ran = (tool: string, file: string, rule: string): boolean =>
-    !unfinished.has(tool) &&
-    !unread.has(groupKey(file, tool)) &&
-    (!shipped(tool, rule) ||
-      plan.batches.some(
-        (batch) =>
-          batch.adapter === tool && batch.rules?.includes(rule) === true
-      ));
+  const ran = checkedBy(plan, steps);
   const within = new Set<string>();
   const over: OverRecord[] = [];
   let fixed = 0;

@@ -5,6 +5,7 @@ export const invocation = (argv: readonly string[]) =>
     allowPositionals: true,
     args: [...argv],
     options: {
+      "accept-new": { type: "boolean" },
       at: { type: "string" },
       candidate: { type: "string" },
       "dry-run": { type: "boolean" },
@@ -25,6 +26,9 @@ export const incompatibleOption = (
   verb: string,
   values: ReturnType<typeof invocation>["values"]
 ): string | undefined => {
+  if (values["accept-new"] === true && verb !== "rules") {
+    return "--accept-new is only for rules baseline.";
+  }
   if (values.fix === true && verb !== "doctor") {
     return "--fix is only for doctor.";
   }
@@ -36,7 +40,7 @@ export const incompatibleOption = (
     return "--dry-run is only for fix, init, migrate, preset, doctor --fix, and rules adopt.";
   }
   if (values.yes === true && !["init", "preset", "rules"].includes(verb)) {
-    return "--yes is only for init, preset adopt, preset eject, and rules adopt.";
+    return "--yes is only for init, preset adopt, preset eject, rules adopt, and rules baseline.";
   }
   if (values.rule !== undefined && values.migration !== undefined) {
     return "--rule cannot be combined with --migration.";

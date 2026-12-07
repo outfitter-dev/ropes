@@ -23,6 +23,7 @@ Usage: rope <explain|check|fix> [path...] [--json] [--strict]
        rope compare [path...] [--json] [--strict]
        rope doctor [--fix [--dry-run]] [--json] [--strict]
        rope rules [list|adopt [pack...]] [--yes] [--dry-run] [--json]
+       rope rules baseline [--yes] [--accept-new] [--json]
        rope init [--yes] [--dry-run] [--json] [--strict]
        rope fix [path...] --dry-run
        rope explain [path...] [--rule <id>] [--trace] [--json]

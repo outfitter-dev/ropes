@@ -126,6 +126,7 @@ test("schema prints the JSON Schema of a command's --json output", async () => {
       "preset update",
       "rules",
       "rules adopt",
+      "rules baseline",
       "rules list",
     ],
     files: ["config"],
