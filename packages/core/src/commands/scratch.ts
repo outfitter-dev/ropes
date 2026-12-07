@@ -15,16 +15,20 @@ import path from "node:path";
 import type { PreviewInput } from "../adapters/adapter.ts";
 import { toRootRelative } from "../config/root.ts";
 import { filesUnder } from "./files.ts";
-
-const MODULES = "node_modules";
+import {
+  inModules,
+  linkModules,
+  linkPackageModules,
+  nest,
+} from "./scratch-modules.ts";
 
 const under = (dir: string, file: string): boolean =>
   file === dir || file.startsWith(`${dir}${path.sep}`);
 
 /**
- * Whether a path ends up in the root's installed dependencies. The copy links
- * to that folder, so a link kept into it would let a step write to the
- * checkout.
+ * Whether a path ends up in installed dependencies, the root's or a
+ * package's. The copy links to those folders, so a link kept into one would
+ * let a step write to the checkout.
  */
 const reachesModules = async (root: string, file: string) => {
   try {
@@ -32,7 +36,7 @@ const reachesModules = async (root: string, file: string) => {
       realpath(root),
       realpath(path.join(root, file)),
     ]);
-    return under(MODULES, path.relative(base, real));
+    return inModules(path.relative(base, real));
   } catch {
     return false;
   }
@@ -56,7 +60,7 @@ const innerLink = async (
       !under("..", reached) &&
       // The path the link names counts as well as where it ends up: a
       // dependency can itself be a link to somewhere else in the checkout.
-      !under(MODULES, reached) &&
+      !inModules(reached) &&
       !(await reachesModules(root, file));
     return inside ? target : null;
   } catch {
@@ -99,68 +103,13 @@ const place = async (root: string, copy: string, file: string) => {
   }
 };
 
-const isDir = async (dir: string): Promise<boolean> => {
-  try {
-    const found = await stat(dir);
-    return found.isDirectory();
-  } catch {
-    return false;
-  }
-};
-
-/**
- * Installed dependencies are not copied, but an engine's config may import
- * from them. The copy gets a link to the root's own folder instead.
- */
-const linkModules = async (root: string, copy: string) => {
-  try {
-    if (await isDir(path.join(root, MODULES))) {
-      await symlink(path.join(root, MODULES), path.join(copy, MODULES));
-    }
-  } catch {
-    // A copied file already has that name.
-  }
-};
-
-/** The dependency folders above the root, the farthest first. */
-const modulesAbove = async (root: string): Promise<string[]> => {
-  const above: string[] = [];
-  for (
-    let dir = path.dirname(root);
-    dir !== path.dirname(dir);
-    dir = path.dirname(dir)
-  ) {
-    above.unshift(path.join(dir, MODULES));
-  }
-  const kept = await Promise.all(above.map((dir) => isDir(dir)));
-  return above.filter((_, index) => kept[index] === true);
-};
-
-/**
- * Makes the folder the copy goes in. A root inside a workspace imports from
- * the dependency folders above it too, so the copy sits one folder deep for
- * each of those, with a link to it beside each level. A package is then
- * found from the copy exactly where it is found from the root.
- */
-const nest = async (root: string, base: string): Promise<string> => {
-  let copy = base;
-  for (const modules of await modulesAbove(root)) {
-    // Each level holds the next, so they are made in order.
-    // eslint-disable-next-line no-await-in-loop
-    await symlink(modules, path.join(copy, MODULES));
-    copy = path.join(copy, "in");
-    // eslint-disable-next-line no-await-in-loop
-    await mkdir(copy);
-  }
-  return copy;
-};
-
 /**
  * Runs `body` against a temporary copy of the root and removes it afterwards.
  * The copy holds what git would let you commit, plus every path in `also`, so
  * an engine finds its own config there and a file the caller named is present
  * even when git ignores it. Other ignored files are not copied. Installed
- * dependencies at the root and above it are linked, not copied.
+ * dependencies at the root, above it and in the packages inside it are
+ * linked, not copied.
  */
 export const withCopy = async <T>(
   root: { readonly root: string; readonly vcsRoot: string },
@@ -178,6 +127,7 @@ export const withCopy = async <T>(
     );
     await Promise.all(files.map((file) => place(root.root, copy, file)));
     await linkModules(root.root, copy);
+    await linkPackageModules(root.root, copy, dirs, inputs);
     for (const input of inputs) {
       const target = path.join(copy, input.path);
       // eslint-disable-next-line no-await-in-loop -- validate before each snapshot is materialized
