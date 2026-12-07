@@ -98,6 +98,17 @@ test("an existing record only comes down unless more is asked for", () => {
   expect(next.pending).toEqual([
     { found: 1, path: "a.md", recorded: 0, rule: "fake/new" },
   ]);
+  // A file absent on purpose keeps its entry, whatever the run reports.
+  const held = nextRecord(PLAN, steps, current, {
+    acceptNew: false,
+    gone: new Set(),
+    held: new Set(["a.md", "gone.md"]),
+  });
+  expect(held.entries).toMatchObject({
+    "a.md": { "fake/a": 3 },
+    "gone.md": { "fake/a": 1 },
+  });
+  expect(held.lowered).toBe(0);
   const more = nextRecord(PLAN, steps, current, { acceptNew: true, gone });
   expect(more.entries["a.md"]).toEqual({ "fake/a": 1, "fake/new": 1 });
   expect(more.accepted).toBe(1);
@@ -181,4 +192,15 @@ test("a rule that still reports somewhere is not called silent", () => {
   const stopped = nextRecord(PLAN, ran([], "incomplete"), record(both), NONE);
   expect(stopped.unconfirmed).toBe(0);
   expect(stopped.silent).toEqual([]);
+});
+
+test("asked for confirmed lowerings only, a rule Ropes does not ship keeps its count", () => {
+  const current = record({ "a.md": { "fake/a": 2 } });
+  const next = nextRecord(PLAN, ran([finding("a")]), current, {
+    ...NONE,
+    confirmedOnly: true,
+  });
+  expect(next.entries).toEqual({ "a.md": { "fake/a": 2 } });
+  expect(next.lowered).toBe(0);
+  expect(next.skipped).toBe(1);
 });

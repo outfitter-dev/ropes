@@ -14,6 +14,7 @@ import type {
   Operation,
   ReadRequest,
 } from "./command.ts";
+import { baselineUpkeep } from "./doctor-baseline.ts";
 import { writePlan } from "./fix.ts";
 import type { FixRun } from "./fix.ts";
 import { idleOf } from "./idle.ts";
@@ -174,9 +175,26 @@ const inspectDoctor = async (
   if (typeof found === "string") {
     return { error: found, ok: false };
   }
+  const baseline = await baselineUpkeep(
+    root,
+    {
+      dryRun: request.dryRun === true,
+      fix: fixing,
+      strict: request.strict === true,
+    },
+    deps
+  );
+  const moved = baseline !== undefined && baseline.diff !== "";
   // A repository that states rules are off has made its choice.
   const report: DoctorReport = {
     ...ran.value,
+    ...(baseline === undefined ? {} : { baseline }),
+    ...(moved
+      ? {
+          changed: [...ran.value.changed, baseline.file],
+          diff: `${ran.value.diff}${baseline.diff}`,
+        }
+      : {}),
     fix: fixing,
     idle: idleOf(setup),
     notAdopted: declined(setup.config)

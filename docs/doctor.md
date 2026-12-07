@@ -41,11 +41,11 @@ It never overwrites anything else in a file a person wrote. A config that extend
 
 ## How the verbs divide the files
 
-| Verb                         | Writes                     |
-| ---------------------------- | -------------------------- |
-| `explain`, `check`, `doctor` | Nothing                    |
-| `fix`                        | The repository's own files |
-| `doctor --fix`               | The Ropes setup            |
+| Verb | Writes |
+| --- | --- |
+| `explain`, `check`, `doctor` | Nothing |
+| `fix` | The repository's own files |
+| `doctor --fix` | The Ropes setup, and the record of unfixed findings where there is one |
 
 `rope check` still reports a broken setup and exits non-zero for it, so CI needs no second command. Each finding says to run `rope doctor --fix`. `rope fix` checks the setup before it writes and [stops when it needs repair](fix.md#when-the-setup-needs-repair).
 
@@ -76,3 +76,5 @@ Doctor has no way of its own to write a file. The files Ropes keeps are steps in
 | `tools` | One entry per tool: `tool`, `versionRange`, the installed `version` when known, and `problem` when it cannot run |
 
 A tool with a `problem` makes the exit code 2 even when `result.outcome` is `clean`.
+
+Where the repository keeps a [record of unfixed findings](baseline.md#what-rope-doctor-does), `rope doctor` names recorded files that are gone, and `rope doctor --fix` checks the whole repository and brings the record down where the plan confirms it. In `--json` that is under `baseline`. When `--fix` could not do that work, because the record must not be written or a step of the check could not run, the exit code is 2.
