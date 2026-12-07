@@ -123,8 +123,9 @@ export const RulesBaselineReportSchema = z
       .readonly(),
     schemaVersion: z.literal(SCHEMA_VERSION),
     /**
-     * Rules Ropes does not ship that report nothing in any file they were
-     * recorded for. A rule whose scope changed looks like this.
+     * Rules Ropes does not ship that were recorded in two files or more and
+     * now have no count and no finding anywhere. A rule whose scope changed
+     * looks like this.
      */
     silent: z.array(z.string().min(1)).readonly(),
     /**

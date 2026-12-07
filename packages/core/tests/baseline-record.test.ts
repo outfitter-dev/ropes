@@ -165,3 +165,20 @@ test("a rule fixed in its only file is not called silent", () => {
   expect(next.unconfirmed).toBe(1);
   expect(next.silent).toEqual([]);
 });
+
+test("a rule that still reports somewhere is not called silent", () => {
+  const both = { "a.md": { "fake/a": 1 }, "b.md": { "fake/a": 1 } };
+  // A file the plan leaves alone still records the rule.
+  const kept = nextRecord(
+    PLAN,
+    ran([]),
+    record({ ...both, "c.md": { "fake/a": 4 } }),
+    NONE
+  );
+  expect(kept.entries).toEqual({ "c.md": { "fake/a": 4 } });
+  expect(kept.silent).toEqual([]);
+  // A check that did not run lowers nothing, so nothing is said.
+  const stopped = nextRecord(PLAN, ran([], "incomplete"), record(both), NONE);
+  expect(stopped.unconfirmed).toBe(0);
+  expect(stopped.silent).toEqual([]);
+});

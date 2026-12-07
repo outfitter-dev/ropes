@@ -36,11 +36,11 @@ const looseNotes = (next: NextRecord): string[] => [
   ...(next.unconfirmed === 0
     ? []
     : [
-        `${plural(next.unconfirmed, "count taken out belongs", "counts taken out belong")} to rules Ropes does not ship. For those Ropes knows only that the tool reported fewer findings, and a rule that stopped applying to a file looks the same as a fix.`,
+        `${plural(next.unconfirmed, "finding taken out belongs", "findings taken out belong")} to rules Ropes does not ship. For those Ropes knows only that the tool reported fewer findings, and a rule that stopped applying to a file looks the same as a fix.`,
       ]),
   ...next.silent.map(
     (rule) =>
-      `${rule} reports nothing in any file that recorded it. If its scope or the tool's config changed, the findings are still there, and they block again once the rule sees those files.`
+      `${rule} was recorded in several files and now reports nothing anywhere. If its scope or the tool's config changed, the findings are still there, and they block again once the rule sees those files.`
   ),
 ];
 
