@@ -1,6 +1,7 @@
 import { exec } from "../../../exec.ts";
-import type { ReplacedRules } from "../../../replaced.ts";
+import type { AllowedCode, RanCode, ReplacedRules } from "../../../replaced.ts";
 import { knows, running } from "./asked.ts";
+import { allowWith } from "./refusals.ts";
 import { resolvedOver, ruleDelta } from "./rule-delta.ts";
 import {
   ask,
@@ -9,6 +10,7 @@ import {
   renamed,
   SectionsSchema,
 } from "./rules.ts";
+import { scriptReader } from "./script.ts";
 import { findSource } from "./source.ts";
 import type { Rules } from "./source.ts";
 import { lookup, stated } from "./stated.ts";
@@ -86,21 +88,28 @@ const fitted = async (
 
 /**
  * How the old Markdown linter's rules differ from the ones the engine
- * resolves from the root. The old config is read as data, and a config that
- * is a script is not read at all. The engine is asked for its translation of
+ * resolves from the root. The old config is read as data. The engine is asked for its translation of
  * that config, its catalog, its settings and the rules it runs. Nothing runs
  * the old linter, and the engine is handed no file.
  */
-export const oldRules = async (
+const read = async (
   root: string,
-  command = COMMAND
+  command: string,
+  ran: RanCode[] | undefined
 ): Promise<ReplacedRules | null> => {
-  const source = await findSource(root);
+  const source = await findSource(
+    root,
+    ran === undefined ? undefined : scriptReader(ran)
+  );
   if (source.kind === "none") {
     return null;
   }
   if (source.kind === "blocked") {
-    return unread(source.message);
+    return unread(
+      source.script === undefined
+        ? source.message
+        : `${source.script} is a script, and a comparison does not run it. ${allowWith("config")}`
+    );
   }
   const settings = ["config", "--output", "json"];
   const [translation, catalog, defaults, resolved, runs] = await Promise.all([
@@ -161,4 +170,23 @@ export const oldRules = async (
     ok: true,
     tool: TOOL,
   };
+};
+
+/**
+ * How the old Markdown linter's rules differ from the ones the engine
+ * resolves from the root. A config that is a script is read, by running it,
+ * only when `allowed` has `config`, and is then named in what ran.
+ */
+export const oldRules = async (
+  root: string,
+  command = COMMAND,
+  allowed: AllowedCode = new Set()
+): Promise<ReplacedRules | null> => {
+  const ran: RanCode[] = [];
+  const rules = await read(
+    root,
+    command,
+    allowed.has("config") ? ran : undefined
+  );
+  return rules === null || ran.length === 0 ? rules : { ...rules, ran };
 };

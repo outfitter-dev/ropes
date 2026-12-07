@@ -69,8 +69,10 @@ test("a repository with no config for the old linter has nothing to run", async 
 
 test("a config that is a script is not run", async () => {
   await write(".markdownlint-cli2.cjs", "throw new Error('ran');\n");
-  expect(await oldFindings(root, ["a.md"])).toMatchObject({
+  expect(await oldFindings(root, ["a.md"])).toEqual({
     ok: false,
+    reason:
+      ".markdownlint-cli2.cjs is a script, and a comparison does not run it. Pass --allow-code=config to `rope compare` to let it run",
     tool: "markdownlint",
   });
 });
@@ -136,7 +138,7 @@ test("a script below the root is not run", async () => {
   expect(await oldFindings(root, ["docs/b.md"])).toMatchObject({
     ok: false,
     reason:
-      "docs/.markdownlint.cjs sets markdownlint-cli2 up for one folder, and Ropes did not read what it would do",
+      "docs/.markdownlint.cjs is a script markdownlint-cli2 would run for one folder, and a comparison does not run it. Pass --allow-code=config to `rope compare` to let it run",
   });
 });
 
@@ -153,7 +155,7 @@ test("a setup that drops the count, or loads code, is not run", async () => {
     // eslint-disable-next-line no-await-in-loop
     expect(await oldFindings(root, ["a.md"])).toEqual({
       ok: false,
-      reason: `\`${key}\` in .markdownlint-cli2.jsonc has markdownlint-cli2 load code from the repository, and a comparison does not run it`,
+      reason: `\`${key}\` in .markdownlint-cli2.jsonc has markdownlint-cli2 load code from the repository, and a comparison does not run it. Pass --allow-code=extensions to \`rope compare\` to let it run`,
       tool: "markdownlint",
     });
   }

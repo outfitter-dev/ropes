@@ -1,6 +1,12 @@
 import type { ExitCode } from "../contracts/result.ts";
 
 export interface ReadRequest {
+  /**
+   * `compare` only: the kinds of the repository's code a replaced tool may
+   * run, or the names of the tools that may run any. Only the person running
+   * the command sets it. Nothing in the repository can.
+   */
+  readonly allowCode?: readonly string[];
   /** Explicit UTC time for a simulated read-only check or explanation. */
   readonly at?: string;
   readonly cwd: string;

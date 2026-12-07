@@ -20,7 +20,7 @@ import {
   renderJson,
 } from "@ropes/core/render";
 
-import { incompatibleOption, invocation } from "./args.ts";
+import { allowedCode, incompatibleOption, invocation } from "./args.ts";
 import { migrationCommand } from "./cleanup.ts";
 import { comparePaths } from "./compare.ts";
 import { delegate } from "./delegate.ts";
@@ -77,7 +77,11 @@ const dispatch = async (
       return await checkPaths(request, json);
     }
     case "compare": {
-      return await comparePaths(request, json);
+      const allowCode = allowedCode(values["allow-code"]);
+      return await comparePaths(
+        allowCode === undefined ? request : { ...request, allowCode },
+        json
+      );
     }
     case "doctor": {
       const ran = await doctor({

@@ -12,6 +12,7 @@ import { wantedAt } from "../policy/packs.ts";
 import type { WantedAt } from "../policy/packs.ts";
 import { renderCompare } from "../render/compare.ts";
 import type { Command, Operation, ReadRequest } from "./command.ts";
+import { allowing } from "./compare-allow.ts";
 import { compareFindings } from "./compare-findings.ts";
 import { unfit } from "./compare-fit.ts";
 import type { Asked } from "./compare-fit.ts";
@@ -116,7 +117,8 @@ const compareOne = async (
  * Sets the files each tool checks when it runs on its own beside the files
  * the plan hands it, by asking the tools for their lists. Where a check
  * took over from another engine that is still set up, both then run as
- * checks and their findings are set side by side. It writes nothing.
+ * checks and their findings are set side by side. It writes nothing. The old
+ * engine runs the repository's code only where the request allows it.
  */
 export const runCompare = async (
   request: ReadRequest,
@@ -127,6 +129,10 @@ export const runCompare = async (
     return prepared;
   }
   const { adapters, config, plan, present } = prepared.value;
+  const allow = allowing(request.allowCode, adapters);
+  if (!allow.ok) {
+    return allow;
+  }
   const planned = new Map(plan.paths.map((entry) => [entry.path, entry]));
   const there = new Set(present);
   const answers = await Promise.all(
@@ -153,8 +159,8 @@ export const runCompare = async (
     })
   );
   const [findings, rules] = await Promise.all([
-    compareFindings(prepared.value, there, request.strict === true),
-    compareRules(prepared.value, there, request.strict === true),
+    compareFindings(prepared.value, there, request.strict === true, allow.of),
+    compareRules(prepared.value, there, request.strict === true, allow.of),
   ]);
   const compared: ComparedTool[] = [];
   const notCompared: NotCompared[] = [];
@@ -168,6 +174,9 @@ export const runCompare = async (
   return {
     ok: true,
     value: {
+      ...(request.allowCode === undefined
+        ? {}
+        : { allowedCode: [...new Set(request.allowCode)] }),
       compared,
       findings,
       notCompared,

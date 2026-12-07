@@ -1,11 +1,26 @@
 import { parseArgs } from "node:util";
 
+/**
+ * `--allow-code` takes its names after an equals sign. Standing alone it
+ * names nothing, and the word after it stays a path, so it never takes one
+ * by accident.
+ */
+const spelled = (argv: readonly string[]): string[] => {
+  const end = argv.indexOf("--");
+  return argv.map((arg, index) =>
+    arg === "--allow-code" && (end === -1 || index < end)
+      ? "--allow-code="
+      : arg
+  );
+};
+
 export const invocation = (argv: readonly string[]) =>
   parseArgs({
     allowPositionals: true,
-    args: [...argv],
+    args: spelled(argv),
     options: {
       "accept-new": { type: "boolean" },
+      "allow-code": { type: "string" },
       at: { type: "string" },
       candidate: { type: "string" },
       "dry-run": { type: "boolean" },
@@ -22,15 +37,28 @@ export const invocation = (argv: readonly string[]) =>
     },
   });
 
-export const incompatibleOption = (
-  verb: string,
-  values: ReturnType<typeof invocation>["values"]
-): string | undefined => {
+type Values = ReturnType<typeof invocation>["values"];
+
+/** An option that belongs to one verb and was given to another. */
+const misplaced = (verb: string, values: Values): string | undefined => {
   if (values["accept-new"] === true && verb !== "rules") {
     return "--accept-new is only for rules baseline.";
   }
-  if (values.fix === true && verb !== "doctor") {
-    return "--fix is only for doctor.";
+  if (values["allow-code"] !== undefined && verb !== "compare") {
+    return "--allow-code is only for compare.";
+  }
+  return values.fix === true && verb !== "doctor"
+    ? "--fix is only for doctor."
+    : undefined;
+};
+
+export const incompatibleOption = (
+  verb: string,
+  values: Values
+): string | undefined => {
+  const elsewhere = misplaced(verb, values);
+  if (elsewhere !== undefined) {
+    return elsewhere;
   }
   if (
     values["dry-run"] === true &&
@@ -59,3 +87,14 @@ export const incompatibleOption = (
   }
   return undefined;
 };
+
+/**
+ * The names given to `--allow-code`, split at commas. Undefined without the
+ * flag. A flag with no name gives an empty list, which `compare` refuses
+ * with the names it takes.
+ */
+export const allowedCode = (value: string | undefined): string[] | undefined =>
+  value
+    ?.split(",")
+    .map((name) => name.trim())
+    .filter((name) => name !== "");

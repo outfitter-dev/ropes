@@ -152,3 +152,15 @@ test("with --json a failure is one JSON document on stderr", async () => {
   const plain = await run("schema", "nope");
   expect(plain.stderr).toContain("No schema for");
 });
+
+test("--allow-code is only for compare, and names nothing when it stands alone", async () => {
+  const elsewhere = await run("check", "--allow-code=config", "README.md");
+  expect(elsewhere.exitCode).toBe(2);
+  expect(elsewhere.stderr).toContain("--allow-code is only for compare.");
+  const bare = await run("compare", "--allow-code", "README.md");
+  expect(bare.exitCode).toBe(2);
+  expect(bare.stderr).toContain(
+    "--allow-code=<name,...> takes one or more of: config, extensions"
+  );
+  expect(bare.stderr).toContain("It was given none.");
+});

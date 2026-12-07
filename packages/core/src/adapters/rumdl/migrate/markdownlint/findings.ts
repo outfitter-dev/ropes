@@ -2,11 +2,24 @@ import path from "node:path";
 
 import { exec } from "../../../exec.ts";
 import { whichLocal } from "../../../local.ts";
-import type { Occurrence, ReplacedRun } from "../../../replaced.ts";
-import { nestedConfigs, nestedRefusal, settingRefusal } from "./refusals.ts";
+import type {
+  AllowedCode,
+  Occurrence,
+  RanCode,
+  ReplacedRun,
+} from "../../../replaced.ts";
+import { isScript } from "./names.ts";
+import {
+  allowWith,
+  loadedBy,
+  nestedConfigs,
+  nestedRefusal,
+  settingRefusal,
+} from "./refusals.ts";
+import { scriptReader } from "./script.ts";
 import { findSource, PACKAGE, PACKAGE_KEY, runnerIn } from "./source.ts";
 
-const TOOL = "markdownlint";
+export const TOOL = "markdownlint";
 const COMMAND = "markdownlint-cli2";
 /** Paths for one start, well under any limit on a command line. */
 const CHUNK = 200;
@@ -83,38 +96,52 @@ const start = async (
   return parseRun(`${stdout}\n${stderr}`, paths);
 };
 
-/**
- * The old Markdown linter's findings on `paths`, from the repository's own
- * install and its own config. Null when the repository has no config for
- * it, at the root or above any of `paths`. A config that is a script is
- * not run, and neither is a runner whose settings name code to load.
- */
-export const oldFindings = async (
+const NONE: AllowedCode = new Set();
+
+const read = async (
   root: string,
-  paths: readonly string[]
+  paths: readonly string[],
+  allowed: AllowedCode,
+  ran: RanCode[]
 ): Promise<ReplacedRun | null> => {
   const outside = paths.find((file) => path.isAbsolute(file));
   if (outside !== undefined) {
     return unread(`${outside} is not a path from the root`);
   }
+  const script = allowed.has("config") ? scriptReader(ran) : undefined;
   const [source, nested] = await Promise.all([
-    findSource(root),
+    findSource(root, script),
     nestedConfigs(root, paths),
   ]);
   if (source.kind === "none" && nested.length === 0) {
     return null;
   }
   if (source.kind === "blocked") {
-    return unread(source.message);
+    return unread(
+      source.script === undefined
+        ? source.message
+        : `${source.script} is a script, and a comparison does not run it. ${allowWith("config")}`
+    );
   }
-  const runner = await runnerIn(root);
+  const runner = await runnerIn(root, script);
+  const extensions = allowed.has("extensions");
   const refused =
     (runner === undefined
       ? undefined
-      : settingRefusal(runner.file, runner.table)) ?? nestedRefusal(nested);
+      : settingRefusal(runner.file, runner.table, extensions)) ??
+    nestedRefusal(nested, script !== undefined);
   if (refused !== undefined) {
     return unread(refused);
   }
+  // What the runner loads on its own from here on is named as well.
+  ran.push(
+    ...nested
+      .filter(isScript)
+      .map((file) => ({ file, kind: "config" as const })),
+    ...(runner !== undefined && loadedBy(runner.table).length > 0
+      ? [{ file: runner.file, kind: "extensions" as const }]
+      : [])
+  );
   const binary = whichLocal(COMMAND, root);
   if (binary === null) {
     return unread(`${COMMAND} is not installed in the repository or on PATH`);
@@ -128,11 +155,28 @@ export const oldFindings = async (
   for (let from = 0; from < paths.length; from += CHUNK) {
     // One start at a time: the runner is not known to be safe side by side.
     // eslint-disable-next-line no-await-in-loop
-    const ran = await start(command, root, paths.slice(from, from + CHUNK));
-    if (!ran.ok) {
-      return unread(ran.reason);
+    const one = await start(command, root, paths.slice(from, from + CHUNK));
+    if (!one.ok) {
+      return unread(one.reason);
     }
-    findings.push(...ran.findings);
+    findings.push(...one.findings);
   }
   return { findings, ok: true, tool: TOOL };
+};
+
+/**
+ * The old Markdown linter's findings on `paths`, from the repository's own
+ * install and its own config. Null when the repository has no config for
+ * it, at the root or above any of `paths`. A config that is a script is run
+ * only when `allowed` has `config`, and a runner whose settings name code to
+ * load only when it has `extensions`. What ran for that reason is named.
+ */
+export const oldFindings = async (
+  root: string,
+  paths: readonly string[],
+  allowed: AllowedCode = NONE
+): Promise<ReplacedRun | null> => {
+  const ran: RanCode[] = [];
+  const run = await read(root, paths, allowed, ran);
+  return run === null || ran.length === 0 ? run : { ...run, ran };
 };
