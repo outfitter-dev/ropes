@@ -1,9 +1,10 @@
 # Compare Ropes with the tools it replaces
 
-Before Ropes replaces a tool's own command, see whether both check the same files and report the same problems. `rope compare` does two things.
+Before Ropes replaces a tool's own command, see whether both check the same files and report the same problems. `rope compare` does three things.
 
 - **Files.** It asks each tool for the files it would check when it runs by itself, sets that list beside the files the Ropes plan hands the same tool, and reports every file only one side checks.
 - **Findings.** Where Ropes checks with a different engine than the repository used before, and the old tool is still set up, it runs both on the same files and reports every finding only one of them makes. See [findings from a replaced tool](#findings-from-a-replaced-tool).
+- **Rules.** For the same replaced tool, it reads the old config and reports every rule the two are set up differently for, so a finding only one of them makes has its reason beside it. See [rules of a replaced tool](#rules-of-a-replaced-tool).
 
 ```sh
 rope compare
@@ -13,7 +14,7 @@ rope compare --json
 
 Omit paths to compare the workspace. Named paths narrow both sides: the tool is asked about those paths and the plan is resolved for them.
 
-`compare` writes nothing. For the files comparison it runs no check. For the findings comparison it runs the two tools as checks only. It does not compare which rules are on. Use `rope check` to see the findings of the Ropes plan.
+`compare` writes nothing. For the files comparison it runs no check. For the findings comparison it runs the two tools as checks only. For the rules comparison it reads the old config as data and asks the tool Ropes runs for its settings. Use `rope check` to see the findings of the Ropes plan.
 
 ## What the report says
 
@@ -81,12 +82,34 @@ A file the old config ignores gets no finding from the old linter, so every rumd
 
 In the JSON report the comparison is under `findings`, one entry for each replaced tool, with `status` `same`, `additions`, `differs` or `incomplete`.
 
+## Rules of a replaced tool
+
+A finding only one linter makes usually comes from a rule only one of them runs, or an option they hold different values for. When the repository still has a markdownlint config, `compare` reads it and sets each rule it speaks about beside what rumdl resolves from the root: rumdl's defaults, with the repository's own rumdl config over them. It lists three kinds of difference.
+
+- A rule one runs and the other does not: `MD013  on for markdownlint, off for rumdl`.
+- A rule that is off for rumdl and that the old config does not name. markdownlint runs every rule its config leaves alone, so it runs this one if it has it.
+- An option of a rule both run, with the two values: ``MD007  `indent` is 4 for markdownlint and 2 for rumdl``. Only options the old config states are compared, under the name rumdl gives them.
+
+Below the list come the parts of the old config that could not be set beside a rule, such as a custom rule, a tag, an option rumdl has no equivalent for, or an `extends` that was not followed.
+
+Rule differences explain the findings comparison and do not change the exit code. A difference that matters shows there as a finding only one linter reports. To close one, set the rule under `[tools.rumdl]` in the Ropes config, as [the Markdown standard](markdown-standard.md) describes.
+
+Nothing runs markdownlint for this, so it works without `markdownlint-cli2` installed. rumdl is asked for its translation of the old config, its list of rules and its settings, and nothing is written to the repository. The Markdown check must be on, as for findings.
+
+The rules are not compared, and the comparison is incomplete with the reason, when the old config is a script, when it could not be read, or when rumdl did not answer. Three limits apply:
+
+- Only the config at the root is read. A config in a folder below it is not.
+- When the old config sets `default` to `false`, it runs only the rules it names. Rules it leaves out that rumdl runs are not listed one by one, and a note says so.
+- rumdl has rules markdownlint does not. One of them that is switched off shows as a rule the old config does not name.
+
+In the JSON report the comparison is under `rules`, one entry for each replaced tool, with `status` `same`, `differs` or `incomplete`, the `differences`, and the `notes`.
+
 ## Exit codes
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Every compared tool checks the same files both ways, and no replaced tool reports a finding Ropes does not. |
 | 1 | At least one file is checked on one side only, or a replaced tool reports a finding Ropes does not. |
-| 2 | A check is on and its tool's own list could not be read, the installed tool is not the one `check` would run, a replaced tool or its replacement could not be run and read, or the run was unusable. |
+| 2 | A check is on and its tool's own list could not be read, the installed tool is not the one `check` would run, a replaced tool or its replacement could not be run and read, a replaced tool's rules could not be compared, or the run was unusable. |
 
 Incomplete takes precedence over a difference, as in [outcomes and exit codes](exit-codes.md).

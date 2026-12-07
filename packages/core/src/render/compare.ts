@@ -1,8 +1,10 @@
 import type {
   CompareReport,
   ComparedFindings,
+  ComparedRules,
   ComparedTool,
   Occurrence,
+  RuleDifference,
   ToolOnly,
 } from "../contracts/compare.ts";
 
@@ -124,6 +126,51 @@ const findingsOf = (entry: ComparedFindings): string[] => {
   ];
 };
 
+const shown = (value: unknown): string =>
+  value === undefined ? "not set" : JSON.stringify(value);
+
+const differenceOf = (
+  entry: RuleDifference,
+  { file, replaces, tool }: ComparedRules
+): string => {
+  if (entry.kind === "option") {
+    return `${entry.rule}  \`${entry.option}\` is ${shown(entry.replaced)} for ${replaces} and ${shown(entry.ropes)} for ${tool}`;
+  }
+  if (entry.replaced === "unstated") {
+    return `${entry.rule}  off for ${tool}, and ${file ?? "the old config"} does not name it, so ${replaces} runs it if it has the rule`;
+  }
+  return `${entry.rule}  ${entry.replaced} for ${replaces}, ${entry.ropes} for ${tool}`;
+};
+
+const rulesOf = (entry: ComparedRules): string[] => {
+  const { differences, notes, replaces, tool } = entry;
+  const from =
+    entry.file === undefined ? replaces : `${replaces} (${entry.file})`;
+  if (entry.status === "incomplete") {
+    return [
+      `${tool} beside ${replaces}: rules not compared: ${entry.reason ?? "no reason given"}.`,
+    ];
+  }
+  if (entry.status === "same") {
+    return [
+      `${tool} beside ${from}: every rule the old config sets is set the same way.`,
+    ];
+  }
+  const total =
+    differences.length === 1
+      ? "1 rule setting differs"
+      : `${differences.length} rule settings differ`;
+  return [
+    differences.length === 0
+      ? `${tool} beside ${from}: no rule setting differs, and part of the old config could not be set beside a rule.`
+      : `${tool} beside ${from}: ${total}. This explains findings, and does not fail the comparison.`,
+    ...listed(differences.map((each) => differenceOf(each, entry))),
+    ...(notes.length === 0
+      ? []
+      : ["  Not set beside a rule:", ...listed(notes)]),
+  ];
+};
+
 /** One line for each reason, naming every tool it holds for once. */
 const unlisted = ({ notCompared }: CompareReport): string[] => {
   const reasons = [...new Set(notCompared.map(({ reason }) => reason))];
@@ -139,6 +186,7 @@ export const renderCompare = (report: CompareReport): string => {
   const lines = [
     ...report.compared.flatMap(one),
     ...report.findings.flatMap(findingsOf),
+    ...report.rules.flatMap(rulesOf),
     ...unlisted(report),
   ];
   return lines.length === 0
