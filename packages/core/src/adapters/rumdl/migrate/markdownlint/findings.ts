@@ -133,19 +133,23 @@ const read = async (
   if (refused !== undefined) {
     return unread(refused);
   }
-  // What the runner loads on its own from here on is named as well.
+  const binary = whichLocal(COMMAND, root);
+  if (binary === null) {
+    return unread(`${COMMAND} is not installed in the repository or on PATH`);
+  }
+  // What the runner loads on its own from here on is named as well. It
+  // passes over a script in a folder that has a rules file that is data.
+  const data = new Set(
+    nested.filter((file) => !isScript(file)).map(path.posix.dirname)
+  );
   ran.push(
     ...nested
-      .filter(isScript)
+      .filter((file) => isScript(file) && !data.has(path.posix.dirname(file)))
       .map((file) => ({ file, kind: "config" as const })),
     ...(runner !== undefined && loadedBy(runner.table).length > 0
       ? [{ file: runner.file, kind: "extensions" as const }]
       : [])
   );
-  const binary = whichLocal(COMMAND, root);
-  if (binary === null) {
-    return unread(`${COMMAND} is not installed in the repository or on PATH`);
-  }
   // The runner reads its table in the package manifest only when pointed at it.
   const command =
     runner?.file === PACKAGE

@@ -85,7 +85,9 @@ export const nestedRefusal = (
   nested: readonly string[],
   config = false
 ): string | undefined => {
-  const runner = nested.find((file) => file.includes("-cli2"));
+  const runner = nested.find((file) =>
+    path.posix.basename(file).includes("-cli2")
+  );
   if (runner !== undefined) {
     return `${runner} sets ${COMMAND} up for one folder, and Ropes did not read what it would do`;
   }

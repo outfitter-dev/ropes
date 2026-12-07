@@ -6,11 +6,34 @@ import type { ScriptReader } from "./names.ts";
 
 /** Stands before the config in what the script's process prints. */
 const MARK = "@@ropes-config@@";
-/** Loads the script as its own runner would and prints what it exports. */
+/** Stands for a value that is code, or that does not say what it holds. */
+const OPAQUE = "[code]";
+/**
+ * Loads the script as its own runner would and prints what it exports. Each
+ * setting is copied by itself from the object the runner would get, so a
+ * setting that is a function, or an object that describes itself as empty,
+ * still shows as set.
+ */
 const CODE = `import { pathToFileURL } from "node:url";
 const loaded = await import(pathToFileURL(process.argv[1]).href);
 const config = await (loaded.default ?? loaded);
-process.stdout.write("\\n${MARK}" + JSON.stringify(config));`;
+const plain = (value) => {
+  try {
+    const text = JSON.stringify(value);
+    return text === undefined ? "${OPAQUE}" : JSON.parse(text);
+  } catch {
+    return "${OPAQUE}";
+  }
+};
+const table = {};
+if (config !== null && typeof config === "object") {
+  for (const [key, value] of Object.entries({ ...config })) {
+    if (value !== undefined) {
+      table[key] = plain(value);
+    }
+  }
+}
+process.stdout.write("\\n${MARK}" + JSON.stringify(table));`;
 
 const load = async (root: string, name: string): Promise<unknown> => {
   const node = Bun.which("node");

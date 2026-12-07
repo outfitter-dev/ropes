@@ -111,6 +111,6 @@ test("a name that is no kind and no tool, or no name at all, stops the run", asy
   );
   const none = await allowedRun(adapter, []);
   expect(none.exitCode).toBe(2);
-  expect(none.error).toContain("It was given none.");
+  expect(none.error).toContain("--allow-code was given no name.");
   expect(given).toEqual([]);
 });

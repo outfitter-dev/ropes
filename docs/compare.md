@@ -138,11 +138,11 @@ rope compare --allow-code=markdownlint
 
 | Name | What it allows |
 | --- | --- |
-| `config` | A config file that is a script. Ropes runs it in a Node process to read what it exports, and the old linter runs it again when it starts. |
+| `config` | A config file that is a script. Ropes runs it in a Node process of its own to read what it exports, once for each comparison that needs it, and the old linter runs it when it starts. |
 | `extensions` | Code a config names for the old linter to load: `customRules`, `markdownItPlugins` and `modulePaths`. |
 | `markdownlint` | Both of the above, for markdownlint only. |
 
-A kind applies to every replaced tool. A tool's name applies to that tool alone. `--allow-code` with no name, or with a name that is not on this list, stops the run with exit code 2 and prints the names it takes. The flag belongs to `compare` only.
+A kind applies to every replaced tool. A tool's name applies to that tool alone. `--allow-code` with no name, or with a name that is not on this list, stops the run with exit code 2 and prints the names it takes. A name after a space is read as a path, so `--allow-code config` is the flag with no name. Given more than once, the flag allows every name it was given. The flag belongs to `compare` only.
 
 Only the command line turns this on. No file in the repository and no setting in `rope.toml` can, so a checkout cannot allow its own code to run.
 
@@ -150,7 +150,7 @@ A run that was allowed code says so, whether or not anything needed it. The plai
 
 Three things stay as they are with the flag:
 
-- A setup that would write, change the output or drop the count is still not run. For a config script, Ropes reads `fix`, `outputFormatters` and `noProgress` from what the script exports.
+- A setup that would write, change the output or drop the count is still not run. For a config script, Ropes reads `fix`, `outputFormatters`, `noProgress` and the settings that name extensions from what the script exports, and a setting it cannot read as data counts as set. This is as good as the script is honest: a script that exports one thing to Ropes and another to the linter is not caught.
 - A `.markdownlint-cli2` config in a folder below the root is still not read, script or not.
 - `compare` itself writes nothing. Ropes cannot promise that for code it was told to run. Allow code only in a repository you trust.
 

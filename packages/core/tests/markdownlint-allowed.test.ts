@@ -111,6 +111,41 @@ test("an allowed config script that fails is named, and nothing is compared", as
   });
 });
 
+test("a setting a config script holds as code, or hides, still counts as set", async () => {
+  if (!(await engine("a script that hides its settings"))) {
+    return;
+  }
+  const before = "# Title\n\n\n\nText\n";
+  await write("c.md", before);
+  await write(
+    ".markdownlint-cli2.cjs",
+    "module.exports = { fix: () => true };\n"
+  );
+  expect(await oldFindings(root, ["c.md"], allow("config"))).toMatchObject({
+    ok: false,
+    reason:
+      "`fix` in .markdownlint-cli2.cjs makes markdownlint-cli2 write, and a comparison writes nothing",
+  });
+  expect(await Bun.file(path.join(root, "c.md")).text()).toBe(before);
+  await write("rule.cjs", "throw new Error('loaded');\n");
+  await write(
+    ".markdownlint-cli2.cjs",
+    'module.exports = { customRules: ["./rule.cjs"], toJSON: () => ({}) };\n'
+  );
+  expect(await oldFindings(root, ["c.md"], allow("config"))).toMatchObject({
+    ok: false,
+    ran: [{ file: ".markdownlint-cli2.cjs", kind: "config" }],
+  });
+});
+
+test("a folder named like the runner is not taken for a runner config", async () => {
+  await write(".markdownlint.json", "{}\n");
+  await write("docs-cli2/.markdownlint.json", "{}\n");
+  await write("docs-cli2/b.md", "# B\n");
+  const run = await oldFindings(root, ["docs-cli2/b.md"]);
+  expect(JSON.stringify(run)).not.toContain("sets markdownlint-cli2 up");
+});
+
 test("leave to load extensions is not leave to run a config", async () => {
   await write(".markdownlint-cli2.cjs", "throw new Error('ran');\n");
   expect(await oldFindings(root, ["a.md"], allow("extensions"))).toEqual({

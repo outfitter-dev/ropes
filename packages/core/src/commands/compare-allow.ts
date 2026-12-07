@@ -17,6 +17,10 @@ export const allowNames = (adapters: readonly Adapter[]): string[] => [
   ),
 ];
 
+/** Said before anything is read, so a path that is really a name is not blamed. */
+export const NO_NAME =
+  "--allow-code was given no name. Write the names after an equals sign, with commas between them: --allow-code=config,extensions. It takes config, extensions, or the name of a replaced tool.";
+
 export type Allowing =
   | {
       readonly ok: true;
@@ -41,7 +45,7 @@ export const allowing = (
   const known = allowNames(adapters);
   const takes = `--allow-code=<name,...> takes one or more of: ${known.join(", ")}`;
   if (names.length === 0) {
-    return { error: `${takes}. It was given none.`, ok: false };
+    return { error: NO_NAME, ok: false };
   }
   const unknown = names.find((name) => !known.includes(name));
   if (unknown !== undefined) {

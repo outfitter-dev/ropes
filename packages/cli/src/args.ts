@@ -20,7 +20,7 @@ export const invocation = (argv: readonly string[]) =>
     args: spelled(argv),
     options: {
       "accept-new": { type: "boolean" },
-      "allow-code": { type: "string" },
+      "allow-code": { multiple: true, type: "string" },
       at: { type: "string" },
       candidate: { type: "string" },
       "dry-run": { type: "boolean" },
@@ -89,12 +89,14 @@ export const incompatibleOption = (
 };
 
 /**
- * The names given to `--allow-code`, split at commas. Undefined without the
- * flag. A flag with no name gives an empty list, which `compare` refuses
+ * The names given to `--allow-code`, split at commas, from every time it was
+ * given. Undefined without the flag. A flag with no name gives an empty list, which `compare` refuses
  * with the names it takes.
  */
-export const allowedCode = (value: string | undefined): string[] | undefined =>
-  value
-    ?.split(",")
+export const allowedCode = (
+  given: readonly string[] | undefined
+): string[] | undefined =>
+  given
+    ?.flatMap((value) => value.split(","))
     .map((name) => name.trim())
     .filter((name) => name !== "");

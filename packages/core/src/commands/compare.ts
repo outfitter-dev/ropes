@@ -12,7 +12,7 @@ import { wantedAt } from "../policy/packs.ts";
 import type { WantedAt } from "../policy/packs.ts";
 import { renderCompare } from "../render/compare.ts";
 import type { Command, Operation, ReadRequest } from "./command.ts";
-import { allowing } from "./compare-allow.ts";
+import { allowing, NO_NAME } from "./compare-allow.ts";
 import { compareFindings } from "./compare-findings.ts";
 import { unfit } from "./compare-fit.ts";
 import type { Asked } from "./compare-fit.ts";
@@ -124,6 +124,9 @@ export const runCompare = async (
   request: ReadRequest,
   deps: CommandDeps
 ): Promise<Operation<CompareReport>> => {
+  if (request.allowCode?.length === 0) {
+    return { error: NO_NAME, ok: false };
+  }
   const prepared = await prepare(request, deps, true, undefined, toolIgnores);
   if (!prepared.ok) {
     return prepared;
