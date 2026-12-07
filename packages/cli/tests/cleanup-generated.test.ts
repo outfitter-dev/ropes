@@ -82,3 +82,36 @@ test("a comparison leaves out generated files and refuses one in the accepted sc
     );
   });
 }, 30_000);
+
+test("a marked file the plan still checks stays in the comparison", async () => {
+  if (Bun.which("ast-grep") === null) {
+    console.warn(
+      "skipped: ast-grep is not on PATH, so cleanup proof did not run"
+    );
+    return;
+  }
+  await withFixture(async ({ main }) => {
+    await Bun.write(path.join(main.root, "tsconfig.json"), "{}\n");
+    const policy = await accepted(
+      main.root,
+      undefined,
+      `${CONFIG}[typescript]\npreset = true\n`
+    );
+    await Bun.write(
+      path.join(main.root, ".gitattributes"),
+      "/tsconfig.json linguist-generated\n"
+    );
+    const marked = await commit(main.root);
+    const planned = await runEntry(
+      ROPE,
+      ["explain", ...args(policy.approved, policy.approved, marked)],
+      main.root
+    );
+    expect(planned.stderr).toBe("");
+    expect(planned.exitCode).toBe(0);
+    const report = CleanupReportSchema.parse(json(planned));
+    expect(
+      report.scans.candidate.plan.paths.map((entry) => entry.path)
+    ).toContain("tsconfig.json");
+  });
+}, 30_000);

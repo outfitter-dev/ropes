@@ -26,13 +26,6 @@ const validateScope = async (
   const selected = entries.filter(({ file }) => matches(file));
   await Promise.all(
     selected.map(async ({ file }) => {
-      if (generated.has(file)) {
-        // Leaving it out would let a later commit clear accepted debt by
-        // marking the file, without fixing it.
-        throw new Error(
-          `${file} has incomplete migration coverage. Its commit marks it as generated (.gitattributes: linguist-generated), so no check runs on it.`
-        );
-      }
       if (!file.endsWith(".json")) {
         throw new Error(
           `Unsupported occurrence scope at ${file}. This migration supports compiler config files only.`
@@ -47,8 +40,13 @@ const validateScope = async (
             batch.rules?.includes(policy.rule) === true
         )
       ) {
+        // A kept file is planned despite its mark, so the mark is the cause
+        // only when the plan left the file out. Leaving it out quietly would
+        // let a later commit clear accepted debt by marking the file.
         throw new Error(
-          `${file} has incomplete migration coverage. The accepted scope must keep its adopted rule enabled.`
+          generated.has(file)
+            ? `${file} has incomplete migration coverage. Its commit marks it as generated (.gitattributes: linguist-generated), so no check runs on it.`
+            : `${file} has incomplete migration coverage. The accepted scope must keep its adopted rule enabled.`
         );
       }
       const parsed: unknown = await Bun.file(path.join(root, file)).json();
