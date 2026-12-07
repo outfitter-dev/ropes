@@ -5,6 +5,7 @@ import path from "node:path";
 import { BASELINE_FILE } from "../../core/src/contracts/baseline.ts";
 import { DoctorReportSchema } from "../../core/src/contracts/doctor.ts";
 import {
+  fixtureGit,
   json,
   runEntry,
   withFixture,
@@ -112,13 +113,7 @@ test("doctor keeps the record of a file a sparse checkout holds back", async () 
   }
   await withFixture(async ({ main }) => {
     const join = (file: string) => path.join(main.root, file);
-    const git = async (...args: string[]) => {
-      const child = Bun.spawn(["git", "-C", main.root, ...args], {
-        stderr: "ignore",
-        stdout: "ignore",
-      });
-      expect(await child.exited).toBe(0);
-    };
+    const git = (...args: string[]) => fixtureGit(main.root, ...args);
     await Bun.write(join("rope.toml"), BASE);
     await Bun.write(join(BLOCKING), "{}\n");
     const kept = record({ [BLOCKING]: { [KEY]: 1 } });
