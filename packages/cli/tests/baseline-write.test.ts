@@ -91,6 +91,9 @@ test("rules baseline writes the record, and afterwards only lowers it", async ()
       dropped: ["packages/gone/tsconfig.json"],
       lowered: 1,
       pending: [],
+      // A shipped rule: the plan says it ran, so the lowering is confirmed.
+      silent: [],
+      unconfirmed: 0,
     });
     expect(await Bun.file(join(BASELINE_FILE)).text()).toBe(
       record({ [BLOCKING]: { [KEY]: 1 } })

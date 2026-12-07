@@ -28,6 +28,8 @@ Ropes refuses to write when `.ropes/baseline.json` is a link or a directory. It 
 
 A count follows what the tool reports. When a tool's own config stops applying a rule to a file, for example a local rule whose file pattern was narrowed, the tool reports nothing there and the next write lowers the count. Widening the pattern again brings those findings back as new ones, and `--accept-new` records them. The preview shows every count before it changes.
 
+Ropes can prove that a rule ran on a file only for the rules it ships. For a tool's own rules and a repository's local rules it sees what the tool reported and not why, so the command says how many of the counts it takes out are of that kind (`unconfirmed` in the JSON report). When such a rule reports nothing in any of the two or more files that recorded it, the command names the rule (`silent`), because that is what a changed scope looks like. Read both notes before writing with `--yes`.
+
 ## The file
 
 ```json

@@ -145,3 +145,23 @@ test("a path the record cannot name is left out", () => {
   );
   expect(next.entries).toEqual({ "a.md": { "fake/a": 1 } });
 });
+
+test("a lowering under a rule Ropes does not ship is unconfirmed", () => {
+  const current = record({
+    "a.md": { "fake/a": 2, "fake/b": 1 },
+    "b.md": { "fake/a": 1 },
+  });
+  const next = nextRecord(PLAN, ran([finding("b")]), current, NONE);
+  expect(next.entries).toEqual({ "a.md": { "fake/b": 1 } });
+  expect(next.lowered).toBe(3);
+  expect(next.unconfirmed).toBe(3);
+  // Gone from both files that recorded it, which a changed scope looks like.
+  expect(next.silent).toEqual(["fake/a"]);
+});
+
+test("a rule fixed in its only file is not called silent", () => {
+  const current = record({ "a.md": { "fake/a": 1 } });
+  const next = nextRecord(PLAN, ran([]), current, NONE);
+  expect(next.unconfirmed).toBe(1);
+  expect(next.silent).toEqual([]);
+});

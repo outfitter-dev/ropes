@@ -122,6 +122,16 @@ export const RulesBaselineReportSchema = z
       })
       .readonly(),
     schemaVersion: z.literal(SCHEMA_VERSION),
+    /**
+     * Rules Ropes does not ship that report nothing in any file they were
+     * recorded for. A rule whose scope changed looks like this.
+     */
+    silent: z.array(z.string().min(1)).readonly(),
+    /**
+     * The part of `lowered` under rules Ropes does not ship, where a narrowed
+     * rule cannot be told from a fixed finding.
+     */
+    unconfirmed: z.number().int().min(0),
     /** False for a preview: the record is as it was. */
     written: z.boolean(),
   })

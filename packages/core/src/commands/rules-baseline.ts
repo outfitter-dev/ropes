@@ -10,6 +10,7 @@ import type { StepResult } from "../contracts/result.ts";
 import type { RulesBaselineReport } from "../contracts/rules-report.ts";
 import { unifiedDiff } from "../render/diff.ts";
 import { nextRecord } from "../runner/baseline-record.ts";
+import type { NextRecord } from "../runner/baseline-record.ts";
 import { runPlan } from "../runner/run.ts";
 import { pathProblem, readBaseline } from "./baseline.ts";
 import type { Operation, ReadRequest } from "./command.ts";
@@ -30,6 +31,18 @@ const unusable = (error: string): Operation<never> => ({ error, ok: false });
 
 const plural = (count: number, one: string, many: string): string =>
   `${count} ${count === 1 ? one : many}`;
+
+const looseNotes = (next: NextRecord): string[] => [
+  ...(next.unconfirmed === 0
+    ? []
+    : [
+        `${plural(next.unconfirmed, "count taken out belongs", "counts taken out belong")} to rules Ropes does not ship. For those Ropes knows only that the tool reported fewer findings, and a rule that stopped applying to a file looks the same as a fix.`,
+      ]),
+  ...next.silent.map(
+    (rule) =>
+      `${rule} reports nothing in any file that recorded it. If its scope or the tool's config changed, the findings are still there, and they block again once the rule sees those files.`
+  ),
+];
 
 const notesOf = (steps: readonly StepResult[], first: boolean): string[] => {
   const unfinished = steps.filter(
@@ -147,7 +160,14 @@ export const recordBaseline = async (
   // A first record takes every finding, so it needs every check to have run.
   const next =
     incomplete && first
-      ? { accepted: 0, entries: {}, lowered: 0, pending: [] }
+      ? {
+          accepted: 0,
+          entries: {},
+          lowered: 0,
+          pending: [],
+          silent: [],
+          unconfirmed: 0,
+        }
       : nextRecord(plan, result.steps, record?.entries, {
           acceptNew: request.acceptNew === true,
           gone: new Set(dropped),
@@ -179,10 +199,12 @@ export const recordBaseline = async (
       file: BASELINE_FILE,
       incomplete,
       lowered: next.lowered,
-      notes: notesOf(result.steps, first),
+      notes: [...notesOf(result.steps, first), ...looseNotes(next)],
       pending: next.pending,
       recorded: totalOf(next.entries),
       schemaVersion: SCHEMA_VERSION,
+      silent: next.silent,
+      unconfirmed: next.unconfirmed,
       written,
     },
   };

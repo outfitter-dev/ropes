@@ -16,6 +16,19 @@ const ruleKey = (finding: Finding): string =>
 const groupKey = (path: string, rule: string): string => `${path}\0${rule}`;
 
 /**
+ * Whether a rule is one Ropes ships. Only for those does the plan say that
+ * the rule ran. For any other rule, Ropes knows what the tool reported and
+ * not why.
+ */
+export const shippedBy =
+  (plan: Plan): ((tool: string, rule: string) => boolean) =>
+  (tool, rule) =>
+    (plan.rules ?? []).some(
+      (pack) =>
+        pack.adapter === tool && pack.rules.some(({ id }) => id === rule)
+    );
+
+/**
  * Whether a rule was evaluated on a file. A check that did not complete, a
  * tool that could not read the file, and a shipped rule that was off say
  * nothing about what is fixed.
@@ -36,11 +49,7 @@ export const checkedBy = (
         .map((finding) => groupKey(finding.path, step.adapter))
     )
   );
-  const shipped = (tool: string, rule: string): boolean =>
-    (plan.rules ?? []).some(
-      (pack) =>
-        pack.adapter === tool && pack.rules.some(({ id }) => id === rule)
-    );
+  const shipped = shippedBy(plan);
   return (tool, file, rule) =>
     !unfinished.has(tool) &&
     !unread.has(groupKey(file, tool)) &&

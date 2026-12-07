@@ -5,7 +5,7 @@ import type { Finding } from "../contracts/finding.ts";
 import type { Plan } from "../contracts/plan.ts";
 import type { StepResult } from "../contracts/result.ts";
 import type { PendingRecord } from "../contracts/rules-report.ts";
-import { checkedBy } from "./baseline.ts";
+import { checkedBy, shippedBy } from "./baseline.ts";
 
 export interface NextRecord {
   /** Findings the record gains. */
@@ -15,7 +15,27 @@ export interface NextRecord {
   readonly lowered: number;
   /** Findings beyond the record that were not asked for. */
   readonly pending: PendingRecord[];
+  /**
+   * Rules Ropes does not ship that report nothing in any file they were
+   * recorded for, two files or more. A changed scope looks like this.
+   */
+  readonly silent: string[];
+  /**
+   * The part of `lowered` under rules Ropes does not ship. The tool reported
+   * fewer, and nothing says whether a finding was fixed or the rule stopped
+   * looking.
+   */
+  readonly unconfirmed: number;
 }
+
+/** Rules that fell to nothing in every file that recorded them. */
+const silentIn = (
+  seen: ReadonlyMap<string, { files: number; left: number }>
+): string[] =>
+  [...seen]
+    .filter(([, { files, left }]) => files > 1 && left === 0)
+    .map(([rule]) => rule)
+    .toSorted();
 
 /** Blocking by policy: not advisory, or advisory only because of the record. */
 const counts = (finding: Finding): boolean => {
@@ -94,6 +114,9 @@ export const nextRecord = (
   // findings of any level say that one was fixed.
   const present = tally(steps, (finding) => toolOwned(finding.rule));
   const checked = checkedBy(plan, steps);
+  const shipped = shippedBy(plan);
+  const loose = new Map<string, { files: number; left: number }>();
+  let unconfirmed = 0;
   const accepting = options.acceptNew || current === undefined;
   const planned = new Map(plan.paths.map((entry) => [entry.path, entry]));
   const entries = new Map<string, Recorded>(
@@ -121,6 +144,11 @@ export const nextRecord = (
       });
       accepted += Math.max(kept - recorded, 0);
       lowered += Math.max(recorded - kept, 0);
+      if (recorded > 0 && !shipped(tool, rule.slice(tool.length + 1))) {
+        unconfirmed += Math.max(recorded - kept, 0);
+        const seen = loose.get(rule) ?? { files: 0, left: 0 };
+        loose.set(rule, { files: seen.files + 1, left: seen.left + kept });
+      }
       if (count > recorded && !accepting) {
         pending.push({ found: count, path: file, recorded, rule });
       }
@@ -137,5 +165,7 @@ export const nextRecord = (
     entries: Object.fromEntries(sorted([...entries])),
     lowered,
     pending,
+    silent: silentIn(loose),
+    unconfirmed,
   };
 };

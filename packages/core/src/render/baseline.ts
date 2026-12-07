@@ -13,7 +13,9 @@ export const renderBaseline = (report: RulesBaselineReport): string => {
       : [`  ${plural(accepted, "finding", "findings")} added`]),
     ...(lowered === 0
       ? []
-      : [`  ${plural(lowered, "fixed finding", "fixed findings")} taken out`]),
+      : [
+          `  ${plural(lowered, "finding", "findings")} no longer reported, taken out${report.unconfirmed === 0 ? "" : ` (${report.unconfirmed} under rules Ropes cannot confirm ran)`}`,
+        ]),
     ...dropped.map((gone) => `  ${gone} is gone, so its counts are taken out`),
   ];
   const beyond =
