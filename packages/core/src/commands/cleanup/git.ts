@@ -4,9 +4,10 @@ import path from "node:path";
 
 import { CommitSchema } from "../../contracts/cleanup.ts";
 
-export const gitBytes = async (
+const gitWith = async (
   cwd: string,
-  ...args: string[]
+  args: readonly string[],
+  stdin?: string
 ): Promise<Uint8Array> => {
   const child = Bun.spawn(
     [
@@ -26,10 +27,12 @@ export const gitBytes = async (
             ([name]) => !name.startsWith("GIT_")
           )
         ),
+        GIT_ATTR_NOSYSTEM: "1",
         GIT_CONFIG_GLOBAL: devNull,
         GIT_CONFIG_NOSYSTEM: "1",
       },
       stderr: "pipe",
+      stdin: stdin === undefined ? "ignore" : new Blob([stdin]),
       stdout: "pipe",
     }
   );
@@ -43,6 +46,9 @@ export const gitBytes = async (
   }
   return stdout;
 };
+
+export const gitBytes = (cwd: string, ...args: string[]): Promise<Uint8Array> =>
+  gitWith(cwd, args);
 
 export const gitText = async (
   cwd: string,
@@ -156,5 +162,52 @@ export const materialize = async (
   const failure = copied.find((entry) => entry.status === "rejected");
   if (failure?.status === "rejected") {
     throw failure.reason;
+  }
+};
+
+const ATTRIBUTE = "linguist-generated";
+
+/**
+ * The files a commit's own `.gitattributes` mark as generated. The marks are
+ * read from the commit, never from the working tree, and no attributes file
+ * of the user or the system is read. When git cannot answer, for example
+ * because it is too old to read attributes from a commit, none counts.
+ */
+export const generatedAt = async (
+  cwd: string,
+  commit: string,
+  entries: readonly Entry[]
+): Promise<ReadonlySet<string>> => {
+  try {
+    const top = await gitText(cwd, "rev-parse", "--show-toplevel");
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    const fields = decoder
+      .decode(
+        await gitWith(
+          top.trim(),
+          [
+            "-c",
+            `core.attributesFile=${devNull}`,
+            "check-attr",
+            `--source=${commit}`,
+            "-z",
+            "--stdin",
+            ATTRIBUTE,
+          ],
+          entries.map(({ file }) => `${file}\0`).join("")
+        )
+      )
+      .split("\0");
+    const marked = new Set<string>();
+    // One record a file: its path, the attribute, then the value.
+    for (let at = 0; at + 2 < fields.length; at += 3) {
+      const [file, , value] = fields.slice(at, at + 3);
+      if (file !== undefined && (value === "set" || value === "true")) {
+        marked.add(file);
+      }
+    }
+    return marked;
+  } catch {
+    return new Set();
   }
 };

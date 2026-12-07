@@ -79,7 +79,8 @@ export const prepare = async (
   deps: CommandDeps,
   includeSkipped = false,
   starter?: RopesConfig,
-  askTools?: AskTools
+  askTools?: AskTools,
+  marked?: ReadonlySet<string>
 ): Promise<PrepareResult> => {
   const evaluation = evaluationAt(request.at);
   if (!evaluation.ok) {
@@ -173,7 +174,7 @@ export const prepare = async (
   ]);
   const [packages, generated] = await Promise.all([
     packagesAbove(root.root, all),
-    generatedAmong(root, all),
+    marked ?? generatedAmong(root, all),
   ]);
   const resolve = (
     paths: readonly string[],

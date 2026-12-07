@@ -8,7 +8,7 @@ import { compileGlobs } from "../../policy/glob.ts";
 import { runPlan } from "../../runner/run.ts";
 import { prepare } from "../prepare.ts";
 import type { CommandDeps } from "../prepare.ts";
-import { materialize } from "./git.ts";
+import { generatedAt, materialize } from "./git.ts";
 import type { Entry } from "./git.ts";
 
 const validateScope = async (
@@ -16,7 +16,8 @@ const validateScope = async (
   entries: readonly Entry[],
   policy: CleanupPolicy,
   descriptor: AdapterDescriptor,
-  plan: Plan
+  plan: Plan,
+  generated: ReadonlySet<string>
 ): Promise<void> => {
   const matches = compileGlobs(policy.scope);
   const scope = descriptor.ruleScopes?.[policy.rule];
@@ -25,6 +26,13 @@ const validateScope = async (
   const selected = entries.filter(({ file }) => matches(file));
   await Promise.all(
     selected.map(async ({ file }) => {
+      if (generated.has(file)) {
+        // Leaving it out would let a later commit clear accepted debt by
+        // marking the file, without fixing it.
+        throw new Error(
+          `${file} has incomplete migration coverage. Its commit marks it as generated (.gitattributes: linguist-generated), so no check runs on it.`
+        );
+      }
       if (!file.endsWith(".json")) {
         throw new Error(
           `Unsupported occurrence scope at ${file}. This migration supports compiler config files only.`
@@ -75,9 +83,19 @@ export const scanCleanup = async (
 ): Promise<CleanupScan> => {
   await mkdir(options.destination, { recursive: true });
   await materialize(options.cwd, input.entries, options.destination);
+  // The copy is no repository, so the marks come from the commit itself.
+  const generated = await generatedAt(
+    options.cwd,
+    input.revision,
+    input.entries
+  );
   const prepared = await prepare(
     { at: options.at, cwd: options.destination, paths: [], strict: true },
-    deps
+    deps,
+    false,
+    undefined,
+    undefined,
+    generated
   );
   if (!prepared.ok) {
     throw new Error(prepared.error);
@@ -120,7 +138,8 @@ export const scanCleanup = async (
     input.entries,
     policy,
     descriptor,
-    plan
+    plan,
+    generated
   );
   const result = options.execute
     ? await runPlan(plan, adapters, { mode: "check" })
