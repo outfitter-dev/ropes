@@ -115,7 +115,7 @@ const emitted = async (
     return { ok: true, value: await emit(target, entries, on.write) };
   } catch (error) {
     return unusable(
-      `${BASELINE_FILE} could not be written. ${error instanceof Error ? error.message : String(error)}`
+      `${BASELINE_FILE} could not be read or written. ${error instanceof Error ? error.message : String(error)}`
     );
   }
 };

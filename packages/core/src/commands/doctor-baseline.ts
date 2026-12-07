@@ -22,7 +22,7 @@ const NOTHING = {
 
 /**
  * Something at the record's path that is no record: a folder, or a link
- * that leads nowhere. The reader sees no file there, so `check` would run
+ * that leads to no file. The reader sees no file there, so `check` would run
  * as if nothing were recorded.
  */
 const stray = async (root: string): Promise<BaselineUpkeep | undefined> => {
@@ -35,7 +35,7 @@ const stray = async (root: string): Promise<BaselineUpkeep | undefined> => {
   }
   return {
     ...NOTHING,
-    problem: `${BASELINE_FILE} is ${found.isSymbolicLink() ? "a link that leads nowhere" : "not a file"}, so no record is read.`,
+    problem: `${BASELINE_FILE} is ${found.isSymbolicLink() ? "a link that leads to no file" : "not a file"}, so no record is read.`,
   };
 };
 

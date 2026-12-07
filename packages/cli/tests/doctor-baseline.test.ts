@@ -92,7 +92,7 @@ test("doctor names a loose record, and --fix lowers what the plan confirms", asy
       expect(dangling.exitCode).toBe(2);
       expect(
         DoctorReportSchema.parse(json(dangling)).baseline?.problem
-      ).toContain("leads nowhere");
+      ).toContain("leads to no file");
     }
 
     // A repository with no record gets none from doctor.
@@ -141,5 +141,14 @@ test("doctor keeps the record of a file a sparse checkout holds back", async () 
       written: false,
     });
     expect(await Bun.file(join(BASELINE_FILE)).text()).toBe(kept);
+
+    // The mark alone holds nothing: a file that is there is checked.
+    await Bun.write(
+      join(BLOCKING),
+      '{ "extends": "../../tsconfig.base.json" }\n'
+    );
+    await Bun.write(join("tsconfig.base.json"), "{}\n");
+    const present = await run("doctor", "--fix", "--dry-run", "--json");
+    expect(DoctorReportSchema.parse(json(present)).baseline?.lowered).toBe(1);
   });
 });

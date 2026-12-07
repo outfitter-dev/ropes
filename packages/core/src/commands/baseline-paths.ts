@@ -53,19 +53,19 @@ export const heldFrom = async (
     if (exitCode !== 0) {
       return new Set();
     }
-    // `S` marks an entry git skips. A sparse index names a whole folder.
-    const skipped = stdout
-      .split("\0")
-      .filter((line) => line.startsWith("S "))
-      .map((line) => line.slice(2));
-    const exact = new Set(skipped);
-    const folders = skipped.filter((entry) => entry.endsWith("/"));
-    return new Set(
-      files.filter(
-        (file) =>
-          exact.has(file) || folders.some((folder) => file.startsWith(folder))
-      )
+    // `S` marks an entry git skips. One that is there all the same is an
+    // ordinary file, and is checked like any other.
+    const skipped = new Set(
+      stdout
+        .split("\0")
+        .filter((line) => line.startsWith("S "))
+        .map((line) => line.slice(2))
     );
+    const marked = files.filter((file) => skipped.has(file));
+    const there = await Promise.all(
+      marked.map((file) => Bun.file(path.join(root, file)).exists())
+    );
+    return new Set(marked.filter((_, index) => there[index] !== true));
   } catch {
     return new Set();
   }
