@@ -10,7 +10,7 @@ Before Ropes replaces a tool's own command, see whether both check the same file
 rope compare
 rope compare packages/app
 rope compare --json
-rope compare --allow-code=config
+rope compare --allow-code config
 ```
 
 Omit paths to compare the workspace. Named paths narrow both sides: the tool is asked about those paths and the plan is resolved for them.
@@ -128,12 +128,12 @@ In the JSON report the comparison is under `rules`, one entry for each replaced 
 
 A markdownlint setup can hold code. The config itself can be a script (`.markdownlint-cli2.cjs`, `.markdownlint.mjs` and the like), and a config can name code for the linter to load: custom rules, markdown-it plugins and module paths. Starting the old linter on such a setup runs that code with your permissions. `compare` refuses to by default, and reports the comparison as incomplete with the reason.
 
-`--allow-code` lets one run do it. Write the names after an equals sign, with commas between them:
+`--allow-code` lets one run do it. Write the names after it:
 
 ```sh
-rope compare --allow-code=config
-rope compare --allow-code=config,extensions
-rope compare --allow-code=markdownlint
+rope compare --allow-code config
+rope compare --allow-code config extensions
+rope compare --allow-code markdownlint
 ```
 
 | Name | What it allows |
@@ -142,7 +142,16 @@ rope compare --allow-code=markdownlint
 | `extensions` | Code a config names for the old linter to load: `customRules`, `markdownItPlugins` and `modulePaths`. |
 | `markdownlint` | Both of the above, for markdownlint only. |
 
-A kind applies to every replaced tool. A tool's name applies to that tool alone. `--allow-code` with no name, or with a name that is not on this list, stops the run with exit code 2 and prints the names it takes. A name after a space is read as a path, so `--allow-code config` is the flag with no name. Given more than once, the flag allows every name it was given. The flag belongs to `compare` only.
+A kind applies to every replaced tool. A tool's name applies to that tool alone. `--allow-code` with no name, or with a name that is not on this list, stops the run with exit code 2 and prints the names it takes. Given more than once, the flag allows every name it was given. The flag belongs to `compare` only.
+
+Every word after `--allow-code` is read as a name, up to the next option or `--`. A path there is not taken for a path: it is a name Ropes does not know, and the run stops. Put paths before the flag, or after `--`:
+
+```sh
+rope compare docs --allow-code config
+rope compare --allow-code config -- docs
+```
+
+The names can also follow an equals sign, with commas between them. That form takes nothing else, so paths can follow it: `rope compare --allow-code=config,extensions docs`.
 
 Only the command line turns this on. No file in the repository and no setting in `rope.toml` can, so a checkout cannot allow its own code to run.
 

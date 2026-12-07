@@ -1,17 +1,32 @@
 import { parseArgs } from "node:util";
 
 /**
- * `--allow-code` takes its names after an equals sign. Standing alone it
- * names nothing, and the word after it stays a path, so it never takes one
- * by accident.
+ * `--allow-code` takes its names after an equals sign, or as the words that
+ * follow it up to the next option or `--`. The words are joined into the
+ * equals form, so both spellings give one request. Standing alone it names
+ * nothing, which `compare` refuses.
  */
 const spelled = (argv: readonly string[]): string[] => {
-  const end = argv.indexOf("--");
-  return argv.map((arg, index) =>
-    arg === "--allow-code" && (end === -1 || index < end)
-      ? "--allow-code="
-      : arg
-  );
+  const out: string[] = [];
+  let index = 0;
+  while (index < argv.length) {
+    const arg = argv[index] ?? "";
+    index += 1;
+    if (arg === "--") {
+      return [...out, arg, ...argv.slice(index)];
+    }
+    if (arg !== "--allow-code") {
+      out.push(arg);
+      continue;
+    }
+    const names: string[] = [];
+    while (index < argv.length && !(argv[index] ?? "").startsWith("-")) {
+      names.push(argv[index] ?? "");
+      index += 1;
+    }
+    out.push(`--allow-code=${names.join(",")}`);
+  }
+  return out;
 };
 
 export const invocation = (argv: readonly string[]) =>

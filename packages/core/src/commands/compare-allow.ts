@@ -19,7 +19,7 @@ export const allowNames = (adapters: readonly Adapter[]): string[] => [
 
 /** Said before anything is read, so a path that is really a name is not blamed. */
 export const NO_NAME =
-  "--allow-code was given no name. Write the names after an equals sign, with commas between them: --allow-code=config,extensions. It takes config, extensions, or the name of a replaced tool.";
+  "--allow-code was given no name. Write the names after it: --allow-code config extensions. It takes config, extensions, or the name of a replaced tool.";
 
 export type Allowing =
   | {
@@ -43,14 +43,14 @@ export const allowing = (
     return { of: () => NONE, ok: true };
   }
   const known = allowNames(adapters);
-  const takes = `--allow-code=<name,...> takes one or more of: ${known.join(", ")}`;
+  const takes = `--allow-code <name>... takes one or more of: ${known.join(", ")}`;
   if (names.length === 0) {
     return { error: NO_NAME, ok: false };
   }
   const unknown = names.find((name) => !known.includes(name));
   if (unknown !== undefined) {
     return {
-      error: `${takes}. \`${unknown}\` is not one of them.`,
+      error: `${takes}. \`${unknown}\` is not one of them. Every word after the flag is read as a name, so put paths before it, or after \`--\`.`,
       ok: false,
     };
   }
