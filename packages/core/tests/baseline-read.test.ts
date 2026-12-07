@@ -83,6 +83,11 @@ test.each([
     "is not a path inside the repository",
   ],
   [
+    "a path with a drive letter",
+    '{"version":0,"entries":{"C:/repo/a.md":{"rumdl/MD013":1}}}',
+    "is not a path inside the repository",
+  ],
+  [
     "an absolute path",
     '{"version":0,"entries":{"/a.md":{"rumdl/MD013":1}}}',
     "is not a path inside the repository",

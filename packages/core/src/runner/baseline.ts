@@ -1,5 +1,5 @@
 import type { BaselineSummary, OverRecord } from "../contracts/baseline.ts";
-import { toolOwned } from "../contracts/enforcement.ts";
+import { toolOwned, UNPARSED_RULE } from "../contracts/enforcement.ts";
 import type { Finding } from "../contracts/finding.ts";
 import type { Plan } from "../contracts/plan.ts";
 import type { StepResult } from "../contracts/result.ts";
@@ -45,6 +45,27 @@ export const hold = (plan: Plan, steps: readonly StepResult[]): Held => {
       step.status === "incomplete" ? [step.adapter] : []
     )
   );
+  // Nor does a tool that could not read the file, or a rule that was off.
+  const unread = new Set(
+    steps.flatMap((step) =>
+      step.findings
+        .filter((finding) => finding.rule === UNPARSED_RULE)
+        .map((finding) => groupKey(finding.path, step.adapter))
+    )
+  );
+  const shipped = (tool: string, rule: string): boolean =>
+    (plan.rules ?? []).some(
+      (pack) =>
+        pack.adapter === tool && pack.rules.some(({ id }) => id === rule)
+    );
+  const ran = (tool: string, file: string, rule: string): boolean =>
+    !unfinished.has(tool) &&
+    !unread.has(groupKey(file, tool)) &&
+    (!shipped(tool, rule) ||
+      plan.batches.some(
+        (batch) =>
+          batch.adapter === tool && batch.rules?.includes(rule) === true
+      ));
   const within = new Set<string>();
   const over: OverRecord[] = [];
   let fixed = 0;
@@ -63,8 +84,8 @@ export const hold = (plan: Plan, steps: readonly StepResult[]): Held => {
       const seen = found.get(key) ?? 0;
       if (
         seen < recorded &&
-        !unfinished.has(tool) &&
-        planned.steps.some((step) => step.adapter === tool)
+        planned.steps.some((step) => step.adapter === tool) &&
+        ran(tool, planned.path, rule.slice(tool.length + 1))
       ) {
         fixed += recorded - seen;
       }

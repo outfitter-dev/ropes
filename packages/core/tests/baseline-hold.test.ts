@@ -129,3 +129,39 @@ test("a record for another file or another tool holds nothing here", () => {
     held.steps[0]?.findings.every((found) => found.enforcement === undefined)
   ).toBe(true);
 });
+
+test("a tool that could not read the file says nothing about what is fixed", () => {
+  const held = hold(
+    planWith({ "fake/rule": 2 }),
+    ran([finding("syntax"), finding("rule")])
+  );
+  expect(held.summary).toEqual({ fixed: 0, held: 1, over: [] });
+  expect(outcomeOf(held.steps)).toBe("findings");
+});
+
+test("a shipped rule that is off is not counted as fixed", () => {
+  const pack = {
+    about: "a pack",
+    adapter: "fake",
+    name: "pack",
+    relevant: [],
+    rules: [{ id: "rule" }],
+  };
+  const plan = (off: boolean): Plan => ({
+    ...planWith({ "fake/rule": 2 }),
+    batches: [
+      {
+        adapter: "fake",
+        package: ".",
+        paths: ["a.md"],
+        rules: off ? [] : ["rule"],
+        tool: "fake-tool",
+        versionRange: "*",
+        writes: false,
+      },
+    ],
+    rules: [pack],
+  });
+  expect(hold(plan(true), ran([])).summary?.fixed).toBe(0);
+  expect(hold(plan(false), ran([])).summary?.fixed).toBe(2);
+});

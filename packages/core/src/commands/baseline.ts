@@ -28,6 +28,7 @@ const keyProblem = (key: string): string | undefined => {
 
 const pathProblem = (file: string): string | undefined =>
   path.posix.isAbsolute(file) ||
+  /^[A-Za-z]:/u.test(file) ||
   file.includes("\\") ||
   file.split("/").some((part) => part === ".." || part === "." || part === "")
     ? `"${file}" is not a path inside the repository. Use a path relative to the root, with forward slashes.`
@@ -41,11 +42,18 @@ const pathProblem = (file: string): string | undefined =>
 export const readBaseline = async (
   root: string
 ): Promise<Operation<Baseline | undefined>> => {
-  const file = Bun.file(path.join(root, BASELINE_FILE));
-  if (!(await file.exists())) {
-    return { ok: true, value: undefined };
+  let text = "";
+  try {
+    const file = Bun.file(path.join(root, BASELINE_FILE));
+    if (!(await file.exists())) {
+      return { ok: true, value: undefined };
+    }
+    text = await file.text();
+  } catch (error) {
+    return fail(
+      `the file could not be read. ${error instanceof Error ? error.message : String(error)}`
+    );
   }
-  const text = await file.text();
   let data: unknown;
   try {
     data = JSON.parse(text);
