@@ -82,10 +82,64 @@ test("doctor names a loose record, and --fix lowers what the plan confirms", asy
       "is a link"
     );
 
+    // A link that leads nowhere reads as no record, so doctor says so.
+    await rm(join("elsewhere.json"));
+    const [plain, repair] = await Promise.all([
+      run("doctor", "--json"),
+      run("doctor", "--fix", "--dry-run", "--json"),
+    ]);
+    for (const dangling of [plain, repair]) {
+      expect(dangling.exitCode).toBe(2);
+      expect(
+        DoctorReportSchema.parse(json(dangling)).baseline?.problem
+      ).toContain("leads nowhere");
+    }
+
     // A repository with no record gets none from doctor.
     await rm(join(BASELINE_FILE));
     const none = await run("doctor", "--fix", "--json");
     expect(DoctorReportSchema.parse(json(none)).baseline).toBeUndefined();
     expect(await Bun.file(join(BASELINE_FILE)).exists()).toBe(false);
+  });
+});
+
+test("doctor keeps the record of a file a sparse checkout holds back", async () => {
+  if (Bun.which("ast-grep") === null) {
+    console.warn(
+      "skipped: ast-grep is not on PATH, so the sparse checkout proof did not run"
+    );
+    return;
+  }
+  await withFixture(async ({ main }) => {
+    const join = (file: string) => path.join(main.root, file);
+    const git = async (...args: string[]) => {
+      const child = Bun.spawn(["git", "-C", main.root, ...args], {
+        stderr: "ignore",
+        stdout: "ignore",
+      });
+      expect(await child.exited).toBe(0);
+    };
+    await Bun.write(join("rope.toml"), BASE);
+    await Bun.write(join(BLOCKING), "{}\n");
+    const kept = record({ [BLOCKING]: { [KEY]: 1 } });
+    await Bun.write(join(BASELINE_FILE), kept);
+    await git("add", "--all");
+    await git("commit", "--quiet", "--message", "record");
+    // What a sparse checkout does to a file it leaves out.
+    await git("update-index", "--skip-worktree", BLOCKING);
+    await rm(join(BLOCKING));
+    const run = (...args: string[]) => runEntry(ROPE, args, main.root);
+
+    const looked = await run("doctor", "--json");
+    expect(DoctorReportSchema.parse(json(looked)).baseline?.dropped).toEqual(
+      []
+    );
+    const fixed = await run("doctor", "--fix", "--json");
+    expect(DoctorReportSchema.parse(json(fixed)).baseline).toMatchObject({
+      dropped: [],
+      lowered: 0,
+      written: false,
+    });
+    expect(await Bun.file(join(BASELINE_FILE)).text()).toBe(kept);
   });
 });

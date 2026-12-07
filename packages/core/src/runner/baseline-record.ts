@@ -160,6 +160,8 @@ export const nextRecord = (
   options: {
     readonly acceptNew: boolean;
     readonly gone: ReadonlySet<string>;
+    /** Files absent on purpose. Their entries stay exactly as recorded. */
+    readonly held?: ReadonlySet<string>;
     /** Lower a count only under a rule the plan shows ran. */
     readonly confirmedOnly?: boolean;
     /** False for a path the record's reader would refuse. */
@@ -176,10 +178,12 @@ export const nextRecord = (
   const present = tally(steps, (finding) => toolOwned(finding.rule));
   const checked = checkedBy(plan, steps);
   const accepting = options.acceptNew || current === undefined;
+  const held = options.held ?? new Set<string>();
   const planned = new Map(plan.paths.map((entry) => [entry.path, entry]));
   const entries = new Map<string, Recorded>(
     [...(current ?? [])].filter(
-      ([file]) => !planned.has(file) && !options.gone.has(file)
+      ([file]) =>
+        held.has(file) || (!planned.has(file) && !options.gone.has(file))
     )
   );
   const watched = watch(plan, entries.values(), options.confirmedOnly === true);
@@ -187,6 +191,9 @@ export const nextRecord = (
   let accepted = 0;
   let lowered = 0;
   for (const [file, entry] of planned) {
+    if (held.has(file)) {
+      continue;
+    }
     const before = current?.get(file) ?? {};
     const now = found.get(file) ?? new Map<string, number>();
     const there = present.get(file) ?? new Map<string, number>();

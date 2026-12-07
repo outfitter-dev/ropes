@@ -10,7 +10,7 @@ import { unifiedDiff } from "../render/diff.ts";
 import { nextRecord } from "../runner/baseline-record.ts";
 import type { NextRecord } from "../runner/baseline-record.ts";
 import { runPlan } from "../runner/run.ts";
-import { blocked, goneFrom } from "./baseline-paths.ts";
+import { absentFrom, blocked } from "./baseline-paths.ts";
 import { pathProblem, readBaseline } from "./baseline.ts";
 import type { Operation, ReadRequest } from "./command.ts";
 import { prepare } from "./prepare.ts";
@@ -102,6 +102,24 @@ const emit = async (
   return { diff: unifiedDiff(BASELINE_FILE, before, text), written: write };
 };
 
+/** `emit`, with a file that cannot be read or written as a refusal. */
+const emitted = async (
+  target: string,
+  entries: Record<string, Recorded>,
+  on: { readonly same: boolean; readonly write: boolean }
+): Promise<Operation<{ diff: string; written: boolean }>> => {
+  if (on.same) {
+    return { ok: true, value: { diff: "", written: false } };
+  }
+  try {
+    return { ok: true, value: await emit(target, entries, on.write) };
+  } catch (error) {
+    return unusable(
+      `${BASELINE_FILE} could not be written. ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+};
+
 export interface Settled {
   readonly report: RulesBaselineReport;
   /** Lowerings left alone because nothing confirms them. */
@@ -146,9 +164,9 @@ export const settleBaseline = async (
   if (record?.sha256 !== plan.baseline?.sha256) {
     return unusable(CHANGED);
   }
-  const dropped = await goneFrom(
+  const { dropped, held } = await absentFrom(
     root.root,
-    record?.entries.keys() ?? [],
+    [...(record?.entries.keys() ?? [])],
     new Set(plan.paths.map((entry) => entry.path))
   );
   const incomplete = result.outcome === "incomplete";
@@ -161,6 +179,7 @@ export const settleBaseline = async (
           acceptNew: request.acceptNew === true,
           confirmedOnly: upkeep,
           gone: new Set(dropped),
+          held,
           names: (file) => pathProblem(file) === undefined,
         });
   const same =
@@ -168,9 +187,14 @@ export const settleBaseline = async (
     next.accepted === 0 &&
     next.lowered === 0 &&
     dropped.length === 0;
-  const { diff, written } = same
-    ? { diff: "", written: false }
-    : await emit(target, next.entries, request.yes === true);
+  const wrote = await emitted(target, next.entries, {
+    same,
+    write: request.yes === true,
+  });
+  if (!wrote.ok) {
+    return wrote;
+  }
+  const { diff, written } = wrote.value;
   return {
     ok: true,
     value: {

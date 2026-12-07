@@ -98,6 +98,17 @@ test("an existing record only comes down unless more is asked for", () => {
   expect(next.pending).toEqual([
     { found: 1, path: "a.md", recorded: 0, rule: "fake/new" },
   ]);
+  // A file absent on purpose keeps its entry, whatever the run reports.
+  const held = nextRecord(PLAN, steps, current, {
+    acceptNew: false,
+    gone: new Set(),
+    held: new Set(["a.md", "gone.md"]),
+  });
+  expect(held.entries).toMatchObject({
+    "a.md": { "fake/a": 3 },
+    "gone.md": { "fake/a": 1 },
+  });
+  expect(held.lowered).toBe(0);
   const more = nextRecord(PLAN, steps, current, { acceptNew: true, gone });
   expect(more.entries["a.md"]).toEqual({ "fake/a": 1, "fake/new": 1 });
   expect(more.accepted).toBe(1);

@@ -27,15 +27,75 @@ export const blocked = async (
   return `${BASELINE_FILE} is ${found.isSymbolicLink() ? "a link" : "not a file"}, so Ropes will not write it.`;
 };
 
-/** Recorded files the plan leaves alone and that are no longer there. */
+/**
+ * Recorded files git keeps out of the working tree on purpose, as a sparse
+ * checkout does. They are tracked and only absent here, so nothing in this
+ * checkout says a finding in one was fixed or that the file was removed.
+ * When git cannot answer, none is held.
+ */
+export const heldFrom = async (
+  root: string,
+  recorded: Iterable<string>
+): Promise<ReadonlySet<string>> => {
+  const files = [...recorded];
+  if (files.length === 0) {
+    return new Set();
+  }
+  try {
+    const child = Bun.spawn(["git", "-C", root, "ls-files", "-t", "-z"], {
+      stderr: "ignore",
+      stdout: "pipe",
+    });
+    const [stdout, exitCode] = await Promise.all([
+      new Response(child.stdout).text(),
+      child.exited,
+    ]);
+    if (exitCode !== 0) {
+      return new Set();
+    }
+    // `S` marks an entry git skips. A sparse index names a whole folder.
+    const skipped = stdout
+      .split("\0")
+      .filter((line) => line.startsWith("S "))
+      .map((line) => line.slice(2));
+    const exact = new Set(skipped);
+    const folders = skipped.filter((entry) => entry.endsWith("/"));
+    return new Set(
+      files.filter(
+        (file) =>
+          exact.has(file) || folders.some((folder) => file.startsWith(folder))
+      )
+    );
+  } catch {
+    return new Set();
+  }
+};
+
+/**
+ * Recorded files the plan leaves alone and that are no longer there. A file
+ * in `held` is absent on purpose, and is not one of them.
+ */
 export const goneFrom = async (
   root: string,
   recorded: Iterable<string>,
-  planned: ReadonlySet<string>
+  planned: ReadonlySet<string>,
+  held: ReadonlySet<string> = new Set()
 ): Promise<string[]> => {
-  const unplanned = [...recorded].filter((file) => !planned.has(file));
+  const unplanned = [...recorded].filter(
+    (file) => !planned.has(file) && !held.has(file)
+  );
   const there = await Promise.all(
     unplanned.map((file) => Bun.file(path.join(root, file)).exists())
   );
   return unplanned.filter((_, index) => there[index] !== true);
+};
+
+/** Recorded files that are gone, and those only held back. */
+export const absentFrom = async (
+  root: string,
+  recorded: readonly string[],
+  planned: ReadonlySet<string>
+): Promise<{ dropped: string[]; held: ReadonlySet<string> }> => {
+  const held = await heldFrom(root, recorded);
+  return { dropped: await goneFrom(root, recorded, planned, held), held };
 };

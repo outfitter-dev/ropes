@@ -36,6 +36,10 @@ Ropes can prove that a rule ran on a file only for the rules it ships. For a too
 
 `rope doctor --fix` checks the whole repository and brings the record down where Ropes can prove it: it removes the entries of files that are gone, and lowers a count under a rule Ropes ships when the plan shows that rule ran on the file. It never adds a finding and never creates a record. A count under a tool's own rule or a local rule is left as it is, and the command says how many findings are no longer reported there, so that `rope rules baseline` can show that change to a person before it is written. With `--dry-run` it shows the change and writes nothing. When the record must not be written, or a step of the check could not run, `rope doctor --fix` says so and exits 2, because the record was not fully looked after.
 
+A file that git tracks but keeps out of the working tree, as a sparse checkout does, is not gone. Both `rope doctor` and `rope rules baseline` leave its entries exactly as recorded, because nothing in that checkout says a finding in it was fixed.
+
+Where something other than a file sits at the record's path, such as a folder or a link that leads nowhere, `rope check` reads no record. `rope doctor` reports it and exits 2.
+
 ## The file
 
 ```json
