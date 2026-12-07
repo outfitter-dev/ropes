@@ -6,6 +6,20 @@ import { parseArgs } from "node:util";
  * equals form, so both spellings give one request. Standing alone it names
  * nothing, which `compare` refuses.
  */
+/**
+ * After a space each word is one name. No name holds a comma, so a word with
+ * one is refused rather than split into several names, which could turn a
+ * path into permissions.
+ */
+const onlyName = (word: string): string => {
+  if (word.includes(",")) {
+    throw new Error(
+      `--allow-code takes one name per word after a space, and \`${word}\` is not a name. Put paths before the flag, or after \`--\`.`
+    );
+  }
+  return word;
+};
+
 const spelled = (argv: readonly string[]): string[] => {
   const out: string[] = [];
   let index = 0;
@@ -21,7 +35,7 @@ const spelled = (argv: readonly string[]): string[] => {
     }
     const names: string[] = [];
     while (index < argv.length && !(argv[index] ?? "").startsWith("-")) {
-      names.push(argv[index] ?? "");
+      names.push(onlyName(argv[index] ?? ""));
       index += 1;
     }
     out.push(`--allow-code=${names.join(",")}`);
@@ -108,6 +122,13 @@ export const incompatibleOption = (
  * given. Undefined without the flag. A flag with no name gives an empty list, which `compare` refuses
  * with the names it takes.
  */
+/**
+ * The space form reads the words after the flag, so given before the command
+ * it can take the command itself. Said instead of printing help.
+ */
+export const COMMAND_FIRST =
+  "--allow-code was given before a command. Put the command first: rope compare --allow-code config.";
+
 export const allowedCode = (
   given: readonly string[] | undefined
 ): string[] | undefined =>

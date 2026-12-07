@@ -20,7 +20,12 @@ import {
   renderJson,
 } from "@ropes/core/render";
 
-import { allowedCode, incompatibleOption, invocation } from "./args.ts";
+import {
+  allowedCode,
+  COMMAND_FIRST,
+  incompatibleOption,
+  invocation,
+} from "./args.ts";
 import { migrationCommand } from "./cleanup.ts";
 import { comparePaths } from "./compare.ts";
 import { delegate } from "./delegate.ts";
@@ -139,6 +144,13 @@ const main = async (argv: readonly string[]): Promise<number> => {
   if (values.version === true) {
     print(version(import.meta.filename));
     return EXIT_CODE.clean;
+  }
+  if (
+    values.help !== true &&
+    verb === undefined &&
+    values["allow-code"] !== undefined
+  ) {
+    return fail(COMMAND_FIRST, values.json === true);
   }
   if (values.help === true || verb === undefined) {
     print(HELP.trimEnd());

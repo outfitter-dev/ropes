@@ -144,7 +144,7 @@ rope compare --allow-code markdownlint
 
 A kind applies to every replaced tool. A tool's name applies to that tool alone. `--allow-code` with no name, or with a name that is not on this list, stops the run with exit code 2 and prints the names it takes. Given more than once, the flag allows every name it was given. The flag belongs to `compare` only.
 
-Every word after `--allow-code` is read as a name, up to the next option or `--`. A path there is not taken for a path: it is a name Ropes does not know, and the run stops. Put paths before the flag, or after `--`:
+Every word after `--allow-code` is read as one name, up to the next option or `--`. A path there is not taken for a path: it is a name Ropes does not know, and the run stops. So is a word with a comma in it, since no name holds one. Put the command first, and paths before the flag or after `--`:
 
 ```sh
 rope compare docs --allow-code config

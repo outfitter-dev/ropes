@@ -209,3 +209,16 @@ test("--allow-code reads the words after it as names, up to the next option", as
   );
   expect(before.stdout).toBe(equals.stdout);
 });
+
+test("--allow-code after a space never turns a path into names, or takes the command", async () => {
+  // Every part is a known name, but one word is one name.
+  const joined = await run("compare", "--allow-code", "config,extensions");
+  expect(joined.exitCode).toBe(2);
+  expect(joined.stderr).toContain("`config,extensions` is not a name.");
+  const leading = await run("--allow-code", "check", "README.md");
+  expect(leading.exitCode).toBe(2);
+  expect(leading.stderr).toContain("--allow-code was given before a command.");
+  const named = await run("--allow-code", "config", "compare");
+  expect(named.exitCode).toBe(2);
+  expect(named.stderr).toContain("--allow-code was given before a command.");
+});
