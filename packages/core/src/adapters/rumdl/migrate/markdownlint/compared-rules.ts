@@ -1,3 +1,4 @@
+import { exec } from "../../../exec.ts";
 import type { ReplacedRules } from "../../../replaced.ts";
 import { resolvedOver, ruleDelta } from "./rule-delta.ts";
 import {
@@ -18,6 +19,21 @@ const unread = (reason: string): ReplacedRules => ({
   reason,
   tool: TOOL,
 });
+
+/** What the engine said when it could not print its settings from the root. */
+const refused = async (
+  command: string,
+  root: string,
+  args: readonly string[]
+): Promise<string | undefined> => {
+  try {
+    const ran = await exec([Bun.which(command) ?? command, ...args], root);
+    const said = ran.stderr.trim().split("\n")[0] ?? "";
+    return ran.exitCode !== 0 && said !== "" ? said : undefined;
+  } catch {
+    return undefined;
+  }
+};
 
 /**
  * How the old Markdown linter's rules differ from the ones the engine
@@ -53,8 +69,13 @@ export const oldRules = async (
     !standard.success ||
     !here.success
   ) {
+    const said = here.success
+      ? undefined
+      : await refused(command, root, settings);
     return unread(
-      `${command} did not answer for its rules and settings, so the rules in ${source.file} were not compared`
+      said === undefined
+        ? `${command} did not answer for its rules and settings, so the rules in ${source.file} were not compared`
+        : `${command} could not read its settings, so the rules in ${source.file} were not compared: ${said}`
     );
   }
   const input = {

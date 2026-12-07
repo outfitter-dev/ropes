@@ -66,13 +66,16 @@ export const ruleDelta = (input: {
     ...ids(global.disable),
     ...ids(global["extend-disable"]),
   ]);
-  const only = new Set([
-    ...ids(global.enable),
-    ...ids(global["extend-enable"]),
-  ]);
-  const namesOnly = strings(global.enable).length > 0;
+  const named = ids(global.enable);
+  // The engine spells a list of every rule as one name.
+  const namesOnly =
+    named.length > 0 && !named.some((name) => name.toLowerCase() === "all");
+  const added = new Set([...named, ...ids(global["extend-enable"])]);
+  // A rule the engine ships switched off runs only when it is asked for.
+  const optedOut = (id: string): boolean =>
+    settings[id]?.enabled === false && !added.has(id);
   const runsHere = (id: string): boolean =>
-    !offHere.has(id) && (!namesOnly || only.has(id));
+    !offHere.has(id) && !optedOut(id) && (!namesOnly || added.has(id));
   const allowlist = input.rules.default === false;
   const oldOff = new Set(translated.off);
   const oldOn = new Set(translated.on);
@@ -129,6 +132,11 @@ export const ruleDelta = (input: {
       ...(allowlist
         ? [
             `\`default\` is false in ${file}, so the old linter runs only the rules it names. Rules it leaves out and the config here leaves on are not listed.`,
+          ]
+        : []),
+      ...(namesOnly
+        ? [
+            "The `enable` list of the config here names the only rules that run. Rules it leaves out that the old config does not name are not listed.",
           ]
         : []),
       ...translated.notes,

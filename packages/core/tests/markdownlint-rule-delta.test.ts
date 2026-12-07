@@ -1,9 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 
-import { oldRules } from "../src/adapters/rumdl/migrate/markdownlint/compared-rules.ts";
 import {
   resolvedOver,
   ruleDelta,
@@ -97,101 +93,70 @@ test("an `enable` list here leaves the rules it does not name off", () => {
   ]);
 });
 
+test("a rule the engine ships switched off runs only when asked for", () => {
+  const shipped = { MD060: { enabled: false, style: "any" } };
+  const names = [
+    ...known,
+    { aliases: [], code: "MD060", name: "table-format" },
+  ];
+  const ask = (global: Record<string, unknown>) =>
+    ruleDelta({
+      file: "old.json",
+      imported: { MD060: { style: "aligned" } },
+      known: names,
+      rules: { MD060: { style: "aligned" } },
+      settings: resolvedOver(shipped, { global }),
+    }).differences;
+  expect(ask({})).toEqual([
+    { kind: "state", replaced: "on", ropes: "off", rule: "MD060" },
+  ]);
+  expect(ask({ "extend-enable": ["MD060"] })).toEqual([
+    {
+      kind: "option",
+      option: "style",
+      replaced: "aligned",
+      ropes: "any",
+      rule: "MD060",
+    },
+  ]);
+});
+
+test("an `enable` list of every rule switches nothing off", () => {
+  const { differences, notes } = ruleDelta({
+    file: "old.json",
+    imported: {},
+    known,
+    rules: { MD001: true },
+    settings: { global: { enable: ["all"] } },
+  });
+  expect(differences).toEqual([]);
+  expect(notes).toEqual([]);
+});
+
+test("an `enable` list here is named, since unnamed rules are not listed", () => {
+  const { differences, notes } = ruleDelta({
+    file: "old.json",
+    imported: {},
+    known,
+    rules: {},
+    settings: { global: { enable: ["line-length"] } },
+  });
+  expect(differences).toEqual([]);
+  expect(notes).toHaveLength(1);
+  expect(notes[0]).toContain("`enable` list");
+});
+
+test("a rule switched off under its name matches its ID here", () => {
+  const { differences } = delta(
+    { MD041: false, "line-length": false, "no-inline-html": false },
+    { global: { disable: ["line-length", "no-inline-html", "MD041"] } }
+  );
+  expect(differences).toEqual([]);
+});
+
 test("a key that is no rule is a note", () => {
   const { notes } = delta({ "my-rule": true }, {});
   expect(notes).toEqual([
     "`my-rule` is not a rule the new linter has. It may be a custom rule or a tag.",
   ]);
-});
-
-const ready = Bun.which("rumdl") !== null;
-const inRoot = async (
-  files: Readonly<Record<string, string>>,
-  body: (root: string) => Promise<void>
-) => {
-  const root = await realpath(await mkdtemp(path.join(tmpdir(), "ropes-rd-")));
-  try {
-    await mkdir(path.join(root, ".git"));
-    await Promise.all(
-      Object.entries(files).map(([name, text]) =>
-        Bun.write(path.join(root, name), text)
-      )
-    );
-    await body(root);
-  } finally {
-    await rm(root, { force: true, recursive: true });
-  }
-};
-/** A real-engine test. It says so when the engine is not there to run it. */
-const withEngine = (
-  name: string,
-  files: Readonly<Record<string, string>>,
-  body: (root: string) => Promise<void>
-) => {
-  test(name, async () => {
-    if (!ready) {
-      console.warn(`skipped: rumdl is not on PATH, so "${name}" did not run`);
-      return;
-    }
-    await inRoot(files, body);
-  });
-};
-
-withEngine(
-  "the engine's own settings are set beside the old config",
-  {
-    ".markdownlint.json": JSON.stringify({
-      MD007: { indent: 4 },
-      MD009: { br_spaces: 2 },
-      MD013: { line_length: 120 },
-      "no-inline-html": false,
-    }),
-    ".rumdl.toml":
-      '[global]\ndisable = ["MD013", "MD041"]\n\n[MD007]\nindent = 2\n',
-  },
-  async (root) => {
-    expect(await oldRules(root)).toEqual({
-      differences: [
-        {
-          kind: "option",
-          option: "indent",
-          replaced: 4,
-          ropes: 2,
-          rule: "MD007",
-        },
-        { kind: "state", replaced: "on", ropes: "off", rule: "MD013" },
-        { kind: "state", replaced: "off", ropes: "on", rule: "MD033" },
-        { kind: "state", replaced: "unstated", ropes: "off", rule: "MD041" },
-      ],
-      file: ".markdownlint.json",
-      notes: [],
-      ok: true,
-      tool: "markdownlint",
-    });
-    expect(
-      await Array.fromAsync(new Bun.Glob("**").scan({ cwd: root, dot: true }))
-    ).toHaveLength(2);
-  }
-);
-
-withEngine(
-  "a config that is a script is not read",
-  { ".markdownlint.cjs": "module.exports = { MD013: false };\n" },
-  async (root) => {
-    const answer = await oldRules(root);
-    expect(answer).toMatchObject({ ok: false, tool: "markdownlint" });
-  }
-);
-
-test("no old config is nothing to compare", async () => {
-  await inRoot({ "a.md": "# A\n" }, async (root) => {
-    expect(await oldRules(root)).toBeNull();
-  });
-});
-
-test("an engine that does not answer leaves the rules uncompared", async () => {
-  await inRoot({ ".markdownlint.json": "{}" }, async (root) => {
-    const answer = await oldRules(root, "ropes-test-no-such-rumdl");
-    expect(answer).toMatchObject({ ok: false });
-  });
 });

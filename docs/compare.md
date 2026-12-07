@@ -96,11 +96,13 @@ Rule differences explain the findings comparison and do not change the exit code
 
 Nothing runs markdownlint for this, so it works without `markdownlint-cli2` installed. rumdl is asked for its translation of the old config, its list of rules and its settings, and nothing is written to the repository. The Markdown check must be on, as for findings.
 
-The rules are not compared, and the comparison is incomplete with the reason, when the old config is a script, when it could not be read, or when rumdl did not answer. Three limits apply:
+The rules are not compared, and the comparison is incomplete with the reason, when the old config is a script, when it could not be read, or when rumdl did not answer or could not read its own config. Four limits apply:
 
 - Only the config at the root is read. A config in a folder below it is not.
 - When the old config sets `default` to `false`, it runs only the rules it names. Rules it leaves out that rumdl runs are not listed one by one, and a note says so.
 - rumdl has rules markdownlint does not. One of them that is switched off shows as a rule the old config does not name.
+- When the rumdl config has an `enable` list, only the rules on it run. Rules it leaves out that the old config does not name are not listed one by one, and a note says so.
+- A repository with no rumdl config has nothing to set the old config beside: rumdl then reads the markdownlint config itself, so the two are the same.
 
 In the JSON report the comparison is under `rules`, one entry for each replaced tool, with `status` `same`, `differs` or `incomplete`, the `differences`, and the `notes`.
 
