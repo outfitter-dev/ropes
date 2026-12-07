@@ -132,3 +132,16 @@ test("a rule the config holds at advisory keeps its record", () => {
   const fewer = nextRecord(PLAN, ran([quiet]), current, NONE);
   expect(fewer.entries).toEqual({ "a.md": { "fake/a": 1 } });
 });
+
+test("a path the record cannot name is left out", () => {
+  const next = nextRecord(
+    PLAN,
+    ran([finding("a"), finding("a", { path: "b.md" })]),
+    undefined,
+    {
+      ...NONE,
+      names: (file) => file !== "b.md",
+    }
+  );
+  expect(next.entries).toEqual({ "a.md": { "fake/a": 1 } });
+});

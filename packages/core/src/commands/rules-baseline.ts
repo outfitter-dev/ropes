@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { BASELINE_FILE, BASELINE_VERSION } from "../contracts/baseline.ts";
 import type { Recorded } from "../contracts/baseline.ts";
+import type { RopesConfig } from "../contracts/config.ts";
 import { toolOwned } from "../contracts/enforcement.ts";
 import { SCHEMA_VERSION } from "../contracts/plan.ts";
 import type { StepResult } from "../contracts/result.ts";
@@ -10,10 +11,11 @@ import type { RulesBaselineReport } from "../contracts/rules-report.ts";
 import { unifiedDiff } from "../render/diff.ts";
 import { nextRecord } from "../runner/baseline-record.ts";
 import { runPlan } from "../runner/run.ts";
-import { readBaseline } from "./baseline.ts";
+import { pathProblem, readBaseline } from "./baseline.ts";
 import type { Operation, ReadRequest } from "./command.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps } from "./prepare.ts";
+import { protectedWriteAt } from "./protected-config.ts";
 import { outside } from "./relocate.ts";
 import { toolIgnores } from "./tool-ignores.ts";
 
@@ -37,7 +39,8 @@ const notesOf = (steps: readonly StepResult[], first: boolean): string[] => {
     .flatMap((step) => step.findings)
     .filter(
       (finding) =>
-        !toolOwned(finding.rule) && finding.enforcement?.level !== "advisory"
+        finding.enforcement?.level !== "advisory" &&
+        (!toolOwned(finding.rule) || pathProblem(finding.path) !== undefined)
     ).length;
   return [
     ...(unfinished === 0
@@ -48,7 +51,7 @@ const notesOf = (steps: readonly StepResult[], first: boolean): string[] => {
     ...(beyond === 0
       ? []
       : [
-          `${plural(beyond, "blocking finding is", "blocking findings are")} of a kind a record cannot hold, so \`rope check\` still reports ${beyond === 1 ? "it" : "them"}.`,
+          `${plural(beyond, "blocking finding is", "blocking findings are")} of a kind or in a file a record cannot name, so \`rope check\` still reports ${beyond === 1 ? "it" : "them"}.`,
         ]),
   ];
 };
@@ -56,11 +59,16 @@ const notesOf = (steps: readonly StepResult[], first: boolean): string[] => {
 /** Why Ropes must not write the record at its path, if anything says so. */
 const blocked = async (
   root: string,
-  target: string
+  target: string,
+  config: RopesConfig
 ): Promise<string | undefined> => {
   const beyond = await outside(root, [{ path: BASELINE_FILE }]);
   if (beyond !== undefined) {
     return `${beyond} leads outside the repository, so Ropes will not write it.`;
+  }
+  const delegated = await protectedWriteAt(root, config, [BASELINE_FILE]);
+  if (delegated !== undefined) {
+    return delegated;
   }
   const found = await lstat(target).catch(() => null);
   if (found === null || found.isFile()) {
@@ -116,7 +124,7 @@ export const recordBaseline = async (
   }
   const { adapters, plan, root } = prepared.value;
   const target = path.join(root.root, BASELINE_FILE);
-  const refused = await blocked(root.root, target);
+  const refused = await blocked(root.root, target, prepared.value.config);
   if (refused !== undefined) {
     return unusable(refused);
   }
@@ -143,6 +151,7 @@ export const recordBaseline = async (
       : nextRecord(plan, result.steps, record?.entries, {
           acceptNew: request.acceptNew === true,
           gone: new Set(dropped),
+          names: (file) => pathProblem(file) === undefined,
         });
   const handle = Bun.file(target);
   const before = (await handle.exists()) ? await handle.text() : "";

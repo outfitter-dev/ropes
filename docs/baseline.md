@@ -22,9 +22,11 @@ The first run records every such finding. Once a record exists, the command only
 
 `--accept-new` records those too. Use it when a rule is newly turned on, or when new findings were let in on purpose. `rope doctor` does not yet report or lower a loose record.
 
-The command exits 0 when the record covers every finding it can hold, 1 when findings were left out, and 2 when a step could not run. An incomplete run writes no first record, because that record would miss whatever the step would have found. It may still lower an existing one for the checks that did run. A `syntax` finding or a report Ropes makes itself is never recorded, so the command says how many of those still block.
+The command exits 0 when the record covers every finding it can hold, 1 when findings were left out, and 2 when a step could not run. An incomplete run writes no first record, because that record would miss whatever the step would have found. It may still lower an existing one for the checks that did run. A `syntax` finding or a report Ropes makes itself is never recorded, and neither is a finding in a file whose name the record cannot hold, such as one that starts like a drive letter. The command says how many of those still block.
 
-Ropes refuses to write when `.ropes/baseline.json` is a link or a directory.
+Ropes refuses to write when `.ropes/baseline.json` is a link or a directory. It also refuses when a [delegate](delegation.md) names the file as its own.
+
+A count follows what the tool reports. When a tool's own config stops applying a rule to a file, for example a local rule whose file pattern was narrowed, the tool reports nothing there and the next write lowers the count. Widening the pattern again brings those findings back as new ones, and `--accept-new` records them. The preview shows every count before it changes.
 
 ## The file
 

@@ -78,9 +78,18 @@ export const nextRecord = (
   plan: Plan,
   steps: readonly StepResult[],
   current: ReadonlyMap<string, Recorded> | undefined,
-  options: { readonly acceptNew: boolean; readonly gone: ReadonlySet<string> }
+  options: {
+    readonly acceptNew: boolean;
+    readonly gone: ReadonlySet<string>;
+    /** False for a path the record's reader would refuse. */
+    readonly names?: (file: string) => boolean;
+  }
 ): NextRecord => {
-  const found = tally(steps, counts);
+  const named = options.names ?? (() => true);
+  const found = tally(
+    steps,
+    (finding) => counts(finding) && named(finding.path)
+  );
   // A rule the config holds at advisory still has its findings. Only fewer
   // findings of any level say that one was fixed.
   const present = tally(steps, (finding) => toolOwned(finding.rule));

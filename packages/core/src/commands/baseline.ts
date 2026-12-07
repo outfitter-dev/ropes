@@ -26,7 +26,8 @@ const keyProblem = (key: string): string | undefined => {
     : `"${key}" cannot be recorded. A file a tool could not read and a report Ropes makes itself always block.`;
 };
 
-const pathProblem = (file: string): string | undefined =>
+/** Why a record cannot name this path, or nothing when it can. */
+export const pathProblem = (file: string): string | undefined =>
   path.posix.isAbsolute(file) ||
   /^[A-Za-z]:/u.test(file) ||
   file.includes("\\") ||
