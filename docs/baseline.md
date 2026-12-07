@@ -42,7 +42,9 @@ A renamed file has no entry under its new name, so its findings block until the 
 - A report Ropes makes itself, under `ropes/` or `shared-fact/`.
 - A step that could not run. The run is incomplete and exits 2, as without a record.
 
-A record that names one of the first two is an error. So is a file that is not JSON, a version this Ropes does not know, a count below 1, or a path that leaves the repository. Each stops the run with exit code 2, because a record that cannot be read cannot decide which findings block.
+A record that names one of the first two is an error. So is a file that is not JSON, a version this Ropes does not know, a count below 1, or a path that leaves the repository. Each stops the run with exit code 2, because a record that cannot be read cannot decide which findings block. That holds for every command that reads the repository's policy, `doctor` included, the same as a Ropes config that cannot be read.
+
+A migration comparison treats the record as part of the approved policy: a commit that adds or changes `.ropes/baseline.json` stops the comparison, as a change to the Ropes config does.
 
 ## In `explain` and in JSON
 

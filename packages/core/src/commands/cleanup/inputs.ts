@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import { BASELINE_FILE } from "../../contracts/baseline.ts";
 import { CleanupPolicySchema } from "../../contracts/cleanup.ts";
 import type { CleanupRequest } from "../../contracts/cleanup.ts";
 import {
@@ -25,7 +26,10 @@ const CONTEXT = new Set([
 ]);
 const contextOf = (entries: readonly Entry[]) =>
   entries
-    .filter(({ file }) => CONTEXT.has(file.split("/").at(-1) ?? ""))
+    .filter(
+      ({ file }) =>
+        file === BASELINE_FILE || CONTEXT.has(file.split("/").at(-1) ?? "")
+    )
     .map(({ file, object }) => [file, object]);
 
 export const cleanupInputs = async (request: CleanupRequest) => {

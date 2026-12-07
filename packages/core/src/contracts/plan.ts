@@ -235,10 +235,7 @@ export const PlanSchema = z
       .extend({ nextTransitionAt: z.iso.datetime({ precision: 3 }).optional() })
       .readonly()
       .optional(),
-    /**
-     * Present when a tool in the plan has settings of its own for facts the
-     * Ropes config can state. A run then compares them.
-     */
+    /** Present when a tool has its own settings for facts the config can state. */
     facts: SharedFactsSchema.optional(),
     /** The folders of its own rules the repository names, when it does. */
     localRules: LocalRulesSchema.optional(),
