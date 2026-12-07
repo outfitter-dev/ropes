@@ -1,0 +1,21 @@
+{
+  "metadata": {
+    "description": "Skills for repository quality checks with Ropes.",
+    "version": "0.1.0"
+  },
+  "name": "ropes",
+  "owner": {
+    "name": "Outfitter"
+  },
+  "plugins": [
+    {
+      "author": {
+        "name": "Outfitter"
+      },
+      "description": "Repository setup, adoption, coverage audits and rule inspection.",
+      "name": "ropes",
+      "source": "./plugins/ropes",
+      "version": "0.1.0"
+    }
+  ]
+}

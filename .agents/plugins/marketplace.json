@@ -1,0 +1,32 @@
+{
+  "interface": {
+    "displayName": "Ropes"
+  },
+  "name": "ropes",
+  "plugins": [
+    {
+      "author": {
+        "name": "Outfitter"
+      },
+      "category": "Other",
+      "description": "Repository setup, adoption, coverage audits and rule inspection.",
+      "interface": {
+        "category": "Other",
+        "developerName": "Outfitter",
+        "displayName": "Ropes",
+        "longDescription": "Initialize, adopt, inspect and use Ropes repository quality checks.",
+        "shortDescription": "Repository setup, adoption, coverage audits and rule inspection."
+      },
+      "name": "ropes",
+      "policy": {
+        "authentication": "ON_INSTALL",
+        "installation": "AVAILABLE"
+      },
+      "source": {
+        "path": "./plugins/ropes",
+        "source": "local"
+      },
+      "version": "0.1.0"
+    }
+  ]
+}

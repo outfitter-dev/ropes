@@ -8,6 +8,8 @@ The broader [`outfitter` CLI](https://github.com/outfitter-dev/outfitter) lives 
 
 The `@ropes/core` package owns quality operations and setup under `packages/core/`. `@ropes/cli` supplies `rope init`, `rope explain`, `rope check`, `rope fix`, and `rope doctor` for setup inspection and repair, `rope compare` to set a tool's own file list beside the plan and a replaced Markdown linter's findings and rules beside rumdl's, and `rope preset` and `rope rules` for shared configs and rule packs. `fix --dry-run` previews content repairs. `@ropes/core`, `@ropes/cli` and `@ropes/rigging` are on npm at 0.1.0 under the `latest` tag. The Markdown fixture verifies matching plans, versioned results, and exits through the public core API and `rope`.
 
+The [Ropes skills](plugins/ropes/README.md) guide repository setup, adoption, coverage audits and rule inspection. The adoption runbook uses `rope compare` and `rope rules baseline`. The published 0.1.0 CLI predates both commands.
+
 ## Quickstart
 
 Start in a Git checkout with an initial commit, or a Git-colocated jj workspace. Install Bun 1.4.4 or newer and the external engines your policy uses. Markdown checks require rumdl. For npm, replace `VERSION` with the exact Ropes version you intend to adopt and commit its dependency pin and lockfile.

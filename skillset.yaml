@@ -1,0 +1,15 @@
+skillset:
+  schema: 1
+  name: ropes
+  author: Outfitter
+  description: Skills for repository quality checks with Ropes.
+compile:
+  session_start_hook: off
+  targets:
+    - claude
+    - codex
+marketplaces:
+  ropes:
+    title: Ropes
+    plugins:
+      - plugin: ropes

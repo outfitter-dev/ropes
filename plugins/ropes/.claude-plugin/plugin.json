@@ -1,0 +1,10 @@
+{
+  "author": {
+    "name": "Outfitter"
+  },
+  "description": "Repository setup, adoption, coverage audits and rule inspection.",
+  "displayName": "Ropes",
+  "name": "ropes",
+  "skills": "./skills/",
+  "version": "0.1.0"
+}

@@ -10,7 +10,7 @@
   "scripts": {
     "bootstrap": "bash scripts/bootstrap.sh",
     "build:rope": "bun packages/cli/scripts/build-binary.ts",
-    "check": "bun run check:workflows && bun run terminology:guard && bun run rope check && bun run test",
+    "check": "bun run skillset:check && bun run check:workflows && bun run terminology:guard && bun run rope check && bun run test",
     "fix": "bun run rope fix",
     "rope": "bun packages/cli/src/cli.ts",
     "terminology:guard": "bun scripts/terminology-guard.ts",
@@ -19,7 +19,9 @@
     "check:workflows": "bun scripts/check-workflows.ts",
     "update:actions": "pinact run --update",
     "rigging": "bun packages/rigging/src/cli.ts",
-    "check:packed:rigging": "bun packages/rigging/scripts/check-packed.ts"
+    "check:packed:rigging": "bun packages/rigging/scripts/check-packed.ts",
+    "skillset:build": "skillset build",
+    "skillset:check": "skillset check"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
@@ -30,6 +32,7 @@
     "oxfmt": "0.78.0",
     "oxlint": "1.93.0",
     "publint": "0.3.25",
+    "skillset": "0.31.0",
     "tsrs": "7.1.0-beta.tsrs3",
     "typescript": "7.0.2",
     "typescript-4-9": "npm:typescript@4.9.5",
