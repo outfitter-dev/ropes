@@ -63,6 +63,35 @@ export const IdleCheckSchema = z
 export type IdleCheck = z.infer<typeof IdleCheckSchema>;
 
 /**
+ * What `doctor` did about the record of unfixed findings. Without `--fix`
+ * it runs no check and only names recorded files that are gone.
+ */
+export const BaselineUpkeepSchema = z
+  .object({
+    /** True when the whole repository was checked, which `--fix` does. */
+    checked: z.boolean(),
+    /** Unified diff of the change. Empty when the record is as it was. */
+    diff: z.string(),
+    /** Recorded files that are no longer in the repository. */
+    dropped: z.array(z.string().min(1)).readonly(),
+    file: z.string().min(1),
+    /** Recorded findings taken out under rules the plan shows ran. */
+    lowered: z.number().int().min(0),
+    notes: z.array(z.string()).readonly(),
+    /** Why the record was left alone, when it was. */
+    problem: z.string().optional(),
+    /**
+     * Findings no longer reported under rules Ropes cannot confirm ran.
+     * `doctor` leaves those counts for `rope rules baseline`.
+     */
+    skipped: z.number().int().min(0),
+    /** False for a report or a dry run: the record is as it was. */
+    written: z.boolean(),
+  })
+  .readonly();
+export type BaselineUpkeep = z.infer<typeof BaselineUpkeepSchema>;
+
+/**
  * Provisional and unstable. What `doctor` found: the run of the steps that
  * keep the Ropes setup, the tools the workspace's plan needs, and, with
  * `--fix`, what was written.
@@ -70,6 +99,8 @@ export type IdleCheck = z.infer<typeof IdleCheckSchema>;
 export const DoctorReportSchema = FixReportSchema.unwrap()
   .omit({ stopped: true })
   .extend({
+    /** The record of unfixed findings, when the repository keeps one. */
+    baseline: BaselineUpkeepSchema.optional(),
     /** True when the run was asked to repair, not only to report. */
     fix: z.boolean(),
     /**

@@ -68,6 +68,38 @@ const idle = ({ idle: checks = [] }: DoctorReport): string[] =>
         ].join("\n"),
       ];
 
+const count = (number: number): string =>
+  `${number} ${number === 1 ? "finding" : "findings"}`;
+
+const record = (
+  { baseline, dryRun }: DoctorReport,
+  command: string
+): string[] => {
+  if (baseline === undefined) {
+    return [];
+  }
+  const { dropped, file, lowered, problem, skipped } = baseline;
+  const would = dryRun ? "would be " : "";
+  const lines = [
+    ...(problem === undefined ? [] : [`  Left alone: ${problem}`]),
+    ...(lowered === 0
+      ? []
+      : [`  ${count(lowered)} no longer reported, ${would}taken out`]),
+    ...dropped.map((gone) =>
+      baseline.checked
+        ? `  ${gone} is gone, so its counts ${dryRun ? "would be" : "are"} taken out`
+        : `  ${gone} is gone. \`${command} doctor --fix\` takes its counts out.`
+    ),
+    ...(skipped === 0
+      ? []
+      : [
+          `  ${count(skipped)} more ${skipped === 1 ? "is" : "are"} no longer reported under rules Ropes cannot confirm ran. \`${command} rules baseline\` shows them.`,
+        ]),
+    ...baseline.notes.map((note) => `  ${note}`),
+  ];
+  return lines.length === 0 ? [] : [[`Record ${file}`, ...lines].join("\n")];
+};
+
 /** Text for a person: what was written, what is still wrong, and the tools. */
 export const renderDoctor = (report: DoctorReport, command = "rope"): string =>
   [
@@ -83,6 +115,7 @@ export const renderDoctor = (report: DoctorReport, command = "rope"): string =>
       ? []
       : [["Tools", ...report.tools.map(toolLine)].join("\n")]),
     ...idle(report),
+    ...record(report, command),
     ...packs(report, command),
     `${verdict(report, command)} Exit code ${EXIT_CODE[doctorOutcome(report)]}.`,
   ].join("\n\n");

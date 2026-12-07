@@ -15,6 +15,8 @@ export interface NextRecord {
   readonly lowered: number;
   /** Findings beyond the record that were not asked for. */
   readonly pending: PendingRecord[];
+  /** Lowerings left alone because only confirmed ones were asked for. */
+  readonly skipped: number;
   /**
    * Rules Ropes does not ship that were recorded in two files or more and
    * now have no count and no finding anywhere. A changed scope looks like
@@ -83,13 +85,30 @@ const tally = (
  * Keeps what Ropes cannot confirm about a run: lowerings under rules it does
  * not ship, and such rules that went quiet everywhere.
  */
-const watch = (plan: Plan, carried: Iterable<Recorded>) => {
-  const shipped = shippedBy(plan);
+const watch = (
+  plan: Plan,
+  carried: Iterable<Recorded>,
+  confirmedOnly: boolean
+) => {
+  const shippedRule = shippedBy(plan);
+  const shipped = (rule: string): boolean => {
+    const tool = rule.slice(0, rule.indexOf("/"));
+    return shippedRule(tool, rule.slice(tool.length + 1));
+  };
   const loose = new Map<string, { files: number; left: number }>();
   // Rules a file the plan leaves alone still records.
   const alive = new Set([...carried].flatMap((kept) => Object.keys(kept)));
   let unconfirmed = 0;
+  let skipped = 0;
   return {
+    /** The count to keep, once a lowering nothing confirms is set aside. */
+    hold: (rule: string, recorded: number, free: number): number => {
+      if (!confirmedOnly || free >= recorded || shipped(rule)) {
+        return free;
+      }
+      skipped += recorded - free;
+      return recorded;
+    },
     note: (
       rule: string,
       was: { readonly count: number; readonly recorded: number },
@@ -98,14 +117,17 @@ const watch = (plan: Plan, carried: Iterable<Recorded>) => {
       if (kept > 0 || was.count > 0) {
         alive.add(rule);
       }
-      const tool = rule.slice(0, rule.indexOf("/"));
-      if (was.recorded > 0 && !shipped(tool, rule.slice(tool.length + 1))) {
+      if (was.recorded > 0 && !shipped(rule)) {
         unconfirmed += Math.max(was.recorded - kept, 0);
         const seen = loose.get(rule) ?? { files: 0, left: 0 };
         loose.set(rule, { files: seen.files + 1, left: seen.left + kept });
       }
     },
-    result: () => ({ silent: silentIn(loose, alive), unconfirmed }),
+    result: () => ({
+      silent: confirmedOnly ? [] : silentIn(loose, alive),
+      skipped,
+      unconfirmed,
+    }),
   };
 };
 
@@ -138,6 +160,8 @@ export const nextRecord = (
   options: {
     readonly acceptNew: boolean;
     readonly gone: ReadonlySet<string>;
+    /** Lower a count only under a rule the plan shows ran. */
+    readonly confirmedOnly?: boolean;
     /** False for a path the record's reader would refuse. */
     readonly names?: (file: string) => boolean;
   }
@@ -158,7 +182,7 @@ export const nextRecord = (
       ([file]) => !planned.has(file) && !options.gone.has(file)
     )
   );
-  const watched = watch(plan, entries.values());
+  const watched = watch(plan, entries.values(), options.confirmedOnly === true);
   const pending: PendingRecord[] = [];
   let accepted = 0;
   let lowered = 0;
@@ -171,12 +195,13 @@ export const nextRecord = (
       const recorded = before[rule] ?? 0;
       const count = now.get(rule) ?? 0;
       const tool = rule.slice(0, rule.indexOf("/"));
-      const kept = settle(recorded, count, there.get(rule) ?? 0, {
+      const free = settle(recorded, count, there.get(rule) ?? 0, {
         accepting,
         ran: () =>
           entry.steps.some((step) => step.adapter === tool) &&
           checked(tool, file, rule.slice(tool.length + 1)),
       });
+      const kept = watched.hold(rule, recorded, free);
       accepted += Math.max(kept - recorded, 0);
       lowered += Math.max(recorded - kept, 0);
       watched.note(rule, { count, recorded }, kept);

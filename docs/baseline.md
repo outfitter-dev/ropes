@@ -20,7 +20,7 @@ The first run records every such finding. Once a record exists, the command only
 - An entry for a file that exists and that this run did not check is kept as it is.
 - A file that holds more than its count, or a finding the record does not name, is listed and left out. The command exits 1, as `rope check` would.
 
-`--accept-new` records those too. Use it when a rule is newly turned on, or when new findings were let in on purpose. `rope doctor` does not yet report or lower a loose record.
+`--accept-new` records those too. Use it when a rule is newly turned on, or when new findings were let in on purpose.
 
 The command exits 0 when the record covers every finding it can hold, 1 when findings were left out, and 2 when a step could not run. An incomplete run writes no first record, because that record would miss whatever the step would have found. It may still lower an existing one for the checks that did run. A `syntax` finding or a report Ropes makes itself is never recorded, and neither is a finding in a file whose name the record cannot hold, such as one that starts like a drive letter. The command says how many of those still block.
 
@@ -29,6 +29,12 @@ Ropes refuses to write when `.ropes/baseline.json` is a link or a directory. It 
 A count follows what the tool reports. When a tool's own config stops applying a rule to a file, for example a local rule whose file pattern was narrowed, the tool reports nothing there and the next write lowers the count. Widening the pattern again brings those findings back as new ones, and `--accept-new` records them. The preview shows every count before it changes.
 
 Ropes can prove that a rule ran on a file only for the rules it ships. For a tool's own rules and a repository's local rules it sees what the tool reported and not why, so the command says how many of the findings it takes out are of that kind (`unconfirmed` in the JSON report). When such a rule was recorded in two or more files and now reports nothing anywhere, the command names the rule (`silent`), because that is what a changed scope looks like. Read both notes before writing with `--yes`.
+
+## What `rope doctor` does
+
+`rope doctor` runs no check for the record. It names recorded files that are no longer in the repository.
+
+`rope doctor --fix` checks the whole repository and brings the record down where Ropes can prove it: it removes the entries of files that are gone, and lowers a count under a rule Ropes ships when the plan shows that rule ran on the file. It never adds a finding and never creates a record. A count under a tool's own rule or a local rule is left as it is, and the command says how many findings are no longer reported there, so that `rope rules baseline` can show that change to a person before it is written. With `--dry-run` it shows the change and writes nothing.
 
 ## The file
 
