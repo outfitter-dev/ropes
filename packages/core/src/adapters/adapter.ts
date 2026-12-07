@@ -7,7 +7,7 @@ import type { CheckDescriptionResult } from "../contracts/trace.ts";
 import type { AdapterDescriptor } from "./descriptor.ts";
 import type { Settled } from "./found.ts";
 import type { Relocates } from "./relocation.ts";
-import type { Replaces } from "./replaced.ts";
+import type { ReplacedRulesOf, Replaces } from "./replaced.ts";
 
 export type { AdapterDescriptor, Platform, Unit } from "./descriptor.ts";
 export type { Layer } from "../contracts/plan.ts";
@@ -212,4 +212,9 @@ export interface Adapter {
    * with its own. Only an adapter that replaces another engine has one.
    */
   readonly replaces?: Replaces;
+  /**
+   * How the rules of that tool's config differ from the ones this adapter's
+   * tool resolves. It reads the old config and never runs the old tool.
+   */
+  readonly replacedRules?: ReplacedRulesOf;
 }

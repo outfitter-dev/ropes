@@ -99,6 +99,24 @@ const compareOne = async (
   };
 };
 
+/** The files of the run that the plan hands to one check, and that exist. */
+export const handedTo = (
+  adapter: Adapter,
+  prepared: Prepared,
+  there: ReadonlySet<string>
+): string[] =>
+  prepared.plan.paths
+    .filter(
+      (entry) =>
+        entry.skipped === undefined &&
+        entry.steps.some(
+          (step) =>
+            step.adapter === adapter.descriptor.id && step.setup !== true
+        )
+    )
+    .map((entry) => entry.path)
+    .filter((file) => there.has(file));
+
 /**
  * For each check that took over from another tool the repository still has
  * set up, runs both on the files the plan hands that check and sets their
@@ -113,17 +131,7 @@ export const compareFindings = async (
     prepared.adapters
       .filter((adapter) => adapter.replaces !== undefined)
       .map(async (adapter) => {
-        const { id } = adapter.descriptor;
-        const mine = prepared.plan.paths
-          .filter(
-            (entry) =>
-              entry.skipped === undefined &&
-              entry.steps.some(
-                (step) => step.adapter === id && step.setup !== true
-              )
-          )
-          .map((entry) => entry.path)
-          .filter((file) => there.has(file));
+        const mine = handedTo(adapter, prepared, there);
         return mine.length === 0
           ? null
           : await compareOne(adapter, mine, prepared, strict);

@@ -73,7 +73,11 @@ const globalOf = (
   return table;
 };
 
-const presetValue = (preset: Sections, id: string, key: string): unknown => {
+export const presetValue = (
+  preset: Sections,
+  id: string,
+  key: string
+): unknown => {
   const found = Object.entries(preset[id] ?? {}).find(
     ([name]) => option(name) === option(key)
   );

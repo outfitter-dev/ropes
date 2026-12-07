@@ -16,6 +16,7 @@ import type { Command, Operation, ReadRequest } from "./command.ts";
 import { compareFindings } from "./compare-findings.ts";
 import { unfit } from "./compare-fit.ts";
 import type { Asked } from "./compare-fit.ts";
+import { compareRules } from "./compare-rules.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps, Prepared } from "./prepare.ts";
 import { toolIgnores } from "./tool-ignores.ts";
@@ -151,11 +152,10 @@ export const runCompare = async (
       );
     })
   );
-  const findings = await compareFindings(
-    prepared.value,
-    there,
-    request.strict === true
-  );
+  const [findings, rules] = await Promise.all([
+    compareFindings(prepared.value, there, request.strict === true),
+    compareRules(prepared.value, there, request.strict === true),
+  ]);
   const compared: ComparedTool[] = [];
   const notCompared: NotCompared[] = [];
   for (const answer of answers) {
@@ -167,20 +167,29 @@ export const runCompare = async (
   }
   return {
     ok: true,
-    value: { compared, findings, notCompared, schemaVersion: SCHEMA_VERSION },
+    value: {
+      compared,
+      findings,
+      notCompared,
+      rules,
+      schemaVersion: SCHEMA_VERSION,
+    },
   };
 };
 
 /**
  * Incomplete wins, then a difference, then the same everywhere. A finding
- * only Ropes reports is an addition, and no difference to settle first.
+ * only Ropes reports is an addition, and no difference to settle first. A
+ * rule set up differently explains the findings, and is no difference of
+ * its own: only rules that could not be compared count.
  */
 export const compareExitCode = ({
   compared,
   findings,
+  rules,
 }: CompareReport): ExitCode => {
   const all = [...compared, ...findings];
-  if (all.some(({ status }) => status === "incomplete")) {
+  if ([...all, ...rules].some(({ status }) => status === "incomplete")) {
     return EXIT_CODE.incomplete;
   }
   return all.some(({ status }) => status === "differs")

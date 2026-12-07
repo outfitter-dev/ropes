@@ -100,9 +100,62 @@ export const ComparedFindingsSchema = z
 export type ComparedFindings = z.infer<typeof ComparedFindingsSchema>;
 
 /**
+ * One rule a replaced tool and the tool Ropes runs are set up differently
+ * for. A `state` is a rule only one of them runs: `unstated` is a rule that
+ * is off for Ropes and that the old config does not name, so the old tool
+ * runs it when it has that rule. An `option` is a setting of a rule both run.
+ */
+export const RuleDifferenceSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("state"),
+      replaced: z.enum(["on", "off", "unstated"]),
+      ropes: z.enum(["on", "off"]),
+      rule: z.string().min(1),
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal("option"),
+      /** The option's name as the tool Ropes runs spells it. */
+      option: z.string().min(1),
+      replaced: z.unknown(),
+      /** Absent when the tool Ropes runs states no value for it. */
+      ropes: z.unknown().optional(),
+      rule: z.string().min(1),
+    })
+    .readonly(),
+]);
+export type RuleDifference = z.infer<typeof RuleDifferenceSchema>;
+
+/**
+ * One tool Ropes replaced, and how the rules its config sets differ from the
+ * ones the tool Ropes runs resolves. Differences explain the findings. They
+ * are reported, and they do not change the exit code.
+ */
+export const ComparedRulesSchema = z
+  .object({
+    adapter: z.string().min(1),
+    differences: z.array(RuleDifferenceSchema).readonly(),
+    /** The replaced tool's config that was read. Absent when incomplete. */
+    file: z.string().min(1).optional(),
+    /** What that config says that could not be set beside a rule. */
+    notes: z.array(z.string().min(1)).readonly(),
+    /** Why the rules could not be compared. Only when incomplete. */
+    reason: z.string().min(1).optional(),
+    /** The name of the tool the repository used before. */
+    replaces: z.string().min(1),
+    status: z.enum(["same", "differs", "incomplete"]),
+    tool: z.string().min(1),
+  })
+  .readonly();
+export type ComparedRules = z.infer<typeof ComparedRulesSchema>;
+
+/**
  * What `compare` prints: for each tool that can list the files it checks
  * when it runs on its own, how that list differs from the Ropes plan, and
- * for each tool Ropes replaced, how its findings differ from the new one's.
+ * for each tool Ropes replaced, how its findings and its rules differ from
+ * the new one's.
  */
 export const CompareReportSchema = z
   .object({
@@ -111,6 +164,8 @@ export const CompareReportSchema = z
     findings: z.array(ComparedFindingsSchema).readonly(),
     /** Tools with a check that is on and no list to compare. */
     notCompared: z.array(NotComparedSchema).readonly(),
+    /** Replaced tools whose config is still here, rule by rule. */
+    rules: z.array(ComparedRulesSchema).readonly(),
     schemaVersion: z.literal(SCHEMA_VERSION),
   })
   .readonly();

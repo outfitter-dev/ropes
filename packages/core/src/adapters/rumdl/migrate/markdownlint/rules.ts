@@ -18,8 +18,11 @@ import type { Leftover, Renames, Sections } from "./translate.ts";
 
 const COMMAND = "rumdl";
 
-const SectionsSchema = z.record(z.string(), z.record(z.string(), z.unknown()));
-const KnownSchema = z.array(
+export const SectionsSchema = z.record(
+  z.string(),
+  z.record(z.string(), z.unknown())
+);
+export const KnownSchema = z.array(
   z.object({
     aliases: z.array(z.string()),
     code: z.string(),
@@ -28,12 +31,13 @@ const KnownSchema = z.array(
 );
 
 /** Runs the engine and reads the JSON it prints. Null when it did not. */
-const ask = async (
+export const ask = async (
   command: string,
-  args: readonly string[]
+  args: readonly string[],
+  cwd?: string
 ): Promise<unknown> => {
   try {
-    const ran = await exec([Bun.which(command) ?? command, ...args]);
+    const ran = await exec([Bun.which(command) ?? command, ...args], cwd);
     return ran.exitCode === 0 ? JSON.parse(ran.stdout) : null;
   } catch {
     return null;
@@ -44,7 +48,10 @@ const ask = async (
  * The engine's own translation of the old rules. It reads a file, so the
  * rules are written to a temporary one, whichever form they came in.
  */
-const imported = async (command: string, rules: Rules): Promise<unknown> => {
+export const imported = async (
+  command: string,
+  rules: Rules
+): Promise<unknown> => {
   const dir = await mkdtemp(path.join(tmpdir(), "ropes-import-"));
   try {
     const file = path.join(dir, ".markdownlint.json");
@@ -82,7 +89,7 @@ const written = async (
  * drop is read again by itself, and what comes back is its new name. A key
  * the engine writes for the rule with no options at all is its own addition.
  */
-const renamed = async (
+export const renamed = async (
   command: string,
   leftover: readonly Leftover[]
 ): Promise<Renames> => {

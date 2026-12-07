@@ -70,6 +70,8 @@ An adapter whose tool can name the files it would check, without checking them, 
 
 An adapter that took over from another engine has `replaces`. It runs that engine, as the repository still has it set up, on the files it is given, as a check, and returns its findings by file, line and rule ID, or the reason they could not be read, or null when the repository has no setup for it. `rope compare` sets them beside the adapter's own findings. It never writes: a setup that would make the old engine write is an unread run. rumdl has one, for markdownlint.
 
+Such an adapter can also have `replacedRules`. It reads the old engine's config as data, sets its rules beside the ones the adapter's own tool resolves from the root, and returns each rule the two are set up differently for, or the reason they could not be compared, or null when the repository has no config for the old engine. It never runs the old engine and never writes. rumdl has one, for markdownlint.
+
 ## Batches
 
 Each batch supplies the repository root, the package directory and the selected paths. The nearest directory containing `package.json`, `pyproject.toml`, `Cargo.toml` or `go.mod` determines a file's package. A file with no such directory belongs to the root scope, written `.`.

@@ -6,7 +6,7 @@ The broader [`outfitter` CLI](https://github.com/outfitter-dev/outfitter) lives 
 
 ## Status
 
-The `@ropes/core` package owns quality operations and setup under `packages/core/`. `@ropes/cli` supplies `rope init`, `rope explain`, `rope check`, `rope fix`, and `rope doctor` for setup inspection and repair, `rope compare` to set a tool's own file list beside the plan and a replaced Markdown linter's findings beside rumdl's, and `rope preset` and `rope rules` for shared configs and rule packs. `fix --dry-run` previews content repairs. `@ropes/core`, `@ropes/cli` and `@ropes/rigging` are on npm at 0.1.0 under the `latest` tag. The Markdown fixture verifies matching plans, versioned results, and exits through the public core API and `rope`.
+The `@ropes/core` package owns quality operations and setup under `packages/core/`. `@ropes/cli` supplies `rope init`, `rope explain`, `rope check`, `rope fix`, and `rope doctor` for setup inspection and repair, `rope compare` to set a tool's own file list beside the plan and a replaced Markdown linter's findings and rules beside rumdl's, and `rope preset` and `rope rules` for shared configs and rule packs. `fix --dry-run` previews content repairs. `@ropes/core`, `@ropes/cli` and `@ropes/rigging` are on npm at 0.1.0 under the `latest` tag. The Markdown fixture verifies matching plans, versioned results, and exits through the public core API and `rope`.
 
 ## Quickstart
 
@@ -33,7 +33,7 @@ This repository checks and fixes itself through `rope`. Ropes reads `rope.toml` 
 
 Capture two resolved rule policies with `rope policy snapshot` and compare them with `rope policy compare`. See [policy previews](docs/policy-preview.md).
 
-Before Ropes replaces a tool's own command, run `rope compare` to see whether both check the same files, and whether a replaced Markdown linter reports anything rumdl does not. See [compare Ropes with the tools it replaces](docs/compare.md).
+Before Ropes replaces a tool's own command, run `rope compare` to see whether both check the same files, whether a replaced Markdown linter reports anything rumdl does not, and which rules the two are set up differently for. See [compare Ropes with the tools it replaces](docs/compare.md).
 
 ## Ropes commands
 
@@ -44,7 +44,7 @@ Given a path, Ropes resolves one plan: which policy applies, where each value ca
 | `rope explain [path...]` | Show the plan without running anything |
 | `rope check [path...]` | Run the plan read-only and report findings |
 | `rope fix [path...]` | Fix the repository's own files. `--dry-run` previews without touching the checkout. It never writes a file Ropes manages, and it stops when the setup needs repair. See [docs/fix.md](docs/fix.md) |
-| `rope compare [path...]` | Set the files each tool checks on its own beside the files the plan hands it, and a replaced tool's findings beside its replacement's. It writes nothing. See [docs/compare.md](docs/compare.md) |
+| `rope compare [path...]` | Set the files each tool checks on its own beside the files the plan hands it, and a replaced tool's findings and rules beside its replacement's. It writes nothing. See [docs/compare.md](docs/compare.md) |
 | `rope doctor` | Check managed setup files and pinned tools. `--fix` repairs it, and `--fix --dry-run` previews that. See [docs/doctor.md](docs/doctor.md) |
 | `rope init` | First-time setup. Set up the config and presets a repository needs. It only shows the change. `--yes` writes it. See [docs/presets.md](docs/presets.md) |
 | `rope preset` | List the shared configs Ropes manages in the repository and whether each is current. `preset add <name>` and `preset update [name]` write them. `preset adopt <name>` and `preset eject <name>` move a tool's settings between its own config and the Ropes config |
