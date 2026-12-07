@@ -130,3 +130,91 @@ test("recorded findings do not block, and a finding outside the record does", as
     );
   });
 });
+
+test("rules baseline writes the record, and afterwards only lowers it", async () => {
+  if (Bun.which("ast-grep") === null) {
+    console.warn(
+      "skipped: ast-grep is not on PATH, so the baseline proof did not run"
+    );
+    return;
+  }
+  await withFixture(async ({ main }) => {
+    const join = (file: string) => path.join(main.root, file);
+    await Bun.write(join(ADVISORY), "{}\n");
+    await Bun.write(join("rope.toml"), BASE);
+    const run = (...args: string[]) => runEntry(ROPE, args, main.root);
+    const before = await main.files();
+
+    // A preview shows the record and writes nothing.
+    const preview = await run("rules", "baseline");
+    expect(preview.exitCode).toBe(0);
+    expect(preview.stdout).toContain(
+      `${BASELINE_FILE} would hold 1 finding in 1 file.`
+    );
+    expect(preview.stdout).toContain("Nothing was written.");
+    expect(await main.files()).toEqual(before);
+
+    const wrote = await run("rules", "baseline", "--yes", "--json");
+    expect(wrote.exitCode).toBe(0);
+    expect(json(wrote)).toMatchObject({
+      accepted: 1,
+      action: "baseline",
+      recorded: { files: 1, findings: 1 },
+      written: true,
+    });
+    expect(await Bun.file(join(BASELINE_FILE)).text()).toBe(
+      record({ [ADVISORY]: { [KEY]: 1 } })
+    );
+    const clean = await run("check");
+    expect(clean.exitCode).toBe(0);
+    const again = await run("rules", "baseline", "--yes");
+    expect(again.stdout).toContain("Nothing changes.");
+
+    // A new finding stays out, and blocks, until it is asked for.
+    await Bun.write(join(BLOCKING), "{}\n");
+    const held = await run("rules", "baseline", "--yes");
+    expect(held.exitCode).toBe(1);
+    expect(held.stdout).toContain(
+      `${BLOCKING}: 1 of ${KEY}, and the record allows 0`
+    );
+    expect(await Bun.file(join(BASELINE_FILE)).text()).toBe(
+      record({ [ADVISORY]: { [KEY]: 1 } })
+    );
+    const more = await run("rules", "baseline", "--yes", "--accept-new");
+    expect(more.exitCode).toBe(0);
+    expect(await Bun.file(join(BASELINE_FILE)).text()).toBe(
+      record({ [ADVISORY]: { [KEY]: 1 }, [BLOCKING]: { [KEY]: 1 } })
+    );
+
+    // A fixed finding and a file that is gone both leave the record.
+    await Bun.write(
+      join(ADVISORY),
+      '{ "extends": "../../tsconfig.base.json" }\n'
+    );
+    await Bun.write(join("tsconfig.base.json"), "{}\n");
+    await Bun.write(
+      join(BASELINE_FILE),
+      record({
+        [ADVISORY]: { [KEY]: 1 },
+        [BLOCKING]: { [KEY]: 1 },
+        "packages/gone/tsconfig.json": { [KEY]: 1 },
+      })
+    );
+    const lowered = await run("rules", "baseline", "--yes", "--json");
+    expect(json(lowered)).toMatchObject({
+      dropped: ["packages/gone/tsconfig.json"],
+      lowered: 1,
+      pending: [],
+    });
+    expect(await Bun.file(join(BASELINE_FILE)).text()).toBe(
+      record({ [BLOCKING]: { [KEY]: 1 } })
+    );
+    const tidy = await run("check", BASELINE_FILE);
+    expect(tidy.exitCode).toBe(0);
+
+    const paths = await run("rules", "baseline", ADVISORY);
+    expect(paths.exitCode).toBe(2);
+    const stray = await run("check", "--accept-new");
+    expect(stray.exitCode).toBe(2);
+  });
+});

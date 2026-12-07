@@ -48,7 +48,7 @@ Given a path, Ropes resolves one plan: which policy applies, where each value ca
 | `rope doctor` | Check managed setup files and pinned tools. `--fix` repairs it, and `--fix --dry-run` previews that. See [docs/doctor.md](docs/doctor.md) |
 | `rope init` | First-time setup. Set up the config and presets a repository needs. It only shows the change. `--yes` writes it. See [docs/presets.md](docs/presets.md) |
 | `rope preset` | List the shared configs Ropes manages in the repository and whether each is current. `preset add <name>` and `preset update [name]` write them. `preset adopt <name>` and `preset eject <name>` move a tool's settings between its own config and the Ropes config |
-| `rope rules` | List the rule packs Ropes ships and how each stands in the repository: on, off, not relevant, not adopted, or waiting for rules to be switched on. `rules adopt [pack]` names the packs that apply in the Ropes config so they run. It only shows the change. `--yes` writes it |
+| `rope rules` | List the rule packs Ropes ships and how each stands in the repository: on, off, not relevant, not adopted, or waiting for rules to be switched on. `rules adopt [pack]` names the packs that apply in the Ropes config so they run. It only shows the change. `--yes` writes it. `rules baseline` records the findings the repository has today, so that only new ones block |
 | `rope schema [command]` | Print the JSON Schema of a command's `--json` output, to write a jq filter against. `rope schema config` prints the schema of the config file |
 
 Every command prints plain text that can be piped, or one JSON document with `--json`. [Output](docs/output.md) has the contract and jq examples. Exit codes are 0 for clean, 1 when findings remain, and 2 when the run is incomplete or unusable. A check that could not run never counts as a pass.
@@ -60,6 +60,7 @@ Every command prints plain text that can be piped, or one JSON document with `--
 | `doctor --fix` | The presets and generated configs Ropes keeps under `.ropes/configs/`, a root config Ropes creates when there is none, and the `extends` line in one a person wrote |
 | `preset adopt`, `preset eject` | With `--yes`, a tool's settings, moved between its root config and its table in the Ropes config, and the generated config rewritten to match |
 | `rules adopt` | With `--yes`, the Ropes config, with the rule packs named under `[rules] packs` |
+| `rules baseline` | With `--yes`, `.ropes/baseline.json`, the [record of findings](docs/baseline.md) that do not block |
 
 `init` and `preset add` or `update` write the same files as `doctor --fix`, through the same steps. `init` can carry supported native tool settings into a new policy while preserving the authored tool files. Rule packs require explicit adoption. [Outcomes and exit codes](docs/exit-codes.md) has the full contract, and [Selecting files](docs/selection.md) says which files a command looks at. Markdown is held to [the Markdown standard](docs/markdown-standard.md), which also formats fenced TypeScript and JavaScript. A TypeScript repository can ask for the shared lint, formatter and compiler presets, and have Ropes run the linter, the type check and the formatter: see [the TypeScript standard](docs/typescript-standard.md).
 

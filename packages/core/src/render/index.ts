@@ -16,3 +16,4 @@ export { renderPresetResponse } from "./preset-operation.ts";
 export { renderRuleExplanation } from "./rule-explanation.ts";
 
 export { renderRules, renderAdopt } from "./rules.ts";
+export { renderBaseline } from "./baseline.ts";

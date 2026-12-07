@@ -18,6 +18,8 @@ import { runRopesInit } from "./commands/ropes-init.ts";
 import type { InitRequest } from "./commands/ropes-init.ts";
 import { adoptRules } from "./commands/rules-adopt.ts";
 import type { RulesAdoptRequest } from "./commands/rules-adopt.ts";
+import { recordBaseline } from "./commands/rules-baseline.ts";
+import type { RulesBaselineRequest } from "./commands/rules-baseline.ts";
 import { listRules } from "./commands/rules.ts";
 import { runTrace } from "./commands/trace.ts";
 import type { CleanupRequest } from "./contracts/cleanup.ts";
@@ -27,6 +29,7 @@ export type { RuleRequest } from "./commands/explain-rule.ts";
 export type { RuleExplanation } from "./contracts/rule-explanation.ts";
 export type { RulesListing } from "./commands/rules.ts";
 export type { RulesAdoptRequest } from "./commands/rules-adopt.ts";
+export type { RulesBaselineRequest } from "./commands/rules-baseline.ts";
 export type {
   RulesReport,
   RulesAdoptReport,
@@ -79,6 +82,8 @@ export const previewMigration = (_cwd: string) =>
 export const rules = (request: ReadRequest) => listRules(request, deps);
 export const rulesAdopt = (request: RulesAdoptRequest) =>
   adoptRules(request, deps);
+export const rulesBaseline = (request: RulesBaselineRequest) =>
+  recordBaseline(request, deps);
 export const trace = (request: ReadRequest) => runTrace(request, deps);
 
 export type { CleanupRequest, CleanupReport } from "./contracts/cleanup.ts";

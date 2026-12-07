@@ -1,0 +1,111 @@
+import { BASELINE_FILE } from "../contracts/baseline.ts";
+import type { Recorded } from "../contracts/baseline.ts";
+import { toolOwned } from "../contracts/enforcement.ts";
+import type { Finding } from "../contracts/finding.ts";
+import type { Plan } from "../contracts/plan.ts";
+import type { StepResult } from "../contracts/result.ts";
+import type { PendingRecord } from "../contracts/rules-report.ts";
+import { checkedBy } from "./baseline.ts";
+
+export interface NextRecord {
+  /** Findings the record gains. */
+  readonly accepted: number;
+  readonly entries: Record<string, Recorded>;
+  /** Recorded findings a completed check no longer reports. */
+  readonly lowered: number;
+  /** Findings beyond the record that were not asked for. */
+  readonly pending: PendingRecord[];
+}
+
+/** Blocking by policy: not advisory, or advisory only because of the record. */
+const counts = (finding: Finding): boolean => {
+  const { enforcement } = finding;
+  return (
+    toolOwned(finding.rule) &&
+    (enforcement?.level !== "advisory" ||
+      (enforcement.source.kind === "file" &&
+        enforcement.source.file === BASELINE_FILE))
+  );
+};
+
+const sorted = <T>(entries: readonly [string, T][]): [string, T][] =>
+  entries.toSorted(([left], [right]) => {
+    if (left === right) {
+      return 0;
+    }
+    return left < right ? -1 : 1;
+  });
+
+const tally = (
+  steps: readonly StepResult[]
+): Map<string, Map<string, number>> => {
+  const found = new Map<string, Map<string, number>>();
+  for (const finding of steps.flatMap((step) => step.findings)) {
+    if (counts(finding)) {
+      const rules = found.get(finding.path) ?? new Map<string, number>();
+      const rule = `${finding.source}/${finding.rule}`;
+      rules.set(rule, (rules.get(rule) ?? 0) + 1);
+      found.set(finding.path, rules);
+    }
+  }
+  return found;
+};
+
+/**
+ * The record a whole-repository run supports. A count comes down when its
+ * rule was checked and reports fewer. It goes up, and a rule or file is
+ * added, only when `acceptNew` asks, or when there is no record yet. A file
+ * the plan leaves alone keeps its entry. A file in `gone` loses it.
+ */
+export const nextRecord = (
+  plan: Plan,
+  steps: readonly StepResult[],
+  current: ReadonlyMap<string, Recorded> | undefined,
+  options: { readonly acceptNew: boolean; readonly gone: ReadonlySet<string> }
+): NextRecord => {
+  const found = tally(steps);
+  const checked = checkedBy(plan, steps);
+  const accepting = options.acceptNew || current === undefined;
+  const planned = new Map(plan.paths.map((entry) => [entry.path, entry]));
+  const entries = new Map<string, Recorded>(
+    [...(current ?? [])].filter(
+      ([file]) => !planned.has(file) && !options.gone.has(file)
+    )
+  );
+  const pending: PendingRecord[] = [];
+  let accepted = 0;
+  let lowered = 0;
+  for (const [file, entry] of planned) {
+    const before = current?.get(file) ?? {};
+    const now = found.get(file) ?? new Map<string, number>();
+    const next: [string, number][] = [];
+    for (const rule of new Set([...Object.keys(before), ...now.keys()])) {
+      const recorded = before[rule] ?? 0;
+      const count = now.get(rule) ?? 0;
+      const tool = rule.slice(0, rule.indexOf("/"));
+      const ran = (): boolean =>
+        entry.steps.some((step) => step.adapter === tool) &&
+        checked(tool, file, rule.slice(tool.length + 1));
+      const up = count > recorded;
+      const kept =
+        (up && accepting) || (count < recorded && ran()) ? count : recorded;
+      accepted += Math.max(kept - recorded, 0);
+      lowered += Math.max(recorded - kept, 0);
+      if (up && !accepting) {
+        pending.push({ found: count, path: file, recorded, rule });
+      }
+      if (kept > 0) {
+        next.push([rule, kept]);
+      }
+    }
+    if (next.length > 0) {
+      entries.set(file, Object.fromEntries(sorted(next)));
+    }
+  }
+  return {
+    accepted,
+    entries: Object.fromEntries(sorted([...entries])),
+    lowered,
+    pending,
+  };
+};

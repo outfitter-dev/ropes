@@ -1,0 +1,49 @@
+import type { RulesBaselineReport } from "../contracts/rules-report.ts";
+
+const plural = (count: number, one: string, many: string): string =>
+  `${count} ${count === 1 ? one : many}`;
+
+/** What `rope rules baseline` prints for a person. */
+export const renderBaseline = (report: RulesBaselineReport): string => {
+  const { accepted, diff, dropped, file, lowered, pending, written } = report;
+  const holds = `${file} ${written || diff === "" ? "holds" : "would hold"} ${plural(report.recorded.findings, "finding", "findings")} in ${plural(report.recorded.files, "file", "files")}.`;
+  const changes = [
+    ...(accepted === 0
+      ? []
+      : [`  ${plural(accepted, "finding", "findings")} added`]),
+    ...(lowered === 0
+      ? []
+      : [`  ${plural(lowered, "fixed finding", "fixed findings")} taken out`]),
+    ...dropped.map((gone) => `  ${gone} is gone, so its counts are taken out`),
+  ];
+  const beyond =
+    pending.length === 0
+      ? []
+      : [
+          [
+            "Not recorded, so these block:",
+            ...pending.map(
+              (one) =>
+                `  ${one.path}: ${one.found} of ${one.rule}, and the record allows ${one.recorded}`
+            ),
+            "Fix them, or run the command with `--accept-new` to record them.",
+          ].join("\n"),
+        ];
+  if (diff === "") {
+    return [`${holds} Nothing changes.`, ...beyond, ...report.notes].join(
+      "\n\n"
+    );
+  }
+  return [
+    holds,
+    [written ? "Recorded:" : "Would record:", ...changes].join("\n"),
+    ...(written ? [] : [diff.trimEnd()]),
+    ...beyond,
+    ...report.notes,
+    ...(written
+      ? []
+      : [
+          "Nothing was written. Run the same command with `--yes` to write it.",
+        ]),
+  ].join("\n\n");
+};

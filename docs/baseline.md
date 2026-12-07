@@ -4,7 +4,23 @@ A rule with 300 old findings cannot be made blocking in one step, and while it s
 
 The record is `.ropes/baseline.json`, at the repository root. It is committed, because it decides whether `rope check` passes and has to say the same thing in CI and on every machine.
 
-> [!NOTE] This version of Ropes reads the record and applies it. The command that writes it, `rope rules baseline`, and `rope doctor` lowering a record whose findings were fixed, are not shipped yet. Until then the file is written by hand.
+## Write the record
+
+```sh
+rope rules baseline          # show the record a check of the whole repository supports
+rope rules baseline --yes    # write it
+```
+
+The command runs the checks `rope check` would run on the whole repository and counts, for each file and rule, the findings policy would block. It takes no paths. Without `--yes` it prints the change as a diff and writes nothing. The record is the only file it writes.
+
+The first run records every such finding. Once a record exists, the command only brings it down:
+
+- A count is lowered to what the file holds now, and removed at zero, when the rule's check ran to completion on that file.
+- An entry for a file that is no longer in the repository is removed.
+- An entry for a file that exists and that this run did not check is kept as it is.
+- A file that holds more than its count, or a finding the record does not name, is listed and left out. The command exits 1, as `rope check` would.
+
+`--accept-new` records those too. Use it when a rule is newly turned on, or when new findings were let in on purpose. `rope doctor` does not yet report or lower a loose record.
 
 ## The file
 
@@ -34,7 +50,7 @@ A rule that `[rules.enforcement]` already holds at advisory is left alone, and i
 
 Matching by count has one blind spot. A change that fixes one old finding and adds one new finding of the same rule in the same file leaves the count where it was, and nothing blocks. The number of findings did not grow.
 
-A renamed file has no entry under its new name, so its findings block until the record names the new path.
+A renamed file has no entry under its new name, so its findings block until the record names the new path. `rope rules baseline --yes --accept-new` moves them: the old path's entry is removed and the new path's findings are recorded.
 
 ## What cannot be recorded
 
