@@ -11,6 +11,7 @@ const NOTHING = {
   diff: "",
   dropped: [],
   file: BASELINE_FILE,
+  incomplete: false,
   lowered: 0,
   notes: [],
   skipped: 0,
@@ -69,6 +70,7 @@ export const baselineUpkeep = async (
     diff: settled.diff,
     dropped: [...settled.dropped],
     file: settled.file,
+    incomplete: settled.incomplete,
     lowered: settled.lowered,
     notes: settled.incomplete
       ? [

@@ -57,7 +57,7 @@ Every command prints plain text that can be piped, or one JSON document with `--
 | --- | --- |
 | `explain`, `check`, `compare`, `doctor` | Nothing |
 | `fix` | The repository's own files: what the plan's engines fix |
-| `doctor --fix` | The presets and generated configs Ropes keeps under `.ropes/configs/`, a root config Ropes creates when there is none, and the `extends` line in one a person wrote |
+| `doctor --fix` | The presets and generated configs Ropes keeps under `.ropes/configs/`, a root config Ropes creates when there is none, and the `extends` line in one a person wrote. Where the repository keeps `.ropes/baseline.json`, also that record, which it only brings down |
 | `preset adopt`, `preset eject` | With `--yes`, a tool's settings, moved between its root config and its table in the Ropes config, and the generated config rewritten to match |
 | `rules adopt` | With `--yes`, the Ropes config, with the rule packs named under `[rules] packs` |
 | `rules baseline` | With `--yes`, `.ropes/baseline.json`, the [record of findings](docs/baseline.md) that do not block |

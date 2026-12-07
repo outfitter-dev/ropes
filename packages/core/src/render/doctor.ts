@@ -7,11 +7,14 @@ import { toolLine } from "./plan.ts";
 import { renderSettings } from "./settings.ts";
 
 /**
- * A tool that cannot run leaves the setup unproven, so incomplete wins. The
+ * A tool that cannot run leaves the setup unproven, so incomplete wins. So
+ * does a record of unfixed findings that `--fix` could not look after. The
  * rest is read from the steps, as the exit code of every other verb is.
  */
 export const doctorOutcome = (report: DoctorReport): Outcome =>
-  report.tools.some((tool) => tool.problem !== undefined)
+  report.tools.some((tool) => tool.problem !== undefined) ||
+  report.baseline?.problem !== undefined ||
+  report.baseline?.incomplete === true
     ? "incomplete"
     : outcomeOf([...report.result.steps, ...(report.settings?.steps ?? [])]);
 
@@ -23,7 +26,7 @@ const verdict = (report: DoctorReport, command: string): string => {
     return `The ${product} setup is in good shape.`;
   }
   if (outcome === "incomplete") {
-    return "Incomplete: a file could not be judged or a tool cannot run, so this is not a pass.";
+    return "Incomplete: a file could not be judged, a tool cannot run, or the record of unfixed findings could not be looked after, so this is not a pass.";
   }
   if (outcomeOf(report.settings?.steps ?? []) === "findings") {
     return `Shared settings disagree. Update the authored settings behind the reported values. For a generated file, edit the tool's settings in the Ropes config and run ${repair}.`;

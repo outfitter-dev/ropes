@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { rm } from "node:fs/promises";
+import { rm, symlink } from "node:fs/promises";
 import path from "node:path";
 
 import { BASELINE_FILE } from "../../core/src/contracts/baseline.ts";
@@ -70,6 +70,16 @@ test("doctor names a loose record, and --fix lowers what the plan confirms", asy
     expect(fixed.stdout).toContain("1 finding no longer reported, taken out");
     expect(await Bun.file(join(BASELINE_FILE)).text()).toBe(
       record({ [BLOCKING]: { [KEY]: 1 } })
+    );
+
+    // A record Ropes must not write is left alone, and that is not a pass.
+    await rm(join(BASELINE_FILE));
+    await Bun.write(join("elsewhere.json"), record({}));
+    await symlink(join("elsewhere.json"), join(BASELINE_FILE));
+    const linked = await run("doctor", "--fix", "--json");
+    expect(linked.exitCode).toBe(2);
+    expect(DoctorReportSchema.parse(json(linked)).baseline?.problem).toContain(
+      "is a link"
     );
 
     // A repository with no record gets none from doctor.

@@ -75,6 +75,8 @@ export const BaselineUpkeepSchema = z
     /** Recorded files that are no longer in the repository. */
     dropped: z.array(z.string().min(1)).readonly(),
     file: z.string().min(1),
+    /** True when a step of the check could not run, so counts were kept. */
+    incomplete: z.boolean(),
     /** Recorded findings taken out under rules the plan shows ran. */
     lowered: z.number().int().min(0),
     notes: z.array(z.string()).readonly(),

@@ -34,7 +34,7 @@ Ropes can prove that a rule ran on a file only for the rules it ships. For a too
 
 `rope doctor` runs no check for the record. It names recorded files that are no longer in the repository.
 
-`rope doctor --fix` checks the whole repository and brings the record down where Ropes can prove it: it removes the entries of files that are gone, and lowers a count under a rule Ropes ships when the plan shows that rule ran on the file. It never adds a finding and never creates a record. A count under a tool's own rule or a local rule is left as it is, and the command says how many findings are no longer reported there, so that `rope rules baseline` can show that change to a person before it is written. With `--dry-run` it shows the change and writes nothing.
+`rope doctor --fix` checks the whole repository and brings the record down where Ropes can prove it: it removes the entries of files that are gone, and lowers a count under a rule Ropes ships when the plan shows that rule ran on the file. It never adds a finding and never creates a record. A count under a tool's own rule or a local rule is left as it is, and the command says how many findings are no longer reported there, so that `rope rules baseline` can show that change to a person before it is written. With `--dry-run` it shows the change and writes nothing. When the record must not be written, or a step of the check could not run, `rope doctor --fix` says so and exits 2, because the record was not fully looked after.
 
 ## The file
 
