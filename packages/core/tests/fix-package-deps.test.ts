@@ -4,6 +4,7 @@ import path from "node:path";
 
 import type { StepOutcome } from "../src/adapters/adapter.ts";
 import type { FileInput } from "../src/adapters/batch.ts";
+import { withCopy } from "../src/commands/scratch.ts";
 import { FixReportSchema } from "../src/contracts/fix.ts";
 import type { FixReport } from "../src/contracts/fix.ts";
 import { FINDINGS, FIXED, PASSED } from "./fake-adapter.ts";
@@ -88,4 +89,24 @@ test("a dry run never writes through a link into a package's dependencies", asyn
       "packages/app/docs/shared.md"
     );
   });
+});
+
+test("a preview input keeps its package's folder real, whichever separator names it", async () => {
+  const seen: boolean[] = [];
+  await withRepo(TREE, {}, async ({ root }) => {
+    await ignoreModules(root);
+    for (const named of [`${APP_MODULES}/dep`, "packages\\app\\node_modules"]) {
+      // eslint-disable-next-line no-await-in-loop -- one copy at a time
+      await withCopy(
+        { root, vcsRoot: root },
+        [],
+        async (copy) => {
+          const found = await lstat(path.join(copy, APP_MODULES));
+          seen.push(found.isSymbolicLink());
+        },
+        [{ directory: true, path: named, source: path.join(root, APP_MODULES) }]
+      ).catch(() => seen.push(false));
+    }
+  });
+  expect(seen).toEqual([false, false]);
 });

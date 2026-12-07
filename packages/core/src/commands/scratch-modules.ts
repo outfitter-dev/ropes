@@ -5,9 +5,12 @@ import type { PreviewInput } from "../adapters/adapter.ts";
 
 export const MODULES = "node_modules";
 
+/** A path's parts, whichever separator the caller built it with. */
+const partsOf = (file: string): string[] => file.split(/[\\/]/u);
+
 /** Whether a root-relative path is in a dependency folder, at any depth. */
 export const inModules = (file: string): boolean =>
-  file.split(path.sep).includes(MODULES);
+  partsOf(file).includes(MODULES);
 
 const isDir = async (dir: string): Promise<boolean> => {
   try {
@@ -46,9 +49,9 @@ export const linkPackageModules = async (
   dirs: ReadonlySet<string>,
   inputs: readonly PreviewInput[]
 ) => {
-  const copied = inputs.map((input) => input.path.split(path.sep));
+  const copied = inputs.map((input) => partsOf(input.path));
   const holdsInput = (dir: string): boolean => {
-    const held = [...dir.split(path.sep), MODULES];
+    const held = [...partsOf(dir), MODULES];
     return copied.some((parts) => held.every((part, at) => parts[at] === part));
   };
   const folders = new Set<string>();
