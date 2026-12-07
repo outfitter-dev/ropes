@@ -4,6 +4,38 @@ import { renderAdopt, renderBaseline, renderRules } from "@ropes/core/render";
 
 import { fail, print } from "./output.ts";
 
+const baseline = async (
+  request: ReadRequest,
+  packs: readonly string[],
+  values: {
+    readonly "accept-new"?: boolean;
+    readonly "dry-run"?: boolean;
+    readonly yes?: boolean;
+  },
+  json: boolean
+): Promise<number> => {
+  if (packs.length > 0 || values["dry-run"] === true) {
+    return fail(
+      "rope rules baseline records the whole repository. It takes --yes and --accept-new.",
+      json
+    );
+  }
+  const ran = await rulesBaseline({
+    ...request,
+    acceptNew: values["accept-new"] === true,
+    paths: [],
+    yes: values.yes === true,
+  });
+  if (!ran.ok) {
+    return fail(ran.error, json);
+  }
+  print(json ? JSON.stringify(ran.value, null, 2) : renderBaseline(ran.value));
+  if (ran.value.incomplete) {
+    return EXIT_CODE.incomplete;
+  }
+  return ran.value.pending.length === 0 ? EXIT_CODE.clean : EXIT_CODE.findings;
+};
+
 export const rulesCommand = async (
   request: ReadRequest,
   values: {
@@ -14,6 +46,9 @@ export const rulesCommand = async (
   json: boolean
 ): Promise<number> => {
   const [action = "list", ...packs] = request.paths;
+  if (values["accept-new"] === true && action !== "baseline") {
+    return fail("--accept-new is only for rules baseline.", json);
+  }
   if (action === "adopt") {
     const ran = await rulesAdopt({
       ...request,
@@ -30,30 +65,7 @@ export const rulesCommand = async (
       : EXIT_CODE.findings;
   }
   if (action === "baseline") {
-    if (packs.length > 0 || values["dry-run"] === true) {
-      return fail(
-        "rope rules baseline records the whole repository. It takes --yes and --accept-new.",
-        json
-      );
-    }
-    const ran = await rulesBaseline({
-      ...request,
-      acceptNew: values["accept-new"] === true,
-      paths: [],
-      yes: values.yes === true,
-    });
-    if (!ran.ok) {
-      return fail(ran.error, json);
-    }
-    print(
-      json ? JSON.stringify(ran.value, null, 2) : renderBaseline(ran.value)
-    );
-    return ran.value.pending.length === 0
-      ? EXIT_CODE.clean
-      : EXIT_CODE.findings;
-  }
-  if (values["accept-new"] === true) {
-    return fail("--accept-new is only for rules baseline.", json);
+    return await baseline(request, packs, values, json);
   }
   if (action !== "list" || packs.length > 0) {
     return fail(

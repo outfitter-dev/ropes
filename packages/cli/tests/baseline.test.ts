@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
+import { rm, symlink } from "node:fs/promises";
 import path from "node:path";
 
 import { parsePlan, parseResult } from "@ropes/core";
 
 import { BASELINE_FILE } from "../../core/src/contracts/baseline.ts";
+import { RulesBaselineReportSchema } from "../../core/src/contracts/rules-report.ts";
 import {
   json,
   runEntry,
@@ -212,6 +214,28 @@ test("rules baseline writes the record, and afterwards only lowers it", async ()
     const tidy = await run("check", BASELINE_FILE);
     expect(tidy.exitCode).toBe(0);
 
+    // A rule waiting on a deadline is advisory, and its record stays.
+    const kept = await Bun.file(join(BASELINE_FILE)).text();
+    await Bun.write(
+      join("rope.toml"),
+      `${BASE}\n[rules.enforcement]\n"${RULE}" = "2099-01-01"\n`
+    );
+    const waiting = await run("rules", "baseline", "--yes", "--json");
+    expect(waiting.exitCode).toBe(0);
+    const report = RulesBaselineReportSchema.parse(json(waiting));
+    expect(report.lowered).toBe(0);
+    expect(await Bun.file(join(BASELINE_FILE)).text()).toBe(kept);
+
+    // A link at the record's path is never written through.
+    await rm(join(BASELINE_FILE));
+    await symlink(join("elsewhere.json"), join(BASELINE_FILE));
+    const linked = await run("rules", "baseline", "--yes");
+    expect(linked.exitCode).toBe(2);
+    expect(linked.stderr).toContain("is a link");
+    expect(await Bun.file(join("elsewhere.json")).exists()).toBe(false);
+
+    const adopt = await run("rules", "adopt", "--accept-new");
+    expect(adopt.exitCode).toBe(2);
     const paths = await run("rules", "baseline", ADVISORY);
     expect(paths.exitCode).toBe(2);
     const stray = await run("check", "--accept-new");

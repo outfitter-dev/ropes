@@ -106,6 +106,8 @@ export const RulesBaselineReportSchema = z
     /** Recorded files that are no longer in the repository. */
     dropped: z.array(z.string().min(1)).readonly(),
     file: z.string().min(1),
+    /** True when a step could not run. Nothing says its files are clean. */
+    incomplete: z.boolean(),
     /** Recorded findings a completed check no longer reports. */
     lowered: z.number().int().min(0),
     /** What a person should know, one line each. */

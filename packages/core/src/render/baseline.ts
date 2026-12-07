@@ -29,6 +29,9 @@ export const renderBaseline = (report: RulesBaselineReport): string => {
             "Fix them, or run the command with `--accept-new` to record them.",
           ].join("\n"),
         ];
+  if (diff === "" && report.incomplete && report.recorded.files === 0) {
+    return [...beyond, ...report.notes].join("\n\n");
+  }
   if (diff === "") {
     return [`${holds} Nothing changes.`, ...beyond, ...report.notes].join(
       "\n\n"
@@ -36,7 +39,9 @@ export const renderBaseline = (report: RulesBaselineReport): string => {
   }
   return [
     holds,
-    [written ? "Recorded:" : "Would record:", ...changes].join("\n"),
+    ...(changes.length === 0
+      ? []
+      : [[written ? "Recorded:" : "Would record:", ...changes].join("\n")]),
     ...(written ? [] : [diff.trimEnd()]),
     ...beyond,
     ...report.notes,

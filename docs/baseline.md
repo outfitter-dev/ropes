@@ -15,22 +15,26 @@ The command runs the checks `rope check` would run on the whole repository and c
 
 The first run records every such finding. Once a record exists, the command only brings it down:
 
-- A count is lowered to what the file holds now, and removed at zero, when the rule's check ran to completion on that file.
+- A count is lowered to what the file holds now, and removed at zero, when the rule's check ran to completion on that file. Findings that `[rules.enforcement]` holds at advisory still count as held by the file, so a rule waiting on a deadline keeps its record.
 - An entry for a file that is no longer in the repository is removed.
 - An entry for a file that exists and that this run did not check is kept as it is.
 - A file that holds more than its count, or a finding the record does not name, is listed and left out. The command exits 1, as `rope check` would.
 
 `--accept-new` records those too. Use it when a rule is newly turned on, or when new findings were let in on purpose. `rope doctor` does not yet report or lower a loose record.
 
+The command exits 0 when the record covers every finding it can hold, 1 when findings were left out, and 2 when a step could not run. An incomplete run writes no first record, because that record would miss whatever the step would have found. It may still lower an existing one for the checks that did run. A `syntax` finding or a report Ropes makes itself is never recorded, so the command says how many of those still block.
+
+Ropes refuses to write when `.ropes/baseline.json` is a link or a directory.
+
 ## The file
 
 ```json
 {
-  "version": 0,
   "entries": {
-    "src/server.ts": { "oxlint/typescript(no-floating-promises)": 4 },
-    "docs/guide.md": { "rumdl/MD013": 12 }
-  }
+    "docs/guide.md": { "rumdl/MD013": 12 },
+    "src/server.ts": { "oxlint/typescript(no-floating-promises)": 4 }
+  },
+  "version": 0
 }
 ```
 

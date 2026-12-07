@@ -117,3 +117,18 @@ test("a count stays when its check did not run", () => {
   expect(clean.entries).toEqual({ "a.md": { "other/a": 1 } });
   expect(clean.lowered).toBe(3);
 });
+
+test("a rule the config holds at advisory keeps its record", () => {
+  const quiet = finding("a", {
+    enforcement: {
+      level: "advisory",
+      source: { file: "rope.toml", key: "fake/a", kind: "file" },
+    },
+  });
+  const current = record({ "a.md": { "fake/a": 2 } });
+  const held = nextRecord(PLAN, ran([quiet, quiet]), current, NONE);
+  expect(held.entries).toEqual({ "a.md": { "fake/a": 2 } });
+  expect(held.lowered).toBe(0);
+  const fewer = nextRecord(PLAN, ran([quiet]), current, NONE);
+  expect(fewer.entries).toEqual({ "a.md": { "fake/a": 1 } });
+});

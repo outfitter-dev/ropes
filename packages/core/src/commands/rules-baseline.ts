@@ -1,7 +1,9 @@
+import { lstat } from "node:fs/promises";
 import path from "node:path";
 
 import { BASELINE_FILE, BASELINE_VERSION } from "../contracts/baseline.ts";
 import type { Recorded } from "../contracts/baseline.ts";
+import { toolOwned } from "../contracts/enforcement.ts";
 import { SCHEMA_VERSION } from "../contracts/plan.ts";
 import type { StepResult } from "../contracts/result.ts";
 import type { RulesBaselineReport } from "../contracts/rules-report.ts";
@@ -24,15 +26,47 @@ export interface RulesBaselineRequest extends ReadRequest {
 
 const unusable = (error: string): Operation<never> => ({ error, ok: false });
 
-const notesOf = (steps: readonly StepResult[]): string[] => {
+const plural = (count: number, one: string, many: string): string =>
+  `${count} ${count === 1 ? one : many}`;
+
+const notesOf = (steps: readonly StepResult[], first: boolean): string[] => {
   const unfinished = steps.filter(
     (step) => step.status === "incomplete"
   ).length;
-  return unfinished === 0
-    ? []
-    : [
-        `${unfinished} ${unfinished === 1 ? "step" : "steps"} could not run. A count is not lowered for a check that did not run. \`rope check\` says which.`,
-      ];
+  const beyond = steps
+    .flatMap((step) => step.findings)
+    .filter(
+      (finding) =>
+        !toolOwned(finding.rule) && finding.enforcement?.level !== "advisory"
+    ).length;
+  return [
+    ...(unfinished === 0
+      ? []
+      : [
+          `${plural(unfinished, "step", "steps")} could not run, so the run is incomplete. ${first ? "A first record needs every check to run, so none is written." : "A count is not lowered for a check that did not run."} \`rope check\` says which.`,
+        ]),
+    ...(beyond === 0
+      ? []
+      : [
+          `${plural(beyond, "blocking finding is", "blocking findings are")} of a kind a record cannot hold, so \`rope check\` still reports ${beyond === 1 ? "it" : "them"}.`,
+        ]),
+  ];
+};
+
+/** Why Ropes must not write the record at its path, if anything says so. */
+const blocked = async (
+  root: string,
+  target: string
+): Promise<string | undefined> => {
+  const beyond = await outside(root, [{ path: BASELINE_FILE }]);
+  if (beyond !== undefined) {
+    return `${beyond} leads outside the repository, so Ropes will not write it.`;
+  }
+  const found = await lstat(target).catch(() => null);
+  if (found === null || found.isFile()) {
+    return undefined;
+  }
+  return `${BASELINE_FILE} is ${found.isSymbolicLink() ? "a link" : "not a file"}, so Ropes will not write it.`;
 };
 
 const totalOf = (
@@ -81,11 +115,10 @@ export const recordBaseline = async (
     return prepared;
   }
   const { adapters, plan, root } = prepared.value;
-  const beyond = await outside(root.root, [{ path: BASELINE_FILE }]);
-  if (beyond !== undefined) {
-    return unusable(
-      `${beyond} leads outside the repository, so Ropes will not write it.`
-    );
+  const target = path.join(root.root, BASELINE_FILE);
+  const refused = await blocked(root.root, target);
+  if (refused !== undefined) {
+    return unusable(refused);
   }
   const result = await runPlan(plan, adapters, { mode: "check" });
   const current = await readBaseline(root.root);
@@ -101,11 +134,16 @@ export const recordBaseline = async (
     record?.entries.keys() ?? [],
     new Set(plan.paths.map((entry) => entry.path))
   );
-  const next = nextRecord(plan, result.steps, record?.entries, {
-    acceptNew: request.acceptNew === true,
-    gone: new Set(dropped),
-  });
-  const target = path.join(root.root, BASELINE_FILE);
+  const incomplete = result.outcome === "incomplete";
+  const first = record === undefined;
+  // A first record takes every finding, so it needs every check to have run.
+  const next =
+    incomplete && first
+      ? { accepted: 0, entries: {}, lowered: 0, pending: [] }
+      : nextRecord(plan, result.steps, record?.entries, {
+          acceptNew: request.acceptNew === true,
+          gone: new Set(dropped),
+        });
   const handle = Bun.file(target);
   const before = (await handle.exists()) ? await handle.text() : "";
   const text = `${JSON.stringify(
@@ -114,7 +152,7 @@ export const recordBaseline = async (
     2
   )}\n`;
   const same =
-    record !== undefined &&
+    (!first || incomplete) &&
     next.accepted === 0 &&
     next.lowered === 0 &&
     dropped.length === 0;
@@ -130,8 +168,9 @@ export const recordBaseline = async (
       diff: same ? "" : unifiedDiff(BASELINE_FILE, before, text),
       dropped,
       file: BASELINE_FILE,
+      incomplete,
       lowered: next.lowered,
-      notes: notesOf(result.steps),
+      notes: notesOf(result.steps, first),
       pending: next.pending,
       recorded: totalOf(next.entries),
       schemaVersion: SCHEMA_VERSION,
