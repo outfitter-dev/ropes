@@ -10,7 +10,10 @@ import { exec } from "../exec.ts";
 import { heldTo } from "../pins.ts";
 import { REPORTS, readFacts } from "./facts.ts";
 import { oldRules } from "./migrate/markdownlint/compared-rules.ts";
-import { oldFindings } from "./migrate/markdownlint/findings.ts";
+import {
+  oldFindings,
+  TOOL as REPLACED,
+} from "./migrate/markdownlint/findings.ts";
 import { runBatch } from "./run.ts";
 
 const ID = "rumdl";
@@ -68,7 +71,8 @@ export const rumdlAdapter = (options: RumdlOptions = {}): Adapter => {
     facts: (root) => readFacts(command, root),
     fix,
     probe,
-    replacedRules: (root) => oldRules(root, command),
+    replacedRules: (root, allowed) => oldRules(root, command, allowed),
+    replacedTool: REPLACED,
     replaces: oldFindings,
   };
 };

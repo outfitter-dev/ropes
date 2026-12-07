@@ -2,23 +2,28 @@ import path from "node:path";
 
 import { z } from "zod";
 
-/** Configs that are scripts. Reading one would mean running it. */
-const SCRIPTS = [
-  ".markdownlint-cli2.cjs",
-  ".markdownlint-cli2.mjs",
-  ".markdownlint.cjs",
-  ".markdownlint.mjs",
-];
-/** In the order markdownlint-cli2 prefers them. */
-const RUNNER_FILES = [".markdownlint-cli2.jsonc", ".markdownlint-cli2.yaml"];
-const RULE_FILES = [
-  ".markdownlint.jsonc",
-  ".markdownlint.json",
-  ".markdownlint.yaml",
-  ".markdownlint.yml",
-];
-export const PACKAGE = "package.json";
-export const PACKAGE_KEY = "markdownlint-cli2";
+import {
+  isScript,
+  PACKAGE,
+  PACKAGE_KEY,
+  present,
+  RULE_FILES,
+  RULE_SCRIPTS,
+  RUNNER_FILES,
+  RUNNER_SCRIPTS,
+  SCRIPTS,
+} from "./names.ts";
+import type { ScriptReader } from "./names.ts";
+import { runnerNotes, SETTLED } from "./notes.ts";
+
+export {
+  CONFIG_FILES,
+  CONFIG_INPUTS,
+  PACKAGE,
+  PACKAGE_KEY,
+  present,
+} from "./names.ts";
+export type { ScriptReader } from "./names.ts";
 
 const Table = z.record(z.string(), z.unknown());
 
@@ -27,7 +32,12 @@ export type Rules = Readonly<Record<string, unknown>>;
 /** The old Markdown linter's config, when the repository has one. */
 export type Source =
   | { readonly kind: "none" }
-  | { readonly kind: "blocked"; readonly message: string }
+  | {
+      readonly kind: "blocked";
+      readonly message: string;
+      /** Set when the file is a script that was not run. */
+      readonly script?: string;
+    }
   | {
       readonly kind: "found";
       /** Root-relative, for messages. */
@@ -39,51 +49,10 @@ export type Source =
       readonly settled: readonly string[];
     };
 
-export const present = async (
-  root: string,
-  names: readonly string[]
-): Promise<string[]> => {
-  const found = await Promise.all(
-    names.map((name) => Bun.file(path.join(root, name)).exists())
-  );
-  return names.filter((_, index) => found[index] === true);
-};
-
 const parse = (name: string, text: string): unknown =>
   name.endsWith(".yaml") || name.endsWith(".yml")
     ? Bun.YAML.parse(text)
     : Bun.JSONC.parse(text);
-
-const CHOOSES: Readonly<Record<string, string>> = {
-  globs: "include",
-  ignores: "exclude",
-};
-
-const runnerNote = (file: string, key: string): string => {
-  const ours = CHOOSES[key];
-  if (ours !== undefined) {
-    return `\`${key}\` in ${file} chooses files, which is the Ropes config's job. \`rope init\` writes it as \`${ours}\` in a new Ropes config. Add it by hand to one that is already there.`;
-  }
-  return key === "gitignore"
-    ? `\`gitignore\` in ${file} needs no line here: Ropes leaves out the files git ignores.`
-    : `\`${key}\` in ${file} is a markdownlint-cli2 setting with no equivalent here.`;
-};
-
-/**
- * Settings whose note asks nothing more of the rules: git's ignore list is
- * already honored, and the file choices are the Ropes config's to carry.
- */
-const SETTLED = new Set(["gitignore", ...Object.keys(CHOOSES)]);
-
-/** A note for each runner setting. Only its `config` block holds rules. */
-const runnerNotes = (
-  file: string,
-  table: Rules,
-  only: (key: string) => boolean = () => true
-): string[] =>
-  Object.keys(table)
-    .filter((key) => key !== "config" && key !== "$schema" && only(key))
-    .map((key) => runnerNote(file, key));
 
 const unreadable = (file: string): Source => ({
   kind: "blocked",
@@ -103,9 +72,15 @@ const packageTable = async (root: string): Promise<unknown> => {
   }
 };
 
-const readFile = async (root: string, name: string): Promise<unknown> => {
+const readFile = async (
+  root: string,
+  name: string,
+  script?: ScriptReader
+): Promise<unknown> => {
   try {
-    return parse(name, await Bun.file(path.join(root, name)).text());
+    return isScript(name)
+      ? await script?.(root, name)
+      : parse(name, await Bun.file(path.join(root, name)).text());
   } catch {
     return undefined;
   }
@@ -114,9 +89,10 @@ const readFile = async (root: string, name: string): Promise<unknown> => {
 const tableOf = async (
   root: string,
   name: string,
-  inPackage: unknown
+  inPackage: unknown,
+  script?: ScriptReader
 ): Promise<Rules | undefined> => {
-  const raw = name === PACKAGE ? inPackage : await readFile(root, name);
+  const raw = name === PACKAGE ? inPackage : await readFile(root, name, script);
   const table = Table.safeParse(raw);
   return table.success ? table.data : undefined;
 };
@@ -140,66 +116,80 @@ const fromRunner = (
 const runnerOf = async (
   root: string,
   names: readonly string[],
-  inPackage: unknown
+  inPackage: unknown,
+  script?: ScriptReader
 ) => {
   const [file, ...spare] = names;
   const table =
-    file === undefined ? undefined : await tableOf(root, file, inPackage);
+    file === undefined
+      ? undefined
+      : await tableOf(root, file, inPackage, script);
   return { file, spare, table };
 };
 
+/** The runner files the old linter looks for, scripts only for a reader. */
+const runnerNames = (script?: ScriptReader): string[] =>
+  script === undefined ? RUNNER_FILES : [...RUNNER_FILES, ...RUNNER_SCRIPTS];
+
 /**
  * The runner file the old linter reads, with its table. Undefined when there
- * is none, when it cannot be read, or when a script stands in for it.
+ * is none, when it cannot be read, or when a script stands in for it and no
+ * reader was given to run it.
  */
 export const runnerIn = async (
-  root: string
+  root: string,
+  script?: ScriptReader
 ): Promise<{ file: string; table: Rules } | undefined> => {
   const [scripts, runners, inPackage] = await Promise.all([
     present(root, SCRIPTS),
-    present(root, RUNNER_FILES),
+    present(root, runnerNames(script)),
     packageTable(root),
   ]);
   const { file, table } = await runnerOf(
     root,
     [...runners, ...(inPackage === undefined ? [] : [PACKAGE])],
-    inPackage
+    inPackage,
+    script
   );
-  return scripts.length > 0 || file === undefined || table === undefined
+  const held = script === undefined && scripts.length > 0;
+  return held || file === undefined || table === undefined
     ? undefined
     : { file, table };
 };
-
-/** Standalone legacy configs, which can be retired after a successful migration. */
-export const CONFIG_FILES = [...SCRIPTS, ...RUNNER_FILES, ...RULE_FILES];
-/** Preview also needs package.json, even though it must never be retired. */
-export const CONFIG_INPUTS = [...CONFIG_FILES, PACKAGE];
 
 /**
  * Finds the config the old linter would have used and reads its rules. A
  * rules file replaces the `config` block of a runner file beside it, as it
  * does for the old linter, and the runner's other settings still get a note.
  * Any file that was not read is named, so nothing is passed over in silence.
- * A script is never run.
+ * A script is run only by the reader a caller passes, and never without one.
  */
-export const findSource = async (root: string): Promise<Source> => {
+export const findSource = async (
+  root: string,
+  script?: ScriptReader
+): Promise<Source> => {
   const [scripts, runners, plain, inPackage] = await Promise.all([
     present(root, SCRIPTS),
-    present(root, RUNNER_FILES),
-    present(root, RULE_FILES),
+    present(root, runnerNames(script)),
+    present(
+      root,
+      script === undefined ? RULE_FILES : [...RULE_FILES, ...RULE_SCRIPTS]
+    ),
     packageTable(root),
   ]);
-  const [script] = scripts;
-  if (script !== undefined) {
+  const [first] = scripts;
+  if (script === undefined && first !== undefined) {
     return {
       kind: "blocked",
-      message: `${script} is a script, and Ropes does not run it to read the old Markdown rules. Write the rules this repository still wants into a new .rumdl.toml by hand.`,
+      message: `${first} is a script, and Ropes does not run it to read the old Markdown rules. Write the rules this repository still wants into a new .rumdl.toml by hand.`,
+      script: first,
     };
   }
   const runner = await runnerOf(
     root,
     [...runners, ...(inPackage === undefined ? [] : [PACKAGE])],
-    inPackage
+    inPackage,
+    script
   );
   const [rulesFile, ...spareRules] = plain;
   if (runner.file !== undefined && runner.table === undefined) {
@@ -224,7 +214,7 @@ export const findSource = async (root: string): Promise<Source> => {
       ? { kind: "none" }
       : fromRunner(held.file, held.table, { notes, settled });
   }
-  const rules = await tableOf(root, rulesFile, inPackage);
+  const rules = await tableOf(root, rulesFile, inPackage, script);
   if (rules === undefined) {
     return unreadable(rulesFile);
   }

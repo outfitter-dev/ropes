@@ -73,6 +73,19 @@ export const OccurrenceSchema = z
 export type Occurrence = z.infer<typeof OccurrenceSchema>;
 
 /**
+ * One file of the repository whose code a replaced tool ran, or that names
+ * code it ran, because the person running the comparison allowed that kind.
+ */
+export const RanCodeSchema = z
+  .object({
+    /** Root-relative. */
+    file: z.string().min(1),
+    kind: z.enum(["config", "extensions"]),
+  })
+  .readonly();
+export type RanCode = z.infer<typeof RanCodeSchema>;
+
+/**
  * One tool Ropes replaced, and its findings beside those of the tool Ropes
  * runs in its place, on the files Ropes plans for that check. `same` is the
  * same findings, `additions` is findings only Ropes reports, and `differs`
@@ -85,6 +98,8 @@ export const ComparedFindingsSchema = z
     both: z.number().int().nonnegative(),
     /** How many files both tools were run on. */
     files: z.number().int().nonnegative(),
+    /** The repository's code that ran for this, by leave. Absent for none. */
+    ranCode: z.array(RanCodeSchema).readonly().optional(),
     /** Why one of the two runs could not be read. Only when incomplete. */
     reason: z.string().min(1).optional(),
     /** Findings only the replaced tool reports. */
@@ -141,6 +156,8 @@ export const ComparedRulesSchema = z
     file: z.string().min(1).optional(),
     /** What that config says that could not be set beside a rule. */
     notes: z.array(z.string().min(1)).readonly(),
+    /** The repository's code that ran for this, by leave. Absent for none. */
+    ranCode: z.array(RanCodeSchema).readonly().optional(),
     /** Why the rules could not be compared. Only when incomplete. */
     reason: z.string().min(1).optional(),
     /** The name of the tool the repository used before. */
@@ -177,6 +194,11 @@ export type CompareVerdict = z.infer<typeof CompareVerdictSchema>;
  */
 export const CompareReportSchema = z
   .object({
+    /**
+     * The names given to `--allow-code`. Absent when the run was not allowed
+     * to run any of the repository's code.
+     */
+    allowedCode: z.array(z.string().min(1)).readonly().optional(),
     compared: z.array(ComparedToolSchema).readonly(),
     /** Tools Ropes replaced that the repository still has set up. */
     findings: z.array(ComparedFindingsSchema).readonly(),

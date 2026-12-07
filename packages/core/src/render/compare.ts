@@ -8,6 +8,7 @@ import type {
   RuleDifference,
   ToolOnly,
 } from "../contracts/compare.ts";
+import { allowedLines } from "./compare-code.ts";
 
 /** How many paths of one list a person is shown. `--json` has them all. */
 const SHOWN = 20;
@@ -209,7 +210,16 @@ export const renderCompare = (report: CompareReport): string => {
     ...report.rules.flatMap(rulesOf),
     ...unlisted(report),
   ];
+  const allowed = allowedLines(report);
   return lines.length === 0
-    ? "Nothing to compare: no check that is on has a tool that lists its own files, and no replaced tool is still set up."
-    : [...lines, "", verdictLine(report)].join("\n");
+    ? [
+        "Nothing to compare: no check that is on has a tool that lists its own files, and no replaced tool is still set up.",
+        ...allowed,
+      ].join("\n")
+    : [
+        ...lines,
+        ...(allowed.length === 0 ? [] : ["", ...allowed]),
+        "",
+        verdictLine(report),
+      ].join("\n");
 };

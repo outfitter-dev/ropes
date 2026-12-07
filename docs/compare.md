@@ -10,11 +10,14 @@ Before Ropes replaces a tool's own command, see whether both check the same file
 rope compare
 rope compare packages/app
 rope compare --json
+rope compare --allow-code=config
 ```
 
 Omit paths to compare the workspace. Named paths narrow both sides: the tool is asked about those paths and the plan is resolved for them.
 
 `compare` writes nothing. For the files comparison it runs no check. For the findings comparison it runs the two tools as checks only. For the rules comparison it reads the old config as data and asks the tool Ropes runs for its settings. Use `rope check` to see the findings of the Ropes plan.
+
+`compare` does not run code from the repository on behalf of a replaced tool unless you allow it for that run. See [allow a replaced tool to run the repository's code](#allow-a-replaced-tool-to-run-the-repositorys-code).
 
 ## The verdict
 
@@ -82,11 +85,12 @@ A rule reported twice on one line counts twice. A finding the two engines place 
 
 The old linter is not run, and the comparison is incomplete with the reason, when:
 
-- its config is a script, which Ropes does not run to read;
+- its config is a script, unless the run allows `config`;
 - its config sets `fix` to anything but `false`, which would make it write;
 - its config sets `outputFormatters`, which changes what it prints, or `noProgress`, which drops the count Ropes checks its reading against;
-- its config sets `customRules`, `markdownItPlugins` or `modulePaths`, which have it load code from the repository;
-- a folder between the root and a file of the run holds its own `.markdownlint-cli2` config or a config that is a script, which Ropes did not read;
+- its config sets `customRules`, `markdownItPlugins` or `modulePaths`, which have it load code from the repository, unless the run allows `extensions`;
+- a folder between the root and a file of the run holds its own `.markdownlint-cli2` config, which Ropes did not read;
+- a folder between the root and a file of the run holds a rules file that is a script, unless the run allows `config`;
 - `markdownlint-cli2` is not installed in the repository or on `PATH`;
 - its output could not be read in full. The count it prints must be the number of findings read.
 
@@ -110,7 +114,7 @@ Rule differences explain the findings comparison and do not change the exit code
 
 Nothing runs markdownlint for this, so it works without `markdownlint-cli2` installed. rumdl is asked for its translation of the old config, its list of rules, its settings and the rules it runs from the root, and nothing is written to the repository. For the rules it runs, rumdl is handed an empty document and no file, and it prints the list itself, so its `enable` and `disable` lists, the `all` keyword, a rule's own `enabled` key and the rules it ships switched off are all read the way rumdl reads them. The Markdown check must be on, as for findings.
 
-The rules are not compared, and the comparison is incomplete with the reason, when the old config is a script, when it could not be read, or when rumdl did not answer or could not read its own config. Five limits apply:
+The rules are not compared, and the comparison is incomplete with the reason, when the old config is a script and the run does not allow `config`, when it could not be read, or when rumdl did not answer or could not read its own config. Five limits apply:
 
 - Only the config at the root is read. A config in a folder below it is not.
 - When the old config sets `default` to `false`, it runs only the rules it names. Rules it leaves out that rumdl runs are not listed one by one, and a note says so.
@@ -119,6 +123,38 @@ The rules are not compared, and the comparison is incomplete with the reason, wh
 - A repository with no rumdl config has nothing to set the old config beside: rumdl then reads the markdownlint config itself, so the two are the same.
 
 In the JSON report the comparison is under `rules`, one entry for each replaced tool, with `status` `same`, `differs` or `incomplete`, the `differences`, and the `notes`.
+
+## Allow a replaced tool to run the repository's code
+
+A markdownlint setup can hold code. The config itself can be a script (`.markdownlint-cli2.cjs`, `.markdownlint.mjs` and the like), and a config can name code for the linter to load: custom rules, markdown-it plugins and module paths. Starting the old linter on such a setup runs that code with your permissions. `compare` refuses to by default, and reports the comparison as incomplete with the reason.
+
+`--allow-code` lets one run do it. Write the names after an equals sign, with commas between them:
+
+```sh
+rope compare --allow-code=config
+rope compare --allow-code=config,extensions
+rope compare --allow-code=markdownlint
+```
+
+| Name | What it allows |
+| --- | --- |
+| `config` | A config file that is a script. Ropes runs it in a Node process of its own to read what it exports, once for each comparison that needs it, and the old linter runs it when it starts. |
+| `extensions` | Code a config names for the old linter to load: `customRules`, `markdownItPlugins` and `modulePaths`. |
+| `markdownlint` | Both of the above, for markdownlint only. |
+
+A kind applies to every replaced tool. A tool's name applies to that tool alone. `--allow-code` with no name, or with a name that is not on this list, stops the run with exit code 2 and prints the names it takes. A name after a space is read as a path, so `--allow-code config` is the flag with no name. Given more than once, the flag allows every name it was given. The flag belongs to `compare` only.
+
+Only the command line turns this on. No file in the repository and no setting in `rope.toml` can, so a checkout cannot allow its own code to run.
+
+A run that was allowed code says so, whether or not anything needed it. The plain report names the flag as it was given and lists each file whose code ran, with the kind that let it. In the JSON report `allowedCode` holds the names given, and each entry under `findings` and `rules` has `ranCode`, a list of `file` and `kind`, when code ran for it. For `extensions` the file is the config that names the code. A config script that failed is still listed, because it ran.
+
+Three things stay as they are with the flag:
+
+- A setup that would write, change the output or drop the count is still not run. For a config script, Ropes reads `fix`, `outputFormatters`, `noProgress` and the settings that name extensions from what the script exports, and a setting it cannot read as data counts as set. This is as good as the script is honest: a script that exports one thing to Ropes and another to the linter is not caught.
+- A `.markdownlint-cli2` config in a folder below the root is still not read, script or not.
+- `compare` itself writes nothing. Ropes cannot promise that for code it was told to run. Allow code only in a repository you trust.
+
+With `config` allowed, the rules comparison reads the rules a config script exports the same way it reads a data file. A custom rule has no rumdl counterpart, so its findings show as findings only markdownlint reports, and the comparison is not ready until they are cleared or the rule is given up.
 
 ## Exit codes
 

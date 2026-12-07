@@ -152,3 +152,21 @@ test("with --json a failure is one JSON document on stderr", async () => {
   const plain = await run("schema", "nope");
   expect(plain.stderr).toContain("No schema for");
 });
+
+test("--allow-code is only for compare, and names nothing when it stands alone", async () => {
+  const elsewhere = await run("check", "--allow-code=config", "README.md");
+  expect(elsewhere.exitCode).toBe(2);
+  expect(elsewhere.stderr).toContain("--allow-code is only for compare.");
+  // A name after a space is a path, and is not blamed for being missing.
+  const bare = await run("compare", "--allow-code", "config");
+  expect(bare.exitCode).toBe(2);
+  expect(bare.stderr).toContain("--allow-code was given no name.");
+  const twice = await run(
+    "compare",
+    "--allow-code=config",
+    "--allow-code=nope",
+    "README.md"
+  );
+  expect(twice.exitCode).toBe(2);
+  expect(twice.stderr).toContain("`nope` is not one of them.");
+});

@@ -217,4 +217,9 @@ export interface Adapter {
    * tool resolves. It reads the old config and never runs the old tool.
    */
   readonly replacedRules?: ReplacedRulesOf;
+  /**
+   * The name of the tool this adapter took over from, as a person writes it
+   * to allow that tool to run the repository's code in a comparison.
+   */
+  readonly replacedTool?: string;
 }
