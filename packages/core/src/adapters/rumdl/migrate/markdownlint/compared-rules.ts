@@ -13,7 +13,7 @@ import { findSource } from "./source.ts";
 import type { Rules } from "./source.ts";
 import { lookup, stated } from "./stated.ts";
 import type { KnownRule } from "./stated.ts";
-import { presetValue, translate } from "./translate.ts";
+import { translate } from "./translate.ts";
 import type { Renames, Sections } from "./translate.ts";
 
 const TOOL = "markdownlint";
@@ -42,9 +42,11 @@ const refused = async (
 
 /**
  * The engine's translation, set right against the engine itself. Its
- * importer copies an option it does not have and drops some it does, so
- * the engine is asked by name for each option the old config states. One the engine does not have is taken out, and is then reported as
- * having no equivalent. One it has and dropped is put back.
+ * importer copies an option it does not have, drops some it does, and
+ * writes one under the name of another. So the engine is asked by name for
+ * each option the old config states. One it does not have is taken out,
+ * and is then reported as having no equivalent. One it has is kept under
+ * its own name, and is no rename.
  */
 const fitted = async (
   command: string,
@@ -53,24 +55,19 @@ const fitted = async (
     readonly imported: Sections;
     readonly known: readonly KnownRule[];
     readonly rules: Rules;
-    readonly settings: Sections;
   },
-  renames: Renames
-): Promise<Sections> => {
+  found: Renames
+): Promise<{ readonly imported: Sections; readonly renames: Renames }> => {
   const idOf = lookup(input.known);
   const asked = [...stated(input.rules, idOf).options].flatMap(([id, keys]) =>
     [...keys]
-      .filter(([key]) => key !== "enabled" && !renames.has(`${id}.${key}`))
+      .filter(([key]) => key !== "enabled")
       .map(([key, old]) => ({ id, key, value: old.value }))
   );
   const answers = await Promise.all(
-    asked.map(
-      async (one) =>
-        // An option with a value here is one the engine has.
-        presetValue(input.settings, one.id, one.key) !== undefined ||
-        (await knows(command, root, one.id, one.key))
-    )
+    asked.map((one) => knows(command, root, one.id, one.key))
   );
+  const renames = new Map(found);
   const sections: Record<string, Readonly<Record<string, unknown>>> = {
     ...input.imported,
   };
@@ -78,12 +75,13 @@ const fitted = async (
     const name = Object.keys(sections).find((each) => idOf(each) === id) ?? id;
     const { [key]: carried, ...rest } = sections[name] ?? {};
     if (answers[index] === true) {
+      renames.delete(`${id}.${key}`);
       sections[name] = { ...rest, [key]: carried ?? value };
-    } else if (carried !== undefined) {
+    } else if (carried !== undefined && !renames.has(`${id}.${key}`)) {
       sections[name] = rest;
     }
   }
-  return sections;
+  return { imported: sections, renames };
 };
 
 /**
@@ -145,12 +143,13 @@ export const oldRules = async (
   };
   // An option the engine renames is found by asking for it alone.
   const first = translate({ ...input, preset: input.settings });
-  const renames = await renamed(command, first.leftover);
-  const delta = ruleDelta({
-    ...input,
-    imported: await fitted(command, root, input, renames),
-    renames,
-  });
+  const fit = await fitted(
+    command,
+    root,
+    input,
+    await renamed(command, first.leftover)
+  );
+  const delta = ruleDelta({ ...input, ...fit });
   const settled = new Set(source.settled);
   return {
     differences: delta.differences,

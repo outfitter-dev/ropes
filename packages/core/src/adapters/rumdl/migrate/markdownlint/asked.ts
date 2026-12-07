@@ -48,13 +48,22 @@ export const running = async (
   return new Set(ids);
 };
 
-/** Whether the engine has an option of this name on the rule. */
+/**
+ * Whether the engine has an option of this name on the rule. It is asked
+ * without the repository's config, which can state a key the engine does
+ * not have and would then be given back as if it did.
+ */
 export const knows = async (
   command: string,
   root: string,
   id: string,
   key: string
 ): Promise<boolean> => {
-  const ran = await run(command, root, ["config", "get", `${id}.${key}`]);
+  const ran = await run(command, root, [
+    "--no-config",
+    "config",
+    "get",
+    `${id}.${key}`,
+  ]);
   return ran?.exitCode === 0;
 };

@@ -84,22 +84,6 @@ withEngine(
   }
 );
 
-withEngine(
-  "an option the engine renames is set beside its new name",
-  {
-    ".markdownlint.json": JSON.stringify({ MD013: { stern: true } }),
-    ".rumdl.toml": "[MD013]\nstrict = false\n",
-  },
-  async (root) => {
-    expect(await oldRules(root)).toMatchObject({
-      differences: [
-        { kind: "option", option: "strict", replaced: true, ropes: false },
-      ],
-      notes: [],
-    });
-  }
-);
-
 const lines = (toml: string, old: Record<string, unknown>) => ({
   ".markdownlint.json": JSON.stringify(old),
   ".rumdl.toml": toml,
@@ -177,6 +161,29 @@ withEngine(
         option: "heading-line-length",
         replaced: 100,
         ropes: 120,
+        rule: "MD013",
+      },
+    ]);
+    expect(answer?.notes).toEqual([
+      "`code_blocks` on MD009 has no equivalent here.",
+    ]);
+  }
+);
+
+withEngine(
+  "an option the engine has is set beside itself, whatever the importer wrote",
+  lines("[MD009]\ncode-blocks = false\n\n[MD013]\nstern = false\n", {
+    MD009: { code_blocks: true },
+    MD013: { stern: true },
+  }),
+  async (root) => {
+    const answer = await rows(root);
+    expect(answer?.differences).toEqual([
+      {
+        kind: "option",
+        option: "stern",
+        replaced: true,
+        ropes: false,
         rule: "MD013",
       },
     ]);
