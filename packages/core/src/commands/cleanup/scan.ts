@@ -44,7 +44,8 @@ const validateScope = async (
         // only when the plan left the file out. Leaving it out quietly would
         // let a later commit clear accepted debt by marking the file.
         throw new Error(
-          generated.has(file)
+          generated.has(file) &&
+            !plan.batches.some((batch) => batch.paths.includes(file))
             ? `${file} has incomplete migration coverage. Its commit marks it as generated (.gitattributes: linguist-generated), so no check runs on it.`
             : `${file} has incomplete migration coverage. The accepted scope must keep its adopted rule enabled.`
         );
