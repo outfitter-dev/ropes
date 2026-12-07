@@ -3,12 +3,11 @@ import path from "node:path";
 import { exec } from "../../../exec.ts";
 import { whichLocal } from "../../../local.ts";
 import type { Occurrence, ReplacedRun } from "../../../replaced.ts";
-import { CONFIG_FILES, findSource, present, runnerIn } from "./source.ts";
+import { nestedConfigs, nestedRefusal, settingRefusal } from "./refusals.ts";
+import { findSource, PACKAGE, PACKAGE_KEY, runnerIn } from "./source.ts";
 
 const TOOL = "markdownlint";
 const COMMAND = "markdownlint-cli2";
-/** Runner files the old linter also reads in the folder of a file it lints. */
-const NESTED = CONFIG_FILES.filter((name) => name.includes("-cli2"));
 /** Paths for one start, well under any limit on a command line. */
 const CHUNK = 200;
 
@@ -26,37 +25,6 @@ const unread = (reason: string): ReplacedRun => ({
   reason,
   tool: TOOL,
 });
-
-/**
- * Why the runner cannot be started as a check that prints what Ropes can
- * read. A setting that makes it fix files would write, and a setting that
- * changes its output leaves nothing to read.
- */
-const refusal = async (
-  root: string,
-  paths: readonly string[]
-): Promise<string | undefined> => {
-  const runner = await runnerIn(root);
-  if (runner?.table.fix === true) {
-    return `\`fix\` in ${runner.file} makes ${COMMAND} write, and a comparison writes nothing`;
-  }
-  if (runner?.table.outputFormatters !== undefined) {
-    return `\`outputFormatters\` in ${runner.file} changes what ${COMMAND} prints`;
-  }
-  const folders = [...new Set(paths.map((file) => path.posix.dirname(file)))]
-    .filter((folder) => folder !== ".")
-    .toSorted();
-  const nested = await Promise.all(
-    folders.map(async (folder) => {
-      const found = await present(path.join(root, folder), NESTED);
-      return found.map((name) => `${folder}/${name}`);
-    })
-  );
-  const [first] = nested.flat();
-  return first === undefined
-    ? undefined
-    : `${first} sets ${COMMAND} up for one folder, and Ropes did not read what it would do`;
-};
 
 type Parsed =
   | { readonly ok: true; readonly findings: readonly Occurrence[] }
@@ -96,13 +64,13 @@ export const parseRun = (text: string, paths: readonly string[]): Parsed => {
 };
 
 const start = async (
-  binary: string,
+  command: readonly string[],
   root: string,
   paths: readonly string[]
 ): Promise<Parsed> => {
   // A leading colon names one file as it is, so no name is read as a glob.
   const { exitCode, stderr, stdout } = await exec(
-    [binary, "--no-globs", ...paths.map((file) => `:${file}`)],
+    [...command, "--no-globs", ...paths.map((file) => `:${file}`)],
     root
   );
   if (exitCode !== 0 && exitCode !== 1) {
@@ -118,20 +86,28 @@ const start = async (
 /**
  * The old Markdown linter's findings on `paths`, from the repository's own
  * install and its own config. Null when the repository has no config for
- * it. A config that is a script is not run.
+ * it, at the root or above any of `paths`. A config that is a script is
+ * not run, and neither is a runner whose settings name code to load.
  */
 export const oldFindings = async (
   root: string,
   paths: readonly string[]
 ): Promise<ReplacedRun | null> => {
-  const source = await findSource(root);
-  if (source.kind === "none") {
+  const [source, nested] = await Promise.all([
+    findSource(root),
+    nestedConfigs(root, paths),
+  ]);
+  if (source.kind === "none" && nested.length === 0) {
     return null;
   }
   if (source.kind === "blocked") {
     return unread(source.message);
   }
-  const refused = await refusal(root, paths);
+  const runner = await runnerIn(root);
+  const refused =
+    (runner === undefined
+      ? undefined
+      : settingRefusal(runner.file, runner.table)) ?? nestedRefusal(nested);
   if (refused !== undefined) {
     return unread(refused);
   }
@@ -139,11 +115,16 @@ export const oldFindings = async (
   if (binary === null) {
     return unread(`${COMMAND} is not installed in the repository or on PATH`);
   }
+  // The runner reads its table in the package manifest only when pointed at it.
+  const command =
+    runner?.file === PACKAGE
+      ? [binary, "--config", PACKAGE, "--configPointer", `/${PACKAGE_KEY}`]
+      : [binary];
   const findings: Occurrence[] = [];
   for (let from = 0; from < paths.length; from += CHUNK) {
     // One start at a time: the runner is not known to be safe side by side.
     // eslint-disable-next-line no-await-in-loop
-    const ran = await start(binary, root, paths.slice(from, from + CHUNK));
+    const ran = await start(command, root, paths.slice(from, from + CHUNK));
     if (!ran.ok) {
       return unread(ran.reason);
     }

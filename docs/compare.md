@@ -68,10 +68,14 @@ A rule reported twice on one line counts twice. A finding the two engines place 
 The old linter is not run, and the comparison is incomplete with the reason, when:
 
 - its config is a script, which Ropes does not run to read;
-- its config sets `fix`, which would make it write, or `outputFormatters`, which changes what it prints;
-- a folder of the run holds its own `.markdownlint-cli2` config, which Ropes did not read;
+- its config sets `fix`, which would make it write;
+- its config sets `outputFormatters`, which changes what it prints, or `noProgress`, which drops the count Ropes checks its reading against;
+- its config sets `customRules`, `markdownItPlugins` or `modulePaths`, which have it load code from the repository;
+- a folder between the root and a file of the run holds its own `.markdownlint-cli2` config or a config that is a script, which Ropes did not read;
 - `markdownlint-cli2` is not installed in the repository or on `PATH`;
 - its output could not be read in full. The count it prints must be the number of findings read.
+
+A repository with no config at the root still gets the comparison when a folder above a file of the run holds one. Rules kept under `markdownlint-cli2` in `package.json` are used: the old linter reads them only when pointed at that table, so Ropes points it there.
 
 A file the old config ignores gets no finding from the old linter, so every rumdl finding on it shows as an addition. Once the lists are settled, `rope init` retires the old config, as [the Markdown standard](markdown-standard.md) describes.
 

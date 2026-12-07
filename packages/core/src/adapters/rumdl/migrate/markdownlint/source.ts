@@ -17,8 +17,8 @@ const RULE_FILES = [
   ".markdownlint.yaml",
   ".markdownlint.yml",
 ];
-const PACKAGE = "package.json";
-const PACKAGE_KEY = "markdownlint-cli2";
+export const PACKAGE = "package.json";
+export const PACKAGE_KEY = "markdownlint-cli2";
 
 const Table = z.record(z.string(), z.unknown());
 

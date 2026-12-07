@@ -101,20 +101,77 @@ test("a runner config in a folder of the run is not passed over", async () => {
   });
 });
 
+test("a runner config in any folder above a file is not passed over", async () => {
+  await write(".markdownlint.json", "{}\n");
+  await write("docs/.markdownlint-cli2.yaml", "fix: true\n");
+  await write("docs/guides/c.md", "# C\n\n\n\ntext\n");
+  expect(await oldFindings(root, ["docs/guides/c.md"])).toMatchObject({
+    ok: false,
+    reason:
+      "docs/.markdownlint-cli2.yaml sets markdownlint-cli2 up for one folder, and Ropes did not read what it would do",
+  });
+});
+
+test("a config below the root counts when the root has none", async () => {
+  await write("docs/.markdownlint-cli2.jsonc", "{}\n");
+  expect(await oldFindings(root, ["a.md"])).toBeNull();
+  expect(await oldFindings(root, ["a.md", "docs/b.md"])).toMatchObject({
+    ok: false,
+    tool: "markdownlint",
+  });
+});
+
+test("a script below the root is not run", async () => {
+  await write(".markdownlint.json", "{}\n");
+  await write("docs/.markdownlint.cjs", "throw new Error('ran');\n");
+  expect(await oldFindings(root, ["docs/b.md"])).toMatchObject({
+    ok: false,
+    reason:
+      "docs/.markdownlint.cjs sets markdownlint-cli2 up for one folder, and Ropes did not read what it would do",
+  });
+});
+
+test("a setup that drops the count, or loads code, is not run", async () => {
+  await write(".markdownlint-cli2.jsonc", '{ "noProgress": true }\n');
+  expect(await oldFindings(root, ["a.md"])).toMatchObject({
+    ok: false,
+    reason:
+      "`noProgress` in .markdownlint-cli2.jsonc keeps markdownlint-cli2 from printing the count Ropes checks its reading against",
+  });
+  for (const key of ["customRules", "markdownItPlugins", "modulePaths"]) {
+    // eslint-disable-next-line no-await-in-loop
+    await write(".markdownlint-cli2.jsonc", `{ "${key}": ["./x.cjs"] }\n`);
+    // eslint-disable-next-line no-await-in-loop
+    expect(await oldFindings(root, ["a.md"])).toEqual({
+      ok: false,
+      reason: `\`${key}\` in .markdownlint-cli2.jsonc has markdownlint-cli2 load code from the repository, and a comparison does not run it`,
+      tool: "markdownlint",
+    });
+  }
+});
+
 const installed = path.join(
   import.meta.dir,
   "../../../node_modules/.bin/markdownlint-cli2"
 );
 
-test("the old linter's own findings are read from a real run, and nothing is written", async () => {
+/** Links the checkout's install into the fixture. False when there is none. */
+const engine = async (): Promise<boolean> => {
   if (!(await Bun.file(installed).exists())) {
     console.warn("skipped: markdownlint-cli2 is not installed");
-    return;
+    return false;
   }
   await symlink(
     path.join(import.meta.dir, "../../../node_modules"),
     path.join(root, "node_modules")
   );
+  return true;
+};
+
+test("the old linter's own findings are read from a real run, and nothing is written", async () => {
+  if (!(await engine())) {
+    return;
+  }
   await write(
     ".markdownlint-cli2.jsonc",
     '{ "config": { "MD041": false }, "globs": ["**/*.md"] }\n'
@@ -129,4 +186,39 @@ test("the old linter's own findings are read from a real run, and nothing is wri
     tool: "markdownlint",
   });
   expect(await Bun.file(path.join(root, "docs/b.md")).text()).toBe(before);
+});
+
+test("a real run under a fixing config above the file leaves the file alone", async () => {
+  if (!(await engine())) {
+    return;
+  }
+  await write(".markdownlint.json", "{}\n");
+  await write("docs/.markdownlint-cli2.yaml", "fix: true\n");
+  const fixable = "# C\n\n\n\ntext   \n";
+  await write("docs/guides/c.md", fixable);
+  expect(await oldFindings(root, ["docs/guides/c.md"])).toMatchObject({
+    ok: false,
+  });
+  expect(await Bun.file(path.join(root, "docs/guides/c.md")).text()).toBe(
+    fixable
+  );
+});
+
+test("rules kept in the package manifest are the ones a real run uses", async () => {
+  if (!(await engine())) {
+    return;
+  }
+  await write(
+    "package.json",
+    '{ "markdownlint-cli2": { "config": { "MD013": { "line_length": 30 } } } }\n'
+  );
+  await write(
+    "long.md",
+    "# T\n\nThis is a prose line that is fifty characters long ok.\n"
+  );
+  expect(await oldFindings(root, ["long.md"])).toEqual({
+    findings: [{ line: 3, path: "long.md", rule: "MD013" }],
+    ok: true,
+    tool: "markdownlint",
+  });
 });
