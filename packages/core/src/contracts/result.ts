@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { BaselineSummarySchema } from "./baseline.ts";
 import { ConflictSchema } from "./conflict.ts";
 import { FindingSchema } from "./finding.ts";
 import { PlanSchema, SCHEMA_VERSION } from "./plan.ts";
@@ -50,6 +51,8 @@ export const outcomeOf = (steps: readonly StepResult[]): Outcome => {
 /** Provisional and unstable. What a run did, next to the plan it ran. */
 export const ResultSchema = z
   .object({
+    /** Present when the plan carries a record of unfixed findings. */
+    baseline: BaselineSummarySchema.optional(),
     /**
      * Present when steps of a `fix` run undid each other. Each is also a
      * finding in `steps`, so the outcome already counts it.

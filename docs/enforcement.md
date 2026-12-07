@@ -47,7 +47,7 @@ Copy both parts from a finding in `rope check --json`. Ropes checks only the too
 
 A tool's level reaches only the tool's own rules. Three kinds of finding stay blocking under it: a `syntax` finding, which means the tool could not parse the file and checked nothing in it; a report Ropes makes about the tool, such as `ropes/fix-conflict` or a shared setting that two configs state differently; and anything from the adapters that keep the Ropes setup, which cannot be named here at all. Naming one of the first two after a tool, as in `"oxlint/syntax"`, is a config error. The type check reports a file that does not parse as `syntax`, with the compiler's code in `nativeRule`, and the editor settings check does the same for a file that is not valid text in its charset. One narrower case can be set: rumdl's `code-block-parse`, where a single code block in a Markdown file did not parse and the rest of the file was still checked.
 
-A repository that starts with many findings can set `<tool>/*` to advisory, see every finding at exit 0, and then move rules to blocking or to a deadline one at a time. Blocking only the findings that are new since a recorded baseline is not available yet.
+A repository that starts with many findings can set `<tool>/*` to advisory, see every finding at exit 0, and then move rules to blocking or to a deadline one at a time. A rule with too many findings to fix at once can also be blocking for new code only: [a recorded baseline](baseline.md) holds the findings a file already has.
 
 ## Discover and adopt packs
 

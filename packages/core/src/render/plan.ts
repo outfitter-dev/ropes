@@ -125,6 +125,10 @@ const pathBlock =
       ),
       "  policy",
       ...planned.policy.map(policyLine),
+      ...Object.entries(planned.baseline ?? {}).map(
+        ([rule, count]) =>
+          `  recorded: up to ${count} of ${rule} ${count === 1 ? "does" : "do"} not block`
+      ),
       ...(planned.targets ?? []).map(targetLine),
       ...(planned.steps.length === 0
         ? ["  no step applies to this file"]
@@ -175,6 +179,9 @@ export const renderPlan = (plan: Plan, context: PlanContext): string =>
     [
       `Root: ${plan.root}`,
       `Config: ${context.configFile ?? "none, so the defaults apply"}`,
+      ...(plan.baseline === undefined
+        ? []
+        : [`Recorded findings: ${plan.baseline.file}`]),
     ].join("\n"),
     ...evaluationLines(plan.evaluation),
     ...plan.paths.map(pathBlock(plan.batches)),

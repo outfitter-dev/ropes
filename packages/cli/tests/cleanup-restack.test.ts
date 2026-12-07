@@ -151,6 +151,20 @@ test("squash landing and restack require qualification against the actual target
       migrationInput(stack.approved, "0".repeat(40), tip)
     );
     expect(missing.exitCode).toBe(2);
+    await Bun.write(
+      path.join(main.root, ".ropes/baseline.json"),
+      '{"version":0,"entries":{}}\n'
+    );
+    const recorded = await save(main.root, "unreviewed record of findings");
+    const withRecord = await command(
+      main.root,
+      migrationInput(stack.approved, tip, recorded)
+    );
+    expect(withRecord.exitCode).toBe(2);
+    expect(withRecord.stderr).toContain(
+      "changes configuration, package evidence, or pins"
+    );
+    await fixtureGit(main.root, "reset", "--hard", tip);
     const configFile = path.join(main.root, "rope.toml");
     const adopted = await Bun.file(configFile).text();
     await Bun.write(configFile, `${adopted}\n# unreviewed context change\n`);
