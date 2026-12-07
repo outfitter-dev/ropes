@@ -14,10 +14,10 @@ import type { ManagedDir } from "../contracts/managed-config.ts";
 import type { Plan } from "../contracts/plan.ts";
 import type { RepoRoot } from "../contracts/root.ts";
 import type { PackageTarget } from "../contracts/targets.ts";
-import { unknownEnforcement } from "../policy/enforcement.ts";
-import { unknownOff, unknownPacks } from "../policy/packs.ts";
 import { resolvePlan } from "../policy/resolve.ts";
+import { readBaseline } from "./baseline.ts";
 import type { Operation, ReadRequest } from "./command.ts";
+import { unknownName } from "./config-names.ts";
 import { validatePreparedDelegation } from "./delegates.ts";
 import { describeConfigError, describeRootError } from "./errors.ts";
 import { evaluationAt } from "./evaluation.ts";
@@ -128,28 +128,9 @@ export const prepare = async (
   const kept = selection.kind === "workspace" ? owned : [];
   const all = [...named, ...walked, ...kept];
   const descriptors = adapters.map(({ descriptor }) => descriptor);
-  const unknownLevel = unknownEnforcement(config.value, descriptors);
-  if (unknownLevel !== undefined) {
-    return {
-      error: `${config.value.file ?? "the config"}: rules.enforcement names unknown rule "${unknownLevel}". Use a shipped rule ID, or <tool>/<rule> with the tool a finding names as its source.`,
-      ok: false,
-    };
-  }
-  const [unknown] = unknownOff(config.value, descriptors);
+  const unknown = unknownName(config.value, descriptors);
   if (unknown !== undefined) {
-    const file = config.value.file ?? "the Ropes config";
-    return {
-      error: `${file}: rules.off: Ropes ships no rule pack or rule named "${unknown}".`,
-      ok: false,
-    };
-  }
-  const [missing] = unknownPacks(config.value, descriptors);
-  if (missing !== undefined) {
-    const file = config.value.file ?? "the Ropes config";
-    return {
-      error: `${file}: rules.packs: Ropes ships no rule pack named "${missing}".`,
-      ok: false,
-    };
+    return { error: unknown, ok: false };
   }
   // Which rule packs apply depends on the whole repository, whatever part
   // of it was selected.
@@ -172,16 +153,21 @@ export const prepare = async (
     ...all,
     ...owned,
   ]);
-  const [packages, generated] = await Promise.all([
+  const [packages, generated, baseline] = await Promise.all([
     packagesAbove(root.root, all),
     marked ?? generatedAmong(root, all),
+    readBaseline(root.root),
   ]);
+  if (!baseline.ok) {
+    return baseline;
+  }
   const resolve = (
     paths: readonly string[],
     targets: readonly PackageTarget[] = [],
     ignored?: ToolIgnores
   ): Plan =>
     resolvePlan({
+      baseline: baseline.value,
       config: config.value,
       ...(ignored === undefined ? {} : { ignored }),
       descriptors: adapters.map(({ descriptor }) =>

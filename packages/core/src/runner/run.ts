@@ -4,6 +4,7 @@ import type { Plan, PlanBatch } from "../contracts/plan.ts";
 import { outcomeOf } from "../contracts/result.ts";
 import type { Result, StepResult } from "../contracts/result.ts";
 import { answered, incomplete } from "./answers.ts";
+import { hold } from "./baseline.ts";
 import { conflictsAfter, textsOf } from "./conflicts.ts";
 import type { Settled } from "./conflicts.ts";
 import { enforce } from "./enforcement.ts";
@@ -166,12 +167,16 @@ export const runPlan = async (
   const ran = plan.paths.flatMap((planned) => byPath.get(planned.path) ?? []);
   // Compared last, so a config a step of this run wrote is the one read.
   const settings = await compareFacts(plan, ready);
-  const steps = enforce(plan, [...ran, ...undone, ...settings.steps]);
+  const { steps, summary } = hold(
+    plan,
+    enforce(plan, [...ran, ...undone, ...settings.steps])
+  );
   const notices = [
     ...(await noticesFor(plan, (id) => ready(id).probe)),
     ...settings.notices,
   ];
   return {
+    ...(summary === undefined ? {} : { baseline: summary }),
     ...(conflicts.length === 0 ? {} : { conflicts }),
     ...(notices.length === 0 ? {} : { notices }),
     outcome: outcomeOf(steps),

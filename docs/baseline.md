@@ -1,0 +1,53 @@
+# Hold old findings with a recorded baseline
+
+A rule with 300 old findings cannot be made blocking in one step, and while it stays advisory finding 301 does not block either. A baseline records the findings each file has today. Those stay visible and do not block. A file that gains a finding of the same rule blocks.
+
+The record is `.ropes/baseline.json`, at the repository root. It is committed, because it decides whether `rope check` passes and has to say the same thing in CI and on every machine.
+
+> [!NOTE] This version of Ropes reads the record and applies it. The command that writes it, `rope rules baseline`, and `rope doctor` lowering a record whose findings were fixed, are not shipped yet. Until then the file is written by hand.
+
+## The file
+
+```json
+{
+  "version": 0,
+  "entries": {
+    "src/server.ts": { "oxlint/typescript(no-floating-promises)": 4 },
+    "docs/guide.md": { "rumdl/MD013": 12 }
+  }
+}
+```
+
+Each entry is a path relative to the root, then a rule, then how many findings of that rule the file may hold. The rule is the finding's `source`, a slash, and the finding's `rule`, as `rope check --json` reports them. A count is a whole number of 1 or more.
+
+A shipped rule is named the same way here, with its tool first: `ast-grep/config/tsconfig-extends`. This differs from `[rules.enforcement]`, which takes a shipped rule ID by itself.
+
+## What a run does with it
+
+Ropes counts a file's findings for each rule after `[rules.enforcement]` has set their levels.
+
+- **At or under the count.** Each finding is reported as advisory, with the record as its `enforcement.source`. In text output the finding says `(advisory, recorded)`.
+- **Over the count.** Every finding of that rule in that file blocks. The record holds no line numbers, so nothing says which finding is the new one. The output names the file, the rule, the number found and the number recorded.
+- **Under the count.** The findings are held, and the run says how many recorded findings are fixed. This blocks nothing.
+
+A rule that `[rules.enforcement]` already holds at advisory is left alone, and its findings keep that setting as their source. A deadline works with a record: before the date the rule is advisory, and from the date it blocks except for what the record holds.
+
+Matching by count has one blind spot. A change that fixes one old finding and adds one new finding of the same rule in the same file leaves the count where it was, and nothing blocks. The number of findings did not grow.
+
+A renamed file has no entry under its new name, so its findings block until the record names the new path.
+
+## What cannot be recorded
+
+- A `syntax` finding. The tool could not read the file and checked nothing in it.
+- A report Ropes makes itself, under `ropes/` or `shared-fact/`.
+- A step that could not run. The run is incomplete and exits 2, as without a record.
+
+A record that names one of the first two is an error. So is a file that is not JSON, a version this Ropes does not know, a count below 1, or a path that leaves the repository. Each stops the run with exit code 2, because a record that cannot be read cannot decide which findings block.
+
+## In `explain` and in JSON
+
+`rope explain` names the record at the top and, under each file, the counts that apply to it. The plan carries `baseline.file` and `baseline.sha256`, the digest of the file's bytes, and each planned path carries its own `baseline` counts. `check` and `fix` run that same plan.
+
+A result from a repository with a record carries `baseline`, with `held`, the number of findings the record kept from blocking, `fixed`, the number of recorded findings a completed check no longer reports, and `over`, one entry for each file and rule above its count. Exit codes are unchanged.
+
+The [baseline proof](../packages/cli/tests/baseline.test.ts) runs these cases with a real engine.

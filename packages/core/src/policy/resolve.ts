@@ -1,3 +1,4 @@
+import type { Baseline } from "../contracts/baseline.ts";
 import { SCHEMA_VERSION } from "../contracts/plan.ts";
 import type {
   Evaluation,
@@ -17,6 +18,8 @@ import type { PathPlanInput, Scope } from "./plan-path.ts";
 import { readScope, rewriteScope } from "./rule-scope.ts";
 
 export interface ResolveInput extends PathPlanInput {
+  /** The committed record of unfixed findings, when the repository has one. */
+  readonly baseline?: Baseline | undefined;
   readonly root: string;
   readonly evaluation?: Evaluation;
   /**
@@ -46,6 +49,17 @@ const generatedPath = (path: string, inPackage: string): PlannedPath => ({
   },
   steps: [],
 });
+
+/** The record applies where a step runs. A file left out has no findings. */
+const recordedFor = (
+  planned: PlannedPath,
+  baseline: Baseline | undefined
+): PlannedPath => {
+  const recorded = baseline?.entries.get(planned.path);
+  return recorded === undefined || planned.steps.length === 0
+    ? planned
+    : { ...planned, baseline: recorded };
+};
 
 /**
  * Turns a selection into a plan. Pure: it reads no files, spawns nothing and
@@ -108,7 +122,7 @@ export const resolvePlan = (given: ResolveInput): Plan => {
   ].map((path) =>
     given.generated?.has(path) === true && !kept.has(path)
       ? generatedPath(path, packageOf(path, input.packages))
-      : planPath(path, input, scope)
+      : recordedFor(planPath(path, input, scope), given.baseline)
   );
   const batches = batchesFor(planned, input.descriptors).map((batch) =>
     withPacks.has(batch.adapter)
@@ -125,6 +139,14 @@ export const resolvePlan = (given: ResolveInput): Plan => {
     input.descriptors
   );
   return {
+    ...(given.baseline === undefined
+      ? {}
+      : {
+          baseline: {
+            file: given.baseline.file,
+            sha256: given.baseline.sha256,
+          },
+        }),
     batches,
     ...(facts === undefined ? {} : { facts }),
     ...(local === undefined ? {} : { localRules: local }),

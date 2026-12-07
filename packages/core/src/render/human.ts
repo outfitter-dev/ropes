@@ -1,3 +1,5 @@
+import { BASELINE_FILE } from "../contracts/baseline.ts";
+import type { BaselineSummary } from "../contracts/baseline.ts";
 import type { Finding } from "../contracts/finding.ts";
 import { exitCodeOf, outcomeOf } from "../contracts/result.ts";
 import type { Outcome, Result, StepResult } from "../contracts/result.ts";
@@ -9,10 +11,33 @@ const plural = (count: number, one: string, many = `${one}s`): string =>
 const findingLine = (finding: Finding): string => {
   const { column, line } = finding.range.start;
   const fixable = finding.fixable ? "  (fixable)" : "";
-  const enforcement =
-    finding.enforcement === undefined ? "" : `  (${finding.enforcement.level})`;
+  const { enforcement: decided } = finding;
+  const recorded =
+    decided?.source.kind === "file" && decided.source.file === BASELINE_FILE;
+  let enforcement = decided === undefined ? "" : `  (${decided.level})`;
+  if (recorded) {
+    enforcement = "  (advisory, recorded)";
+  }
   return `  ${line}:${column}  ${finding.severity}  ${finding.rule}  ${finding.message}  [${finding.source}]${fixable}${enforcement}`;
 };
+
+/** What the record of unfixed findings did, one line for each thing to know. */
+const baselineLines = (summary: BaselineSummary | undefined): string[] => [
+  ...(summary?.over ?? []).map(
+    ({ found, path, recorded, rule }) =>
+      `Over the record: ${path} has ${plural(found, "finding")} of ${rule} and ${BASELINE_FILE} records ${recorded}. Nothing says which is new, so all of them block.`
+  ),
+  ...(summary === undefined || summary.held === 0
+    ? []
+    : [
+        `${plural(summary.held, "finding")} recorded in ${BASELINE_FILE} ${summary.held === 1 ? "does" : "do"} not block.`,
+      ]),
+  ...(summary === undefined || summary.fixed === 0
+    ? []
+    : [
+        `${plural(summary.fixed, "recorded finding")} ${summary.fixed === 1 ? "is" : "are"} fixed, so ${BASELINE_FILE} can be lowered.`,
+      ]),
+];
 
 /** Step-level notices. They belong to the file the step ran on. */
 const noticeLines = (step: StepResult): string[] => {
@@ -133,6 +158,7 @@ export const renderHuman = (result: Result): string => {
     ...pathBlocks(result),
     ...conflictBlocks(result),
     ...(result.notices ?? []).map((notice) => `Note: ${notice}`),
+    ...baselineLines(result.baseline),
     summary(result),
     `${verdict} Exit code ${exitCodeOf(result)}.`,
   ].join("\n\n");

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { BaselineSourceSchema, RecordedSchema } from "./baseline.ts";
 import { DelegatedSchema, ProtectedSchema } from "./delegation.ts";
 import { SharedFactsSchema } from "./facts.ts";
 import { PackageTargetSchema, TargetDecisionSchema } from "./targets.ts";
@@ -143,6 +144,8 @@ export type Layer = z.infer<typeof LayerSchema>;
 
 export const PlannedPathSchema = z
   .object({
+    /** Recorded findings of this file that do not block, by rule. */
+    baseline: RecordedSchema.optional(),
     /** Domains delegated to external owners. These have no Ropes verdict. */
     delegated: z.array(DelegatedSchema).min(1).readonly().optional(),
     /** Checks left on by policy whose own tool leaves this file out. */
@@ -224,6 +227,8 @@ export type Evaluation = z.infer<typeof EvaluationSchema>;
 /** What `explain` prints and what `check` and `fix` execute. */
 export const PlanSchema = z
   .object({
+    /** Present when the repository keeps a record of unfixed findings. */
+    baseline: BaselineSourceSchema.optional(),
     /** In execution order. Each step of each path is in exactly one. */
     batches: z.array(PlanBatchSchema).readonly(),
     evaluation: EvaluationSchema.unwrap()
