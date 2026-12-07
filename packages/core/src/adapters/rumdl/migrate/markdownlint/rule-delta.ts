@@ -1,21 +1,29 @@
 import type { RuleDifference } from "../../../replaced.ts";
 import type { Rules } from "./source.ts";
-import { lookup } from "./stated.ts";
+import { isTable, lookup } from "./stated.ts";
 import type { KnownRule } from "./stated.ts";
 import { presetValue, translate } from "./translate.ts";
 import type { Renames, Sections } from "./translate.ts";
 
 const GLOBAL = "global";
+/** A rule's own switch, which is its state and no option of it. */
+const SWITCH = "enabled";
 
 const strings = (value: unknown): string[] =>
   Array.isArray(value)
     ? value.filter((item): item is string => typeof item === "string")
     : [];
 
+/** The rule whose limit the engine reads from the shared one. */
+const LINES = "MD013";
+const LIMIT = "line-length";
+
 /**
  * What the engine resolves for each rule: its own defaults, with what the
  * repository's config states over them. The lists of rules are the
  * resolved ones, since a default there says nothing about this repository.
+ * The engine takes the line limit from the shared setting unless the rule
+ * states another, so the rule's limit here is the one the engine uses.
  */
 export const resolvedOver = (
   defaults: Sections,
@@ -31,6 +39,11 @@ export const resolvedOver = (
         ? { ...resolved[name] }
         : { ...defaults[name], ...resolved[name] };
   }
+  const shared = resolved[GLOBAL]?.[LIMIT];
+  const own = merged[LINES]?.[LIMIT];
+  if (shared !== undefined && own === defaults[LINES]?.[LIMIT]) {
+    merged[LINES] = { ...merged[LINES], [LIMIT]: shared };
+  }
   return merged;
 };
 
@@ -38,6 +51,31 @@ export interface Delta {
   readonly differences: readonly RuleDifference[];
   readonly notes: readonly string[];
 }
+
+const everything = (names: unknown): boolean =>
+  strings(names).some((name) => name.toLowerCase() === "all");
+
+/**
+ * Whether each rule the old config names is on there. The last entry for a
+ * rule counts. A rule is off when its entry is `false`, or a table whose
+ * `enabled` is `false`.
+ */
+const oldStates = (
+  rules: Rules,
+  idOf: (name: string) => string | undefined
+): Map<string, boolean> => {
+  const states = new Map<string, boolean>();
+  for (const [name, value] of Object.entries(rules)) {
+    const id = idOf(name);
+    if (id !== undefined) {
+      states.set(
+        id,
+        !(value === false || (isTable(value) && value.enabled === false))
+      );
+    }
+  }
+  return states;
+};
 
 /**
  * Sets what the old config says about each rule beside what the engine
@@ -55,72 +93,63 @@ export const ruleDelta = (input: {
   readonly renames?: Renames;
   /** What the engine resolves here, from `resolvedOver`. */
   readonly settings: Sections;
+  /** The IDs of the rules the engine runs here, as it lists them. */
+  readonly running: ReadonlySet<string>;
+  /** Rules the config here switches off one at a time, by any name. */
+  readonly switchedOff?: readonly string[];
 }): Delta => {
-  const { file, settings } = input;
+  const { file, running, settings } = input;
   const idOf = lookup(input.known);
-  const ids = (names: unknown): string[] =>
-    strings(names).map((name) => idOf(name) ?? name);
   const translated = translate({ ...input, preset: settings });
   const global = settings[GLOBAL] ?? {};
-  const offHere = new Set([
-    ...ids(global.disable),
-    ...ids(global["extend-disable"]),
-  ]);
-  const named = ids(global.enable);
-  // The engine spells a list of every rule as one name.
-  const namesOnly =
-    named.length > 0 && !named.some((name) => name.toLowerCase() === "all");
-  const added = new Set([...named, ...ids(global["extend-enable"])]);
-  // A rule the engine ships switched off runs only when it is asked for.
-  const optedOut = (id: string): boolean =>
-    settings[id]?.enabled === false && !added.has(id);
-  const runsHere = (id: string): boolean =>
-    !offHere.has(id) && !optedOut(id) && (!namesOnly || added.has(id));
+  const offHere = new Set(
+    [
+      ...strings(global.disable),
+      ...strings(global["extend-disable"]),
+      ...(input.switchedOff ?? []),
+    ].flatMap((name) => idOf(name) ?? [])
+  );
+  // The config here names the few rules that run, or none.
+  const narrowed =
+    running.size === 0 ||
+    everything(global.disable) ||
+    everything(global["extend-disable"]) ||
+    (strings(global.enable).length > 0 && !everything(global.enable));
   const allowlist = input.rules.default === false;
-  const oldOff = new Set(translated.off);
-  const oldOn = new Set(translated.on);
-  const ranBefore = (id: string): boolean =>
-    allowlist ? oldOn.has(id) : !oldOff.has(id);
+  const old = oldStates(input.rules, idOf);
+  const row = (
+    rule: string,
+    replaced: "off" | "on" | "unstated"
+  ): RuleDifference => ({
+    kind: "state",
+    replaced,
+    ropes: running.has(rule) ? "on" : "off",
+    rule,
+  });
 
   const states: RuleDifference[] = [
-    ...translated.off
-      .filter((id) => !oldOn.has(id) && runsHere(id))
-      .map((rule) => ({
-        kind: "state" as const,
-        replaced: "off" as const,
-        ropes: "on" as const,
-        rule,
-      })),
-    ...translated.on
-      .filter((id) => !runsHere(id))
-      .map((rule) => ({
-        kind: "state" as const,
-        replaced: "on" as const,
-        ropes: "off" as const,
-        rule,
-      })),
+    ...[...old]
+      .filter(([id, on]) => on !== running.has(id))
+      .map(([id, on]) => row(id, on ? "on" : "off")),
     ...(allowlist ? [] : [...offHere])
-      .filter((id) => !oldOff.has(id) && !oldOn.has(id))
-      .map((rule) => ({
-        kind: "state" as const,
-        replaced: "unstated" as const,
-        ropes: "off" as const,
-        rule,
-      })),
+      .filter((id) => !old.has(id) && !running.has(id))
+      .map((id) => row(id, "unstated")),
   ];
   const options: RuleDifference[] = Object.entries(translated.sections)
-    .filter(([id]) => id !== GLOBAL && ranBefore(id) && runsHere(id))
+    .filter(([id]) => old.get(id) === true && running.has(id))
     .flatMap(([rule, table]) =>
-      Object.entries(table).map(([option, replaced]) => {
-        const ropes = presetValue(settings, rule, option);
-        return {
-          kind: "option" as const,
-          option,
-          replaced,
-          rule,
-          ...(ropes === undefined ? {} : { ropes }),
-        };
-      })
+      Object.entries(table)
+        .filter(([option]) => option !== SWITCH)
+        .map(([option, replaced]) => {
+          const ropes = presetValue(settings, rule, option);
+          return {
+            kind: "option" as const,
+            option,
+            replaced,
+            rule,
+            ...(ropes === undefined ? {} : { ropes }),
+          };
+        })
     );
   const differences = [...states, ...options].toSorted(
     (left, right) =>
@@ -134,9 +163,9 @@ export const ruleDelta = (input: {
             `\`default\` is false in ${file}, so the old linter runs only the rules it names. Rules it leaves out and the config here leaves on are not listed.`,
           ]
         : []),
-      ...(namesOnly
+      ...(narrowed
         ? [
-            "The `enable` list of the config here names the only rules that run. Rules it leaves out that the old config does not name are not listed.",
+            "The config here switches off every rule but the ones it names. Rules that are off here and that the old config does not name are not listed.",
           ]
         : []),
       ...translated.notes,

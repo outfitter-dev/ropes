@@ -86,22 +86,22 @@ In the JSON report the comparison is under `findings`, one entry for each replac
 
 A finding only one linter makes usually comes from a rule only one of them runs, or an option they hold different values for. When the repository still has a markdownlint config, `compare` reads it and sets each rule it speaks about beside what rumdl resolves from the root: rumdl's defaults, with the repository's own rumdl config over them. It lists three kinds of difference.
 
-- A rule one runs and the other does not: `MD013  on for markdownlint, off for rumdl`.
+- A rule one runs and the other does not: `MD013  on for markdownlint, off for rumdl`. In the old config a rule is off when it is set to `false`, or to a table whose `enabled` is `false`.
 - A rule that is off for rumdl and that the old config does not name. markdownlint runs every rule its config leaves alone, so it runs this one if it has it.
-- An option of a rule both run, with the two values: ``MD007  `indent` is 4 for markdownlint and 2 for rumdl``. Only options the old config states are compared, under the name rumdl gives them.
+- An option of a rule both run, with the two values: ``MD007  `indent` is 4 for markdownlint and 2 for rumdl``. Only options the old config states are compared, under the name rumdl gives them. rumdl is asked whether it has each option, so an option it does not have is reported below the list and never as a value rumdl leaves unset. The line limit of `MD013` is the one rumdl uses: the shared `line-length`, unless the rule sets another.
 
 Below the list come the parts of the old config that could not be set beside a rule, such as a custom rule, a tag, an option rumdl has no equivalent for, or an `extends` that was not followed.
 
 Rule differences explain the findings comparison and do not change the exit code. A difference that matters shows there as a finding only one linter reports. To close one, set the rule under `[tools.rumdl]` in the Ropes config, as [the Markdown standard](markdown-standard.md) describes.
 
-Nothing runs markdownlint for this, so it works without `markdownlint-cli2` installed. rumdl is asked for its translation of the old config, its list of rules and its settings, and nothing is written to the repository. The Markdown check must be on, as for findings.
+Nothing runs markdownlint for this, so it works without `markdownlint-cli2` installed. rumdl is asked for its translation of the old config, its list of rules, its settings and the rules it runs from the root, and nothing is written to the repository. For the rules it runs, rumdl is handed an empty document and no file, and it prints the list itself, so its `enable` and `disable` lists, the `all` keyword, a rule's own `enabled` key and the rules it ships switched off are all read the way rumdl reads them. The Markdown check must be on, as for findings.
 
-The rules are not compared, and the comparison is incomplete with the reason, when the old config is a script, when it could not be read, or when rumdl did not answer or could not read its own config. Four limits apply:
+The rules are not compared, and the comparison is incomplete with the reason, when the old config is a script, when it could not be read, or when rumdl did not answer or could not read its own config. Five limits apply:
 
 - Only the config at the root is read. A config in a folder below it is not.
 - When the old config sets `default` to `false`, it runs only the rules it names. Rules it leaves out that rumdl runs are not listed one by one, and a note says so.
 - rumdl has rules markdownlint does not. One of them that is switched off shows as a rule the old config does not name.
-- When the rumdl config has an `enable` list, only the rules on it run. Rules it leaves out that the old config does not name are not listed one by one, and a note says so.
+- When the rumdl config switches off every rule but the ones it names, with an `enable` list or with `all` in a `disable` list, the rules that are off and that the old config does not name are not listed one by one, and a note says so.
 - A repository with no rumdl config has nothing to set the old config beside: rumdl then reads the markdownlint config itself, so the two are the same.
 
 In the JSON report the comparison is under `rules`, one entry for each replaced tool, with `status` `same`, `differs` or `incomplete`, the `differences`, and the `notes`.

@@ -100,6 +100,92 @@ withEngine(
   }
 );
 
+const lines = (toml: string, old: Record<string, unknown>) => ({
+  ".markdownlint.json": JSON.stringify(old),
+  ".rumdl.toml": toml,
+});
+const rows = async (root: string) => {
+  const answer = await oldRules(root);
+  return answer !== null && answer.ok ? answer : undefined;
+};
+
+withEngine(
+  "the engine says which rules run, whatever its lists say",
+  lines('[global]\ndisable = ["all"]\nenable = ["MD001"]\n', {
+    MD001: true,
+    MD007: true,
+    MD013: { enabled: false },
+  }),
+  async (root) => {
+    const answer = await rows(root);
+    expect(answer?.differences).toEqual([
+      { kind: "state", replaced: "on", ropes: "off", rule: "MD007" },
+    ]);
+    expect(answer?.notes).toHaveLength(1);
+  }
+);
+
+withEngine(
+  "an empty `enable` list here runs nothing",
+  lines("[global]\nenable = []\n", { MD001: true }),
+  async (root) => {
+    const answer = await rows(root);
+    expect(answer?.differences).toEqual([
+      { kind: "state", replaced: "on", ropes: "off", rule: "MD001" },
+    ]);
+  }
+);
+
+withEngine(
+  "a rule shipped switched off runs once every rule is asked for",
+  lines('[global]\nextend-enable = ["all"]\n', { MD060: true }),
+  async (root) => {
+    expect(await rows(root)).toMatchObject({ differences: [], notes: [] });
+  }
+);
+
+withEngine(
+  "the shared line limit is the rule's limit",
+  lines("[global]\nline-length = 120\n\n[MD013]\nline-length = 80\n", {
+    MD013: { line_length: 80 },
+  }),
+  async (root) => {
+    const answer = await rows(root);
+    expect(answer?.differences).toEqual([
+      {
+        kind: "option",
+        option: "line-length",
+        replaced: 80,
+        ropes: 120,
+        rule: "MD013",
+      },
+    ]);
+  }
+);
+
+withEngine(
+  "an option the importer drops or copies is checked with the engine",
+  lines("[MD013]\nheading-line-length = 120\n", {
+    MD009: { code_blocks: true },
+    MD013: { heading_line_length: 100 },
+  }),
+  async (root) => {
+    const answer = await rows(root);
+    expect(answer?.differences).toEqual([
+      {
+        kind: "option",
+        option: "heading-line-length",
+        replaced: 100,
+        ropes: 120,
+        rule: "MD013",
+      },
+    ]);
+    expect(answer?.notes).toEqual([
+      "`code_blocks` on MD009 has no equivalent here.",
+    ]);
+  }
+);
+
 withEngine(
   "a config the engine cannot read is named in the reason",
   { ".markdownlint.json": "{}", ".rumdl.toml": "[global\n" },

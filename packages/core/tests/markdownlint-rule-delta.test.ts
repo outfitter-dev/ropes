@@ -30,8 +30,9 @@ const settings = resolvedOver(
   }
 );
 
+const running = new Set(["MD001", "MD007"]);
 const delta = (rules: Record<string, unknown>, imported: Sections) =>
-  ruleDelta({ file: "old.json", imported, known, rules, settings });
+  ruleDelta({ file: "old.json", imported, known, rules, running, settings });
 
 test("what the repository states sits over the engine's defaults", () => {
   expect(settings.MD007).toEqual({ indent: 3, "start-indented": false });
@@ -80,70 +81,93 @@ test("a config that names the only rules to run says so in a note", () => {
   expect(notes[0]).toContain("`default` is false in old.json");
 });
 
-test("an `enable` list here leaves the rules it does not name off", () => {
-  const { differences } = ruleDelta({
+test("the rules that run here are the ones the engine lists", () => {
+  const { differences, notes } = ruleDelta({
     file: "old.json",
     imported: {},
     known,
-    rules: { MD001: true, MD007: true },
-    settings: { global: { enable: ["MD001"], "extend-enable": [] } },
+    rules: { MD001: true, MD007: true, MD013: false },
+    running: new Set(["MD001", "MD013"]),
+    settings: { global: { enable: ["MD001"], "extend-enable": ["MD013"] } },
   });
   expect(differences).toEqual([
     { kind: "state", replaced: "on", ropes: "off", rule: "MD007" },
+    { kind: "state", replaced: "off", ropes: "on", rule: "MD013" },
   ]);
+  expect(notes).toHaveLength(1);
+  expect(notes[0]).toContain("every rule but the ones it names");
 });
 
-test("a rule the engine ships switched off runs only when asked for", () => {
-  const shipped = { MD060: { enabled: false, style: "any" } };
-  const names = [
-    ...known,
-    { aliases: [], code: "MD060", name: "table-format" },
-  ];
-  const ask = (global: Record<string, unknown>) =>
-    ruleDelta({
-      file: "old.json",
-      imported: { MD060: { style: "aligned" } },
-      known: names,
-      rules: { MD060: { style: "aligned" } },
-      settings: resolvedOver(shipped, { global }),
-    }).differences;
-  expect(ask({})).toEqual([
-    { kind: "state", replaced: "on", ropes: "off", rule: "MD060" },
-  ]);
-  expect(ask({ "extend-enable": ["MD060"] })).toEqual([
-    {
-      kind: "option",
-      option: "style",
-      replaced: "aligned",
-      ropes: "any",
-      rule: "MD060",
-    },
-  ]);
-});
-
-test("an `enable` list of every rule switches nothing off", () => {
-  const { differences, notes } = ruleDelta({
+const all = (global: Record<string, unknown>, runs: string[]) =>
+  ruleDelta({
     file: "old.json",
     imported: {},
     known,
     rules: { MD001: true },
-    settings: { global: { enable: ["all"] } },
+    running: new Set(runs),
+    settings: { global },
   });
-  expect(differences).toEqual([]);
-  expect(notes).toEqual([]);
+
+test("a list of every rule is no rule, and is said in a note", () => {
+  const none = all({ disable: ["all"] }, []);
+  expect(none.differences).toEqual([
+    { kind: "state", replaced: "on", ropes: "off", rule: "MD001" },
+  ]);
+  expect(none.notes).toHaveLength(1);
+  const every = all({ enable: ["all"] }, ["MD001", "MD007"]);
+  expect(every).toEqual({ differences: [], notes: [] });
 });
 
-test("an `enable` list here is named, since unnamed rules are not listed", () => {
-  const { differences, notes } = ruleDelta({
+test("a table whose `enabled` is false switches the rule off", () => {
+  const off = { MD001: { enabled: false }, MD007: { enabled: false } };
+  const { differences, notes } = delta(off, off);
+  expect(notes).toEqual([]);
+  expect(differences).toEqual([
+    { kind: "state", replaced: "off", ropes: "on", rule: "MD001" },
+    { kind: "state", replaced: "off", ropes: "on", rule: "MD007" },
+    { kind: "state", replaced: "unstated", ropes: "off", rule: "MD013" },
+    { kind: "state", replaced: "unstated", ropes: "off", rule: "MD033" },
+    { kind: "state", replaced: "unstated", ropes: "off", rule: "MD041" },
+  ]);
+});
+
+test("a rule named off beside `default: false` is still set beside", () => {
+  const { differences } = delta(
+    { MD001: false, MD013: false, default: false },
+    { global: { enable: [] } }
+  );
+  expect(differences).toEqual([
+    { kind: "state", replaced: "off", ropes: "on", rule: "MD001" },
+  ]);
+});
+
+test("a rule switched off by its own table here is named", () => {
+  const { differences } = ruleDelta({
     file: "old.json",
     imported: {},
     known,
     rules: {},
-    settings: { global: { enable: ["line-length"] } },
+    running: new Set(["MD001"]),
+    settings: { global: {} },
+    switchedOff: ["ul-indent"],
   });
-  expect(differences).toEqual([]);
-  expect(notes).toHaveLength(1);
-  expect(notes[0]).toContain("`enable` list");
+  expect(differences).toEqual([
+    { kind: "state", replaced: "unstated", ropes: "off", rule: "MD007" },
+  ]);
+});
+
+test("the line limit is the shared one unless the rule states another", () => {
+  const standard = { MD013: { "line-length": 80 }, global: {} };
+  const limit = (resolved: Sections) =>
+    resolvedOver(standard, resolved).MD013?.["line-length"];
+  expect(limit({ global: { "line-length": 120 } })).toBe(120);
+  expect(
+    limit({ MD013: { "line-length": 80 }, global: { "line-length": 120 } })
+  ).toBe(120);
+  expect(
+    limit({ MD013: { "line-length": 100 }, global: { "line-length": 120 } })
+  ).toBe(100);
+  expect(limit({ global: {} })).toBe(80);
 });
 
 test("a rule switched off under its name matches its ID here", () => {
