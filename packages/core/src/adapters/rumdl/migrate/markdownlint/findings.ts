@@ -93,6 +93,10 @@ export const oldFindings = async (
   root: string,
   paths: readonly string[]
 ): Promise<ReplacedRun | null> => {
+  const outside = paths.find((file) => path.isAbsolute(file));
+  if (outside !== undefined) {
+    return unread(`${outside} is not a path from the root`);
+  }
   const [source, nested] = await Promise.all([
     findSource(root),
     nestedConfigs(root, paths),

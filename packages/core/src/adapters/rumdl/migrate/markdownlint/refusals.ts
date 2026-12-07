@@ -26,13 +26,14 @@ export const settingRefusal = (
   file: string,
   table: Rules
 ): string | undefined => {
-  if (table.fix === true) {
+  // The runner takes any truthy value, so only a plain "off" is let through.
+  if (table.fix !== undefined && table.fix !== false) {
     return `\`fix\` in ${file} makes ${COMMAND} write, and a comparison writes nothing`;
   }
   if (table.outputFormatters !== undefined) {
     return `\`outputFormatters\` in ${file} changes what ${COMMAND} prints`;
   }
-  if (table.noProgress === true) {
+  if (table.noProgress !== undefined && table.noProgress !== false) {
     return `\`noProgress\` in ${file} keeps ${COMMAND} from printing the count Ropes checks its reading against`;
   }
   const loads = LOADS.find((key) => table[key] !== undefined);

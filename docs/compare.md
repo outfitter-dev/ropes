@@ -68,7 +68,7 @@ A rule reported twice on one line counts twice. A finding the two engines place 
 The old linter is not run, and the comparison is incomplete with the reason, when:
 
 - its config is a script, which Ropes does not run to read;
-- its config sets `fix`, which would make it write;
+- its config sets `fix` to anything but `false`, which would make it write;
 - its config sets `outputFormatters`, which changes what it prints, or `noProgress`, which drops the count Ropes checks its reading against;
 - its config sets `customRules`, `markdownItPlugins` or `modulePaths`, which have it load code from the repository;
 - a folder between the root and a file of the run holds its own `.markdownlint-cli2` config or a config that is a script, which Ropes did not read;

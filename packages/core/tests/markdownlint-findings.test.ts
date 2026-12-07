@@ -83,6 +83,15 @@ test("a setup that would write, or change the output, is not run", async () => {
       "`fix` in .markdownlint-cli2.jsonc makes markdownlint-cli2 write, and a comparison writes nothing",
     tool: "markdownlint",
   });
+  for (const value of ["1", '"true"']) {
+    // eslint-disable-next-line no-await-in-loop
+    await write(".markdownlint-cli2.jsonc", `{ "fix": ${value} }\n`);
+    // eslint-disable-next-line no-await-in-loop
+    expect(await oldFindings(root, ["a.md"])).toMatchObject({ ok: false });
+  }
+  expect(await oldFindings(root, [path.join(root, "a.md")])).toMatchObject({
+    ok: false,
+  });
   await write(".markdownlint-cli2.jsonc", '{ "outputFormatters": [] }\n');
   expect(await oldFindings(root, ["a.md"])).toMatchObject({
     ok: false,
@@ -218,6 +227,18 @@ test("rules kept in the package manifest are the ones a real run uses", async ()
   );
   expect(await oldFindings(root, ["long.md"])).toEqual({
     findings: [{ line: 3, path: "long.md", rule: "MD013" }],
+    ok: true,
+    tool: "markdownlint",
+  });
+});
+
+test("a rules file below the root, with none at the root, gets a real run", async () => {
+  if (!(await engine())) {
+    return;
+  }
+  await write("docs/.markdownlint.json", '{ "MD041": false }\n');
+  expect(await oldFindings(root, ["docs/b.md"])).toEqual({
+    findings: [{ line: 1, path: "docs/b.md", rule: "MD018" }],
     ok: true,
     tool: "markdownlint",
   });
