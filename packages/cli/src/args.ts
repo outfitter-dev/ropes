@@ -1,11 +1,12 @@
 import { parseArgs } from "node:util";
 
 /**
- * `--allow-code` takes its names after an equals sign, or as the words that
- * follow it up to the next option or `--`. The words are joined into the
- * equals form, so both spellings give one request. Standing alone it names
- * nothing, which `compare` refuses.
+ * The space form reads the words after the flag, so given before the command
+ * it would take the command itself.
  */
+export const COMMAND_FIRST =
+  "--allow-code needs the command before it. Put the command first: rope compare --allow-code config.";
+
 /**
  * After a space each word is one name. No name holds a comma, so a word with
  * one is refused rather than split into several names, which could turn a
@@ -20,9 +21,35 @@ const onlyName = (word: string): string => {
   return word;
 };
 
+/** Help and version answer before anything else is read. */
+const asksForHelp = (argv: readonly string[]): boolean =>
+  argv.some((arg) => ["-h", "--help", "-v", "--version"].includes(arg));
+
+/** The space-form names from `start`, and the index after the last one. */
+const namesFrom = (
+  argv: readonly string[],
+  start: number
+): { names: string[]; next: number } => {
+  const names: string[] = [];
+  let next = start;
+  while (next < argv.length && !(argv[next] ?? "").startsWith("-")) {
+    names.push(onlyName(argv[next] ?? ""));
+    next += 1;
+  }
+  return { names, next };
+};
+
+/**
+ * `--allow-code` takes its names after an equals sign, or as the words that
+ * follow it up to the next option or `--`. The words are joined into the
+ * equals form, so both spellings give one request. Standing alone it names
+ * nothing, which `compare` refuses. Given before any word, it would take the
+ * command, so it is refused there.
+ */
 const spelled = (argv: readonly string[]): string[] => {
   const out: string[] = [];
   let index = 0;
+  let worded = false;
   while (index < argv.length) {
     const arg = argv[index] ?? "";
     index += 1;
@@ -30,14 +57,15 @@ const spelled = (argv: readonly string[]): string[] => {
       return [...out, arg, ...argv.slice(index)];
     }
     if (arg !== "--allow-code") {
+      worded ||= !arg.startsWith("-");
       out.push(arg);
       continue;
     }
-    const names: string[] = [];
-    while (index < argv.length && !(argv[index] ?? "").startsWith("-")) {
-      names.push(onlyName(argv[index] ?? ""));
-      index += 1;
+    if (!worded && !asksForHelp(argv)) {
+      throw new Error(COMMAND_FIRST);
     }
+    const { names, next } = namesFrom(argv, index);
+    index = next;
     out.push(`--allow-code=${names.join(",")}`);
   }
   return out;
@@ -119,20 +147,16 @@ export const incompatibleOption = (
 
 /**
  * The names given to `--allow-code`, split at commas, from every time it was
- * given. Undefined without the flag. A flag with no name gives an empty list, which `compare` refuses
- * with the names it takes.
+ * given. Undefined without the flag. A flag with no name, even beside one
+ * with names, gives an empty list, which `compare` refuses with the names it
+ * takes.
  */
-/**
- * The space form reads the words after the flag, so given before the command
- * it can take the command itself. Said instead of printing help.
- */
-export const COMMAND_FIRST =
-  "--allow-code was given before a command. Put the command first: rope compare --allow-code config.";
-
 export const allowedCode = (
   given: readonly string[] | undefined
 ): string[] | undefined =>
-  given
-    ?.flatMap((value) => value.split(","))
-    .map((name) => name.trim())
-    .filter((name) => name !== "");
+  given?.some((value) => value.trim() === "") === true
+    ? []
+    : given
+        ?.flatMap((value) => value.split(","))
+        .map((name) => name.trim())
+        .filter((name) => name !== "");

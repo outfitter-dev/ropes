@@ -217,8 +217,19 @@ test("--allow-code after a space never turns a path into names, or takes the com
   expect(joined.stderr).toContain("`config,extensions` is not a name.");
   const leading = await run("--allow-code", "check", "README.md");
   expect(leading.exitCode).toBe(2);
-  expect(leading.stderr).toContain("--allow-code was given before a command.");
-  const named = await run("--allow-code", "config", "compare");
+  expect(leading.stderr).toContain("--allow-code needs the command before it.");
+  const named = await run("--allow-code", "compare", "--strict", "docs");
   expect(named.exitCode).toBe(2);
-  expect(named.stderr).toContain("--allow-code was given before a command.");
+  expect(named.stderr).toContain("--allow-code needs the command before it.");
+  const help = await run("--allow-code", "compare", "--help");
+  expect(help.exitCode).toBe(0);
+  const empty = await run(
+    "compare",
+    "--allow-code",
+    "--allow-code",
+    "config",
+    "README.md"
+  );
+  expect(empty.exitCode).toBe(2);
+  expect(empty.stderr).toContain("--allow-code was given no name.");
 });
