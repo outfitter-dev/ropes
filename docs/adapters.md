@@ -68,6 +68,8 @@ A source lives in its own folder under the adapter: `adapters/<engine>/migrate/<
 
 An adapter whose tool can name the files it would check, without checking them, has `covers`. `rope compare` sets that list beside the plan, as [compare](compare.md) describes. The plan of `explain`, `check`, `fix` and `compare` also names its files to `covers`, and gives the adapter no step for a file the tool leaves out, as [selection](selection.md#a-tools-own-ignore-settings) describes. `covers` starts the tool from the root, with the named paths when there are any, and returns root-relative files or the reason the list could not be read. It never writes. Oxlint and the formatter have one today.
 
+An adapter that took over from another engine has `replaces`. It runs that engine, as the repository still has it set up, on the files it is given, as a check, and returns its findings by file, line and rule ID, or the reason they could not be read, or null when the repository has no setup for it. `rope compare` sets them beside the adapter's own findings. It never writes: a setup that would make the old engine write is an unread run. rumdl has one, for markdownlint.
+
 ## Batches
 
 Each batch supplies the repository root, the package directory and the selected paths. The nearest directory containing `package.json`, `pyproject.toml`, `Cargo.toml` or `go.mod` determines a file's package. A file with no such directory belongs to the root scope, written `.`.

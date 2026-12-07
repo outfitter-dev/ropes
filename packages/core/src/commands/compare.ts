@@ -9,12 +9,13 @@ import { SCHEMA_VERSION } from "../contracts/plan.ts";
 import type { PlannedPath } from "../contracts/plan.ts";
 import { EXIT_CODE } from "../contracts/result.ts";
 import type { ExitCode } from "../contracts/result.ts";
-import { toStep } from "../policy/batches.ts";
 import { wantedAt } from "../policy/packs.ts";
 import type { WantedAt } from "../policy/packs.ts";
 import { renderCompare } from "../render/compare.ts";
-import { probeAdapter, versionProblem } from "../runner/ready.ts";
 import type { Command, Operation, ReadRequest } from "./command.ts";
+import { compareFindings } from "./compare-findings.ts";
+import { unfit } from "./compare-fit.ts";
+import type { Asked } from "./compare-fit.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps, Prepared } from "./prepare.ts";
 import { toolIgnores } from "./tool-ignores.ts";
@@ -58,44 +59,6 @@ const leftOut = (
 };
 
 const NO_LIST = "the tool cannot list the files it checks on its own";
-
-interface Asked {
-  readonly adapter: Adapter;
-  readonly on: boolean;
-  readonly mine: ReadonlySet<string>;
-}
-
-/**
- * Why `check` would not run the tool as installed, by the probe and the
- * version range the runner uses. A list from such a tool says nothing about
- * the tool the plan asks for, so it is not compared. A check that is on and
- * handed no file has no planned step, and is held to its registered range.
- */
-const unfit = async (
-  { adapter, on }: Asked,
-  { plan }: Prepared,
-  strict: boolean
-): Promise<string | undefined> => {
-  const { id } = adapter.descriptor;
-  const planned = plan.paths
-    .flatMap((entry) => entry.steps)
-    .find((step) => step.adapter === id && step.setup !== true);
-  if (planned === undefined && !on) {
-    return undefined;
-  }
-  const { tolerates, tool, versionRange } =
-    planned ?? toStep(adapter.descriptor);
-  const found = await probeAdapter(adapter, process.platform, plan.root);
-  return (
-    found.problem ??
-    versionProblem(
-      tool,
-      found.version,
-      versionRange,
-      planned === undefined && strict ? undefined : tolerates
-    )
-  );
-};
 
 const unread = (
   { id, tool }: Adapter["descriptor"],
@@ -150,8 +113,9 @@ const compareOne = async (
 
 /**
  * Sets the files each tool checks when it runs on its own beside the files
- * the plan hands it. It asks the tools for their lists and runs no check, so
- * it writes nothing and reports no finding of theirs.
+ * the plan hands it, by asking the tools for their lists. Where a check
+ * took over from another engine that is still set up, both then run as
+ * checks and their findings are set side by side. It writes nothing.
  */
 export const runCompare = async (
   request: ReadRequest,
@@ -187,6 +151,11 @@ export const runCompare = async (
       );
     })
   );
+  const findings = await compareFindings(
+    prepared.value,
+    there,
+    request.strict === true
+  );
   const compared: ComparedTool[] = [];
   const notCompared: NotCompared[] = [];
   for (const answer of answers) {
@@ -198,16 +167,23 @@ export const runCompare = async (
   }
   return {
     ok: true,
-    value: { compared, notCompared, schemaVersion: SCHEMA_VERSION },
+    value: { compared, findings, notCompared, schemaVersion: SCHEMA_VERSION },
   };
 };
 
-/** Incomplete wins, then a difference, then the same files everywhere. */
-export const compareExitCode = ({ compared }: CompareReport): ExitCode => {
-  if (compared.some(({ status }) => status === "incomplete")) {
+/**
+ * Incomplete wins, then a difference, then the same everywhere. A finding
+ * only Ropes reports is an addition, and no difference to settle first.
+ */
+export const compareExitCode = ({
+  compared,
+  findings,
+}: CompareReport): ExitCode => {
+  const all = [...compared, ...findings];
+  if (all.some(({ status }) => status === "incomplete")) {
     return EXIT_CODE.incomplete;
   }
-  return compared.some(({ status }) => status === "differs")
+  return all.some(({ status }) => status === "differs")
     ? EXIT_CODE.findings
     : EXIT_CODE.clean;
 };
