@@ -157,10 +157,12 @@ test("--allow-code is only for compare, and names nothing when it stands alone",
   const elsewhere = await run("check", "--allow-code=config", "README.md");
   expect(elsewhere.exitCode).toBe(2);
   expect(elsewhere.stderr).toContain("--allow-code is only for compare.");
-  // A name after a space is a path, and is not blamed for being missing.
-  const bare = await run("compare", "--allow-code", "config");
+  const bare = await run("compare", "--allow-code");
   expect(bare.exitCode).toBe(2);
   expect(bare.stderr).toContain("--allow-code was given no name.");
+  const ended = await run("compare", "--allow-code", "--", "config");
+  expect(ended.exitCode).toBe(2);
+  expect(ended.stderr).toContain("--allow-code was given no name.");
   const twice = await run(
     "compare",
     "--allow-code=config",
@@ -169,4 +171,65 @@ test("--allow-code is only for compare, and names nothing when it stands alone",
   );
   expect(twice.exitCode).toBe(2);
   expect(twice.stderr).toContain("`nope` is not one of them.");
+});
+
+test("--allow-code reads the words after it as names, up to the next option", async () => {
+  // A path after the names is read as a name, and the error says where paths go.
+  const stray = await run("compare", "--allow-code", "config", "README.md");
+  expect(stray.exitCode).toBe(2);
+  expect(stray.stderr).toContain("`README.md` is not one of them.");
+  expect(stray.stderr).toContain("put paths before it, or after `--`");
+  const spaced = await run(
+    "compare",
+    "--json",
+    "--allow-code",
+    "config",
+    "extensions",
+    "--",
+    "README.md"
+  );
+  const equals = await run(
+    "compare",
+    "--json",
+    "--allow-code=config,extensions",
+    "README.md"
+  );
+  expect(spaced.stdout).toContain(
+    '"allowedCode": [\n    "config",\n    "extensions"\n  ]'
+  );
+  expect(spaced.stdout).toBe(equals.stdout);
+  expect(spaced.exitCode).toBe(equals.exitCode);
+  const before = await run(
+    "compare",
+    "--json",
+    "README.md",
+    "--allow-code",
+    "config",
+    "extensions"
+  );
+  expect(before.stdout).toBe(equals.stdout);
+});
+
+test("--allow-code after a space never turns a path into names, or takes the command", async () => {
+  // Every part is a known name, but one word is one name.
+  const joined = await run("compare", "--allow-code", "config,extensions");
+  expect(joined.exitCode).toBe(2);
+  expect(joined.stderr).toContain("`config,extensions` is not a name.");
+  const leading = await run("--allow-code", "check", "README.md");
+  expect(leading.exitCode).toBe(2);
+  expect(leading.stderr).toContain("--allow-code needs the command before it.");
+  const named = await run("--allow-code", "compare", "--strict", "docs");
+  expect(named.exitCode).toBe(2);
+  expect(named.stderr).toContain("--allow-code needs the command before it.");
+  const help = await run("--allow-code", "compare", "--help");
+  expect(help.exitCode).toBe(0);
+  const empty = await run(
+    "compare",
+    "--allow-code",
+    "--allow-code",
+    "config",
+    "README.md"
+  );
+  expect(empty.exitCode).toBe(2);
+  expect(empty.stderr).toContain("--allow-code was given no name.");
 });

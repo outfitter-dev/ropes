@@ -107,7 +107,7 @@ test("a name that is no kind and no tool, or no name at all, stops the run", asy
   const unknown = await allowedRun(adapter, ["other-lint"]);
   expect(unknown.exitCode).toBe(2);
   expect(unknown.error).toBe(
-    "rope: --allow-code=<name,...> takes one or more of: config, extensions, old-lint. `other-lint` is not one of them."
+    "rope: --allow-code <name>... takes one or more of: config, extensions, old-lint. `other-lint` is not one of them. Every word after the flag is read as a name, so put paths before it, or after `--`."
   );
   const none = await allowedRun(adapter, []);
   expect(none.exitCode).toBe(2);

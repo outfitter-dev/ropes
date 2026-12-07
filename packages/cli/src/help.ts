@@ -20,7 +20,7 @@ export const HELP = `rope ${manifest.version}
 
 Usage: rope <explain|check|fix> [path...] [--json] [--strict]
        rope <explain|check> [path...] --at <UTC instant>
-       rope compare [path...] [--json] [--strict] [--allow-code=<name,...>]
+       rope compare [path...] [--json] [--strict] [--allow-code <name>...]
        rope doctor [--fix [--dry-run]] [--json] [--strict]
        rope rules [list|adopt [pack...]] [--yes] [--dry-run] [--json]
        rope rules baseline [--yes] [--accept-new] [--json]
