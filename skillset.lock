@@ -1,0 +1,318 @@
+{
+  "buildMode": "updated",
+  "features": {
+    "promptArguments": true
+  },
+  "generatedBy": "skillset@0.1.0",
+  "headerHash": "sha256:bfb6b19c671d9ac1f16ca0abfec3be4b0854fb85be2898a4c5945676e5a8e259",
+  "items": [
+    {
+      "consumers": [
+        {
+          "phase": "delta",
+          "target": "codex"
+        }
+      ],
+      "feature": "marketplaces",
+      "fileModes": {
+        ".agents/plugins/marketplace.json": "0644"
+      },
+      "files": [
+        ".agents/plugins/marketplace.json"
+      ],
+      "kind": "plugin-feature",
+      "name": "chatgpt-marketplace",
+      "outputHash": "sha256:228119fe898e08166a84d322b63206973b12dae9165d155ea7ce7f41d4d135c1",
+      "outputPath": ".agents/plugins/marketplace.json",
+      "owner": {
+        "target": "codex"
+      },
+      "provenanceHash": "sha256:ed07edd16baf83b0b75669d208d749c3bbdbaf8f2fc836b3e98a7a8936623785",
+      "role": "bundle",
+      "sourceHash": "sha256:91445695438c2c2d6bd6374e899a76ed27832d1dab4e12f331932098a40090b2",
+      "sourcePath": "skillset.yaml",
+      "targetState": "generated",
+      "validation": "structured"
+    },
+    {
+      "consumers": [
+        {
+          "phase": "delta",
+          "target": "claude"
+        }
+      ],
+      "feature": "marketplaces",
+      "fileModes": {
+        ".claude-plugin/marketplace.json": "0644"
+      },
+      "files": [
+        ".claude-plugin/marketplace.json"
+      ],
+      "kind": "plugin-feature",
+      "name": "claude-marketplace",
+      "outputHash": "sha256:2fb42a31a25233764ac904b3134539bb56268a89cda01233a4bb6dbe0323228d",
+      "outputPath": ".claude-plugin/marketplace.json",
+      "owner": {
+        "target": "claude"
+      },
+      "provenanceHash": "sha256:838d3c250ba6d34fd367de8e1ce9026a19903a7668134932f522d788100e289c",
+      "role": "bundle",
+      "sourceHash": "sha256:ee7c8e9946b1bc6984d0b0e58bef9b4fd09ffb45406ca8c3e4e5483a5595b06f",
+      "sourcePath": "skillset.yaml",
+      "targetState": "generated",
+      "validation": "structured"
+    }
+  ],
+  "marketplaces": {
+    "activeCatalogs": {
+      "claude": "ropes",
+      "codex": "ropes",
+      "cursor": "ropes"
+    },
+    "entries": [
+      {
+        "catalog": "ropes",
+        "entryId": "ropes",
+        "generatedPath": "plugins/ropes/.claude-plugin/plugin.json",
+        "generatedPaths": [
+          "plugins/ropes/.claude-plugin/plugin.json",
+          "plugins/ropes/skills/ropes-adopt/SKILL.md",
+          "plugins/ropes/skills/ropes-adopt/references/minimal-runbook.md",
+          "plugins/ropes/skills/ropes-adopt/references/setup.md",
+          "plugins/ropes/skills/ropes-audit/SKILL.md",
+          "plugins/ropes/skills/ropes-fieldguide/SKILL.md",
+          "plugins/ropes/skills/ropes-init/SKILL.md",
+          "plugins/ropes/skills/ropes-init/references/setup.md",
+          "plugins/ropes/skills/ropes-rigging/SKILL.md",
+          "plugins/ropes/skills/ropes/SKILL.md"
+        ],
+        "plugin": "ropes",
+        "providerSource": "./plugins/ropes",
+        "readiness": "marketplace-ready",
+        "requested": {
+          "kind": "local"
+        },
+        "requestedTarget": "claude",
+        "resolved": {
+          "generatedPath": "plugins/ropes/.claude-plugin/plugin.json",
+          "generatedPaths": [
+            "plugins/ropes/.claude-plugin/plugin.json",
+            "plugins/ropes/skills/ropes-adopt/SKILL.md",
+            "plugins/ropes/skills/ropes-adopt/references/minimal-runbook.md",
+            "plugins/ropes/skills/ropes-adopt/references/setup.md",
+            "plugins/ropes/skills/ropes-audit/SKILL.md",
+            "plugins/ropes/skills/ropes-fieldguide/SKILL.md",
+            "plugins/ropes/skills/ropes-init/SKILL.md",
+            "plugins/ropes/skills/ropes-init/references/setup.md",
+            "plugins/ropes/skills/ropes-rigging/SKILL.md",
+            "plugins/ropes/skills/ropes/SKILL.md"
+          ],
+          "pluginVersion": "0.1.0",
+          "providerSource": "./plugins/ropes",
+          "sourceKind": "current"
+        }
+      },
+      {
+        "catalog": "ropes",
+        "entryId": "ropes",
+        "generatedPath": "plugins/ropes/plugin.json",
+        "generatedPaths": [
+          "plugins/ropes/README.md",
+          "plugins/ropes/plugin.json",
+          "plugins/ropes/skills/ropes-adopt/SKILL.md",
+          "plugins/ropes/skills/ropes-adopt/references/minimal-runbook.md",
+          "plugins/ropes/skills/ropes-adopt/references/setup.md",
+          "plugins/ropes/skills/ropes-audit/SKILL.md",
+          "plugins/ropes/skills/ropes-fieldguide/SKILL.md",
+          "plugins/ropes/skills/ropes-init/SKILL.md",
+          "plugins/ropes/skills/ropes-init/references/setup.md",
+          "plugins/ropes/skills/ropes-rigging/SKILL.md",
+          "plugins/ropes/skills/ropes/SKILL.md"
+        ],
+        "plugin": "ropes",
+        "providerSource": "./plugins/ropes",
+        "readiness": "marketplace-ready",
+        "requested": {
+          "kind": "local"
+        },
+        "requestedTarget": "codex",
+        "resolved": {
+          "generatedPath": "plugins/ropes/plugin.json",
+          "generatedPaths": [
+            "plugins/ropes/README.md",
+            "plugins/ropes/plugin.json",
+            "plugins/ropes/skills/ropes-adopt/SKILL.md",
+            "plugins/ropes/skills/ropes-adopt/references/minimal-runbook.md",
+            "plugins/ropes/skills/ropes-adopt/references/setup.md",
+            "plugins/ropes/skills/ropes-audit/SKILL.md",
+            "plugins/ropes/skills/ropes-fieldguide/SKILL.md",
+            "plugins/ropes/skills/ropes-init/SKILL.md",
+            "plugins/ropes/skills/ropes-init/references/setup.md",
+            "plugins/ropes/skills/ropes-rigging/SKILL.md",
+            "plugins/ropes/skills/ropes/SKILL.md"
+          ],
+          "pluginVersion": "0.1.0",
+          "providerSource": "./plugins/ropes",
+          "sourceKind": "current"
+        }
+      },
+      {
+        "catalog": "ropes",
+        "entryId": "ropes",
+        "generatedPath": "plugins/ropes/.cursor-plugin/plugin.json",
+        "generatedPaths": [],
+        "plugin": "ropes",
+        "providerSource": "./plugins/ropes",
+        "readiness": "not-ready",
+        "requested": {
+          "kind": "local"
+        },
+        "requestedTarget": "cursor",
+        "resolved": {
+          "generatedPath": "plugins/ropes/.cursor-plugin/plugin.json",
+          "generatedPaths": [],
+          "pluginVersion": "0.1.0",
+          "providerSource": "./plugins/ropes",
+          "sourceKind": "current"
+        }
+      }
+    ]
+  },
+  "outputRoot": ".",
+  "renderResults": [
+    {
+      "destination": "marketplace",
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "docs/reference/features/marketplaces.md"
+        },
+        {
+          "kind": "provider-schema",
+          "note": "sha256:4fc9f71550f0c498cfa92d020a516b0165bdbcb2f5f54904654bf9e42346f805",
+          "ref": "claude-marketplace-schema",
+          "verifiedAt": "2026-06-23"
+        }
+      ],
+      "featureId": "marketplaces",
+      "outputs": [
+        {
+          "kind": "marketplace",
+          "path": ".claude-plugin/marketplace.json"
+        }
+      ],
+      "schema": "skillset-render-result@2",
+      "sourcePath": "skillset.yaml",
+      "sourceUnit": "config:root",
+      "status": "rendered",
+      "target": "claude"
+    },
+    {
+      "destination": "marketplace",
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "docs/reference/features/marketplaces.md"
+        },
+        {
+          "kind": "provider-schema",
+          "note": "sha256:4fc9f71550f0c498cfa92d020a516b0165bdbcb2f5f54904654bf9e42346f805",
+          "ref": "claude-marketplace-schema",
+          "verifiedAt": "2026-06-23"
+        }
+      ],
+      "featureId": "marketplaces",
+      "outputs": [
+        {
+          "kind": "marketplace",
+          "path": ".claude-plugin/marketplace.json"
+        }
+      ],
+      "schema": "skillset-render-result@2",
+      "sourcePath": ".skillset/plugins/ropes",
+      "sourceUnit": "plugin.ropes.config:root",
+      "status": "rendered",
+      "target": "claude"
+    },
+    {
+      "destination": "marketplaces",
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "docs/reference/features/marketplaces.md"
+        },
+        {
+          "kind": "provider-schema",
+          "note": "sha256:4fc9f71550f0c498cfa92d020a516b0165bdbcb2f5f54904654bf9e42346f805",
+          "ref": "claude-marketplace-schema",
+          "verifiedAt": "2026-06-23"
+        }
+      ],
+      "featureId": "marketplaces",
+      "outputs": [
+        {
+          "kind": "plugin-feature",
+          "path": ".claude-plugin/marketplace.json"
+        }
+      ],
+      "schema": "skillset-render-result@2",
+      "sourcePath": "skillset.yaml",
+      "sourceUnit": "skillset.yaml",
+      "status": "target_native",
+      "target": "claude"
+    },
+    {
+      "destination": "marketplaces",
+      "evidence": [
+        {
+          "kind": "docs",
+          "ref": "docs/reference/features/marketplaces.md"
+        },
+        {
+          "kind": "source",
+          "ref": "packages/core/src/openai-marketplace.ts"
+        },
+        {
+          "kind": "source",
+          "ref": "packages/registry/src/openai-marketplace-evidence.ts"
+        },
+        {
+          "kind": "test",
+          "note": "SET-530 ChatGPT marketplace catalog rendering coverage",
+          "ref": "packages/core/src/__tests__/openai-marketplace.test.ts"
+        },
+        {
+          "kind": "test",
+          "note": "SET-530 Codex 0.154 marketplace consumer conformance",
+          "ref": "scripts/__tests__/provider-validation.test.ts"
+        }
+      ],
+      "featureId": "marketplaces",
+      "outputs": [
+        {
+          "kind": "plugin-feature",
+          "path": ".agents/plugins/marketplace.json"
+        }
+      ],
+      "schema": "skillset-render-result@2",
+      "sourcePath": "skillset.yaml",
+      "sourceUnit": "skillset.yaml",
+      "status": "target_native",
+      "target": "codex"
+    }
+  ],
+  "schemaVersion": 5,
+  "selectedStandards": [
+    "agent-plugins-1.0"
+  ],
+  "selectedTargets": [
+    "claude",
+    "codex"
+  ],
+  "skillsetMetadata": true,
+  "sourceRoot": ".skillset",
+  "standardProfileEvidence": {
+    "agent-plugins-1.0": "sha256:f922f9e861b76e9c7eae0c01d89f3f00be8997fae8656044cba6d6ac40ce73e2"
+  },
+  "target": "workspace"
+}

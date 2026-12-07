@@ -6,6 +6,7 @@
       "name": "ropes-workspace",
       "devDependencies": {
         "@arethetypeswrong/cli": "0.18.5",
+        "@skillset/cli": "0.31.0",
         "@types/bun": "1.4.4",
         "lefthook": "2.2.2",
         "markdownlint": "0.41.1",
@@ -177,6 +178,8 @@
     "@sindresorhus/is": ["@sindresorhus/is@4.6.0", "", {}, "sha512-t09vSN3MdfsyCHoFcTRCH/iUtG7OJ0CsjzB8cjAmKc/va/kIgeDI/TxsigdncE/4be734m0cvIYwNaV4i2XqAw=="],
 
     "@sindresorhus/merge-streams": ["@sindresorhus/merge-streams@4.0.0", "", {}, "sha512-tlqY9xq5ukxTUZBmoOp+m61cqwQD5pHJtFY3Mn8CA8ps6yghLH/Hw8UPdqg4OLmFW3IFlcXnQNmo/dh8HzXYIQ=="],
+
+    "@skillset/cli": ["@skillset/cli@0.31.0", "", { "dependencies": { "@clack/prompts": "^1.7.0", "yaml": "^2.8.1" }, "bin": { "skillset": "dist/cli.js" } }, "sha512-83LkeY88p/uL1P1RDx2aGMJk9nXgVmWMYtm2RVQva2eqhzaef/t52uvZICF+ywwGCGrdADmqIbCYqtXYr4cDLg=="],
 
     "@taplo/cli": ["@taplo/cli@0.7.0", "", { "bin": { "taplo": "dist/cli.js" } }, "sha512-Ck3zFhQhIhi02Hl6T4ZmJsXdnJE+wXcJz5f8klxd4keRYgenMnip3JDPMGDRLbnC/2iGd8P0sBIQqI3KxfVjBg=="],
 

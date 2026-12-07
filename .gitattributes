@@ -1,0 +1,5 @@
+# Skillset regenerates these files from .skillset/ and skillset.yaml.
+plugins/** linguist-generated=true
+.claude-plugin/marketplace.json linguist-generated=true
+.agents/plugins/marketplace.json linguist-generated=true
+skillset.lock linguist-generated=true

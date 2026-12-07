@@ -1,0 +1,9 @@
+skillset:
+  schema: 1
+  name: ropes
+  version: 0.1.0
+  author: Outfitter
+  description: Initialize, adopt, inspect and use Ropes repository quality checks.
+  listing:
+    display_name: Ropes
+    summary: Repository setup, adoption, coverage audits and rule inspection.

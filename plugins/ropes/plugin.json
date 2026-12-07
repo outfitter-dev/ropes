@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "Outfitter"
+  },
+  "description": "Repository setup, adoption, coverage audits and rule inspection.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "developerName": "Outfitter",
+        "displayName": "Ropes",
+        "longDescription": "Initialize, adopt, inspect and use Ropes repository quality checks.",
+        "shortDescription": "Repository setup, adoption, coverage audits and rule inspection."
+      }
+    }
+  },
+  "name": "ropes",
+  "version": "0.1.0"
+}
