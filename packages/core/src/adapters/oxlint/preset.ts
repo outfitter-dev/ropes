@@ -17,6 +17,7 @@ import {
   parseMaxLinesRule,
   readBaselineMaxLines,
 } from "./max-lines.ts";
+import { expandOxlintProfiles } from "./profiles.ts";
 
 /** The copy of the preset as this Ropes ships it. */
 export const PRESET_PATH = `${ROPES_MANAGED_DIR}/presets/oxlint.ts`;
@@ -100,8 +101,13 @@ const renderOxlintGenerated = async (
   root: string,
   table: ToolTable | undefined
 ): Promise<Wanted> => {
-  const needsPlugin = usesRopesPlugin(table);
-  const flatMaxLines = parseMaxLinesRule(table);
+  const expanded = expandOxlintProfiles(table);
+  if (!expanded.ok) {
+    return { message: expanded.message, ok: false };
+  }
+  const effectiveTable = expanded.table;
+  const needsPlugin = usesRopesPlugin(effectiveTable);
+  const flatMaxLines = parseMaxLinesRule(effectiveTable);
   let ceilings: Readonly<Record<string, number>> | undefined;
   if (flatMaxLines !== null) {
     const read = await readBaselineMaxLines(root);
@@ -123,7 +129,7 @@ const renderOxlintGenerated = async (
     mode: "extends",
     pkg: "oxlint",
     presetImport: PRESET_IMPORT,
-    table: mergeMaxLinesCeilings(table, ceilings),
+    table: mergeMaxLinesCeilings(effectiveTable, ceilings),
     tableName: OXLINT_TABLE,
   });
 };
@@ -159,14 +165,16 @@ export const oxlintPreset = (
   signs: readonly string[] = [],
   table?: ToolTable
 ): Adapter => {
+  const expanded = expandOxlintProfiles(table);
+  const effectiveTable = expanded.ok ? expanded.table : table;
   const hasTable = table !== undefined && Object.keys(table).length > 0;
-  const needsPlugin = usesRopesPlugin(table);
-  const flatMaxLines = parseMaxLinesRule(table);
+  const needsPlugin = usesRopesPlugin(effectiveTable);
+  const flatMaxLines = parseMaxLinesRule(effectiveTable);
   const engine: NeedsEngine = {
     ...TYPE_AWARE,
     unless: {
       ...TYPE_AWARE.unless,
-      generatedOff: isTypeAwareOff(table),
+      generatedOff: isTypeAwareOff(effectiveTable),
       generatedPath: GENERATED_PATH,
     },
   };
@@ -234,10 +242,14 @@ export const oxlintPreset = (
         hasRelativeJsPlugin(settings)
           ? `${ROOT_PATH} declares relative \`jsPlugins\` paths that cannot be relocated into \`[tools.${OXLINT_TABLE}]\` without breaking plugin resolution. Keep relative plugins in ${ROOT_PATH}.`
           : undefined,
-      validateEject: (existing) =>
-        usesRopesPlugin(existing)
+      validateEject: (existing) => {
+        if ("profiles" in existing) {
+          return `\`[tools.${OXLINT_TABLE}].profiles\` is a Ropes profile setting that Oxlint does not accept directly in ${ROOT_PATH}. Expand or remove \`profiles\` before ejecting.`;
+        }
+        return usesRopesPlugin(existing)
           ? `\`[tools.${OXLINT_TABLE}]\` configures \`ropes/*\` rules that rely on Ropes' managed \`${PLUGIN_PATH}\` plugin registration. Keep \`ropes/*\` rules in \`[tools.${OXLINT_TABLE}]\` or register \`${PLUGIN_PATH}\` in ${ROOT_PATH} by hand.`
-          : undefined,
+          : undefined;
+      },
     }),
     root: moduleRoot({
       ...(hasTable ? {} : { alsoAccept: [PRESET_PATH] }),

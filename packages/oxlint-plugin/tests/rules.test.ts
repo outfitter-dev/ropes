@@ -236,3 +236,36 @@ withOxlint(
     ).toEqual(["packages/core/src/a/b/c/sneaky-deep.ts", "src/escape-root.ts"]);
   }
 );
+withOxlint(
+  "prebuilt oxlint-plugin.mjs catches nested barrel re-exports while permitting package entrypoints",
+  async () => {
+    const diagnostics = await runWithPlugin(
+      {
+        "ropes/no-nested-barrel": [
+          "error",
+          { allow: ["./packages/core/src/render/index.ts"] },
+        ],
+      },
+      {
+        "packages/core/src/index.ts": 'export * from "./api.ts";\n',
+        "packages/core/src/nested/index.ts":
+          'export { helper } from "./helper.ts";\n',
+        "packages/core/src/render/index.ts": 'export * from "./human.ts";\n',
+        "packages/core/src/sub/deep/index.ts": 'export * from "./leaf.ts";\n',
+        "packages/core/src/sub/indirect/index.ts":
+          'import { parse } from "./parse.ts";\nexport { parse };\n',
+        "src/index.ts": 'export { main } from "./main.ts";\n',
+        "src/utils/index.ts": "const direct = 1;\nexport { direct };\n",
+      }
+    );
+    const flagged = diagnostics
+      .filter((d) => d.code === "ropes(no-nested-barrel)")
+      .map((d) => d.filename)
+      .toSorted();
+    expect(flagged).toEqual([
+      "packages/core/src/nested/index.ts",
+      "packages/core/src/sub/deep/index.ts",
+      "packages/core/src/sub/indirect/index.ts",
+    ]);
+  }
+);

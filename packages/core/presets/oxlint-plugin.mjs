@@ -332,6 +332,86 @@ const noDeepRelativeImportsRule = {
   }
 };
 
+// packages/oxlint-plugin/src/no-nested-barrel.ts
+const INDEX_FILE = /(?:^|\/)index\.[cm]?[jt]sx?$/u;
+const ROOT_ENTRY = /^(?:(?:packages\/[^/]+\/)?src\/)?index\.[cm]?[jt]sx?$/u;
+const isRecord3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+const allowedFiles = (raw) => {
+  if (!isRecord3(raw) || !Array.isArray(raw.allow)) {
+    return new Set;
+  }
+  return new Set(raw.allow.filter((entry) => typeof entry === "string").map(normalizeOptionPath));
+};
+const noNestedBarrelRule = {
+  create(context) {
+    const repoFile = relativeToCwd(context.filename, context.cwd);
+    if (!INDEX_FILE.test(repoFile) || ROOT_ENTRY.test(repoFile)) {
+      return {};
+    }
+    const allowed = allowedFiles(context.options[0]);
+    if (allowed.has(repoFile)) {
+      return {};
+    }
+    const importedFrom = new Map;
+    return {
+      ExportAllDeclaration(node) {
+        context.report({
+          data: { file: repoFile, specifier: node.source.value },
+          messageId: "nestedBarrel",
+          node: node.source
+        });
+      },
+      ExportNamedDeclaration(node) {
+        if (node.source !== null) {
+          context.report({
+            data: { file: repoFile, specifier: node.source.value },
+            messageId: "nestedBarrel",
+            node: node.source
+          });
+          return;
+        }
+        for (const spec of node.specifiers ?? []) {
+          const localName = spec.local?.name;
+          const origin = localName === undefined ? undefined : importedFrom.get(localName);
+          if (origin !== undefined) {
+            context.report({
+              data: { file: repoFile, specifier: origin },
+              messageId: "nestedBarrel",
+              node: spec
+            });
+          }
+        }
+      },
+      ImportDeclaration(node) {
+        for (const spec of node.specifiers ?? []) {
+          const localName = spec.local?.name;
+          if (localName !== undefined) {
+            importedFrom.set(localName, node.source.value);
+          }
+        }
+      }
+    };
+  },
+  meta: {
+    docs: {
+      description: "Disallow nested barrel index files that re-export other modules."
+    },
+    messages: {
+      nestedBarrel: 'Nested barrel file "{{file}}" re-exports from "{{specifier}}". Import directly from the owning module instead of adding a nested index barrel.'
+    },
+    schema: [
+      {
+        additionalProperties: false,
+        properties: {
+          allow: { items: { type: "string" }, type: "array" }
+        },
+        type: "object"
+      }
+    ],
+    type: "suggestion"
+  }
+};
+
 // packages/oxlint-plugin/src/index.ts
 const ropesPlugin = {
   meta: {
@@ -339,7 +419,8 @@ const ropesPlugin = {
   },
   rules: {
     "layer-boundaries": layerBoundariesRule,
-    "no-deep-relative-imports": noDeepRelativeImportsRule
+    "no-deep-relative-imports": noDeepRelativeImportsRule,
+    "no-nested-barrel": noNestedBarrelRule
   }
 };
 const src_default = ropesPlugin;
