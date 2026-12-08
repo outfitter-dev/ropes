@@ -46,7 +46,8 @@
                 "deadcode",
                 "editor",
                 "install",
-                "terminology"
+                "terminology",
+                "workflows"
               ]
             }
           },
@@ -385,6 +386,16 @@
               }
             },
             "additionalProperties": false
+          },
+          "workflows": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "description": "Whether matching workflow files are checked.",
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
           }
         },
         "required": ["paths"],
@@ -586,6 +597,16 @@
         },
         "enabled": {
           "description": "Whether TypeScript is type checked. Off unless set to true.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "workflows": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Whether GitHub Actions workflow files are checked. Off unless set to true.",
           "type": "boolean"
         }
       },

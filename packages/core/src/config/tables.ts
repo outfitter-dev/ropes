@@ -96,6 +96,9 @@ export const OPT_IN = {
   typescript: optInPreset("TypeScript compiler options").extend(
     optInSwitch("TypeScript is type checked")
   ),
+  workflows: z.strictObject(
+    optInSwitch("GitHub Actions workflow files are checked")
+  ),
 };
 export const overrideSwitch = (what: string) =>
   z

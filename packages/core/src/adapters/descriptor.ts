@@ -47,6 +47,8 @@ export interface AdapterDescriptor {
   readonly platforms: readonly Platform[];
   /** File extensions, with the dot. A star accepts every selected path. */
   readonly extensions: readonly string[];
+  /** Optional root-relative directory prefixes this adapter applies under. */
+  readonly pathPrefixes?: readonly string[];
   /**
    * True when a wildcard (`extensions: ["*"]`) check should contribute tracked
    * paths to default workspace scope (unlike fallback checks such as editor).

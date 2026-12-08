@@ -96,6 +96,8 @@ const stepsFor = (
       (descriptor.extensions.includes("*") ||
         descriptor.extensions.includes(extension) ||
         descriptor.owns?.includes(path) === true) &&
+      (descriptor.pathPrefixes === undefined ||
+        descriptor.pathPrefixes.some((prefix) => path.startsWith(prefix))) &&
       (descriptor.optIn === true
         ? on.has(descriptor.enabledBy)
         : !off.has(descriptor.enabledBy))
