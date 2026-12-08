@@ -14,7 +14,7 @@ Inspect rule declarations and their supporting evidence with the standalone `rig
 
 1. Identify the repository root and requested rule scope. Record its revision and existing edits. Locate a pinned Rigging executable and its package version in the dependency manifest and lockfile. Rigging requires Bun 1.4.4 or newer. When inspection is unavailable, report the missing runtime or package and the repository's normal installation path.
 2. Prefer the installed `./node_modules/.bin/rigging`. From a Ropes source checkout, `bun run rigging /absolute/target --json` uses that checkout's revision. Record which executable and revision supplied the report.
-3. Run `rigging /absolute/target --json` and capture stdout, stderr and the exit code outside the target checkout. Snapshot files or inspect Git status before and after to verify the target stayed unchanged. The inspector reads target configuration as data.
+3. Run `rigging /absolute/target --json` (or `--audit-brief` / `--audit-brief-md` for PR-ready review summaries) and capture stdout, stderr and the exit code outside the target checkout. Within a Ropes-configured repository, Rigging also runs over plan-selected files through `[rigging] enabled = true` in `ropes.toml` or `rope check --rigging`, supporting `clustering_threshold`, reviewed `[[rigging.acknowledgments]]`, `rigging/stale-acknowledgment`, and opt-in `escalate_unacknowledged = true`. Snapshot files or inspect Git status before and after to verify the target stayed unchanged. The inspector reads target configuration as data.
 
 ## Interpret the report
 

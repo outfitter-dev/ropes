@@ -20,7 +20,7 @@ Read README.md, the [design tenets](docs/tenets.md), the [product direction](htt
 - A required step that could not run is incomplete, never passed. Exit codes are 0 for a completed run without blocking findings, 1 for blocking findings, and 2 for an incomplete or unusable run. Advisory findings remain visible, and incomplete wins.
 - The plan, result and config shapes are provisional. An unknown schema or config version is an error, never a silent default.
 
-`packages/core/tests/boundaries.test.ts` enforces the import rules above. If it fails, fix the import. Do not loosen the test to make room for it.
+`[tools.oxlint]` in `ropes.toml` enforces the import and pure-layer boundary rules above (verified by `packages/core/tests/boundaries-oxlint.test.ts`), and `packages/core/tests/boundaries.test.ts` enforces non-import engine-mention and layout invariants. If either fails, fix the import or boundary violation; do not loosen the rule to make room for it.
 
 ## How to work here
 
