@@ -28,6 +28,7 @@ import {
   invocation,
 } from "./args.ts";
 import { migrationCommand } from "./cleanup.ts";
+import { codemodCommand } from "./codemod.ts";
 import { comparePaths } from "./compare.ts";
 import { delegate } from "./delegate.ts";
 import { showExplanation } from "./explain.ts";
@@ -94,6 +95,17 @@ const dispatch = async (
       return await checkPaths(request, json, {
         summary: values.summary === true,
         verbose: values.verbose === true,
+      });
+    }
+    case "codemod": {
+      return await codemodCommand({
+        apply: values.apply === true,
+        audit: values.audit === true,
+        cwd: request.cwd,
+        dryRun: values["dry-run"] === true,
+        json,
+        paths,
+        rule: values.rule,
       });
     }
     case "compare": {

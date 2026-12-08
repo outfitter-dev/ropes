@@ -34,6 +34,7 @@ import { taploAdapter } from "./taplo/adapter.ts";
 import { terminologyAdapter } from "./terminology-text/adapter.ts";
 import { tsconfigPreset } from "./tsconfig/preset.ts";
 
+export { createAstCodemodEngine as createCodemodEngine } from "./ast-grep/codemod.ts";
 export { startTaploWorker as startBundledEngine } from "./taplo/wasm.ts";
 
 /**

@@ -1,7 +1,8 @@
 import manifest from "../package.json" with { type: "json" };
-import { adaptersFor } from "./adapters/registry.ts";
+import { adaptersFor, createCodemodEngine } from "./adapters/registry.ts";
 import { runCheck } from "./commands/check.ts";
 import { runCleanup } from "./commands/cleanup.ts";
+import { runCodemod } from "./commands/codemod.ts";
 import type { FixRequest, ReadRequest } from "./commands/command.ts";
 import { runCompare } from "./commands/compare.ts";
 import { runDoctor } from "./commands/doctor.ts";
@@ -25,6 +26,7 @@ import type { RulesBaselineRequest } from "./commands/rules-baseline.ts";
 import { listRules } from "./commands/rules.ts";
 import { runTrace } from "./commands/trace.ts";
 import type { CleanupRequest } from "./contracts/cleanup.ts";
+import type { CodemodRequest } from "./contracts/codemod.ts";
 
 export type { FixRequest, Operation, ReadRequest } from "./commands/command.ts";
 export type { RuleRequest } from "./commands/explain-rule.ts";
@@ -121,6 +123,21 @@ export const rulesBaseline = (request: RulesBaselineRequest) =>
 export const trace = (request: ReadRequest) => runTrace(request, deps);
 
 export type { CleanupRequest, CleanupReport } from "./contracts/cleanup.ts";
+export {
+  CODEMOD_SCHEMA_VERSION,
+  codemodExitOutcome,
+  CodemodModeSchema,
+  CodemodReportSchema,
+} from "./contracts/codemod.ts";
+export type {
+  CodemodEngine,
+  CodemodMode,
+  CodemodOccurrence,
+  CodemodReport,
+  CodemodRequest,
+} from "./contracts/codemod.ts";
+export const codemod = (request: CodemodRequest) =>
+  runCodemod(request, createCodemodEngine());
 export const compareMigration = (request: CleanupRequest, execute = true) =>
   runCleanup(request, deps, execute);
 export const snapshotPolicy = (request: ReadRequest) =>
