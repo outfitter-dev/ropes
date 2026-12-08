@@ -54,3 +54,22 @@ rope schema config          # the config file, not an output
 Schema generation loads no repository policy and starts no engines. The installed launcher still resolves the repository-pinned CLI. The schemas come from the same definitions Ropes checks its own output against. They are the unstable pilot format, and `schemaVersion` changes when they do.
 
 `rope schema config` prints the JSON Schema for `rope.toml`, generated from the loader's definition so editors and Taplo can flag unknown settings before a run. The same schema is checked in at `packages/core/schemas/rope.schema.json`, and the schema test checks that generated and checked-in output agree.
+
+## Out-of-tree run reports and `rope inspect`
+
+Every completed `rope check` atomically writes an immutable run report outside the repository under `$ROPES_STATE_HOME` (or `$XDG_STATE_HOME/ropes/runs/`, falling back to `~/.local/state/ropes/runs/`), partitioned by a hash of the canonical worktree root so concurrent worktrees never collide or share an implicit `latest`. Before writing, Ropes verifies that both the state root and target directory—including any symlinked ancestor—resolve strictly outside the enclosing checkout.
+
+Retention is bounded per worktree (20 most recent runs). If persistence fails (for example in a read-only sandboxed `$HOME` or when a configured state path resolves inside the checkout), Ropes emits a visible notice without altering the underlying check verdict, exit code, `--json`, or `--summary` output. Saved run reports are read-only inspection records and are never consulted to skip, cache, or qualify a later run.
+
+Use read-only `rope inspect [latest|<runId>]` to query saved runs without re-running engines:
+
+```sh
+rope inspect --list
+rope inspect latest --file src/app.ts
+rope inspect latest --rule no-console --adapter oxlint --json
+rope inspect latest --plan --jq '.plan.batches | map(.adapter)'
+```
+
+## Filtering JSON output with `--jq`
+
+Every JSON-capable command accepts `--jq <expr>` to filter its JSON output natively using embedded WebAssembly `jq` (loaded lazily on first use). `--jq` validates syntax before running side-effectful commands and executes strictly after computing the command verdict, so a valid filter returning `false` or empty output still preserves exit codes 0, 1, and 2.

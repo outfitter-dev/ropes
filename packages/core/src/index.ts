@@ -10,6 +10,8 @@ import { runExplainRule } from "./commands/explain-rule.ts";
 import type { RuleRequest } from "./commands/explain-rule.ts";
 import { runExplain } from "./commands/explain.ts";
 import { runFix } from "./commands/fix.ts";
+import { runInspect } from "./commands/inspect.ts";
+import type { InspectRequest } from "./commands/inspect.ts";
 import { manualMigration } from "./commands/migrate.ts";
 import { capturePolicy } from "./commands/policy-preview.ts";
 import type { PresetRequest } from "./commands/preset-operation.ts";
@@ -38,6 +40,21 @@ export type { Explanation } from "./commands/explain.ts";
 export type { InitRequest } from "./commands/ropes-init.ts";
 export type { MigrationPreview } from "./commands/migrate.ts";
 export type { DoctorRequest } from "./commands/doctor.ts";
+export type { InspectRequest, InspectResult } from "./commands/inspect.ts";
+export type {
+  InspectFilter,
+  InspectReport,
+  RunListEntry,
+  StoredRunRecord,
+} from "./contracts/inspect.ts";
+export {
+  listRunReports,
+  loadRunReport,
+  resolveRunsDir,
+  runIdOf,
+  saveRunReport,
+} from "./commands/run-store.ts";
+export type { RunStoreOptions, SaveRunOutcome } from "./commands/run-store.ts";
 export type { DoctorReport } from "./contracts/doctor.ts";
 export type { FixReport } from "./contracts/fix.ts";
 export {
@@ -92,6 +109,7 @@ export type { CompareReport } from "./contracts/compare.ts";
 export const explain = (request: ReadRequest, probeTools = false) =>
   runExplain(request, deps, probeTools);
 export const fix = (request: FixRequest) => runFix(request, deps);
+export const inspect = (request: InspectRequest) => runInspect(request);
 export const init = (request: InitRequest) => runRopesInit(request, deps);
 export const previewMigration = (_cwd: string) =>
   Promise.resolve(manualMigration());

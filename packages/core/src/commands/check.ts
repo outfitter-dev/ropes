@@ -9,6 +9,7 @@ import type { Command, Operation, ReadRequest } from "./command.ts";
 import { idleOf } from "./idle.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps } from "./prepare.ts";
+import { saveRunReport } from "./run-store.ts";
 import { toolIgnores } from "./tool-ignores.ts";
 
 /** Runs the plan read-only. No adapter is asked to write. */
@@ -50,12 +51,20 @@ export const runCheck = async (
     ...partialScopeNotices,
     ...idle,
   ];
+  const baseResult: Result =
+    extra.length === 0
+      ? result
+      : { ...result, notices: [...(result.notices ?? []), ...extra] };
+  const saved = await saveRunReport(baseResult);
+  if (saved.ok) {
+    return { ok: true, value: { ...baseResult, runId: saved.runId } };
+  }
   return {
     ok: true,
-    value:
-      extra.length === 0
-        ? result
-        : { ...result, notices: [...(result.notices ?? []), ...extra] },
+    value: {
+      ...baseResult,
+      notices: [...(baseResult.notices ?? []), saved.notice],
+    },
   };
 };
 

@@ -33,7 +33,8 @@ import { delegate } from "./delegate.ts";
 import { showExplanation } from "./explain.ts";
 import { HELP, version } from "./help.ts";
 import { initialize } from "./initialize.ts";
-import { fail, print } from "./output.ts";
+import { inspectCommand } from "./inspect.ts";
+import { fail, print, runWithJq } from "./output.ts";
 import { policy } from "./policy.ts";
 import { presetCommand } from "./preset.ts";
 import { rulesCommand } from "./rules.ts";
@@ -127,6 +128,18 @@ const dispatch = async (
     case "init": {
       return await initialize(request, values, json);
     }
+    case "inspect": {
+      return await inspectCommand({
+        adapter: values.adapter,
+        cwd: request.cwd,
+        file: values.file,
+        json,
+        list: values.list === true,
+        paths,
+        planOnly: values.plan === true,
+        rule: values.rule,
+      });
+    }
     case "policy": {
       return await policy(request, json);
     }
@@ -170,24 +183,28 @@ const main = async (argv: readonly string[]): Promise<number> => {
     print(HELP.trimEnd());
     return EXIT_CODE.clean;
   }
-  const json = values.json === true;
+  const { jq } = values;
+  const json = values.json === true || jq !== undefined;
   const optionProblem = incompatibleOption(verb, values);
   if (optionProblem !== undefined) {
-    return fail(optionProblem, json);
+    return fail(optionProblem, values.json === true);
   }
-  const migrationResult = await migrationCommand(verb, paths, values, json);
-  if (migrationResult !== null) {
-    return migrationResult;
-  }
-  const request = {
-    ...(values.at === undefined ? {} : { at: values.at }),
-    ...(values.changes === undefined ? {} : { changes: values.changes }),
-    cwd: process.cwd(),
-    paths,
-    ...(values.rigging === true ? { rigging: true } : {}),
-    strict: values.strict === true || process.env.CI === "true",
+  const runVerb = async (): Promise<number> => {
+    const migrationResult = await migrationCommand(verb, paths, values, json);
+    if (migrationResult !== null) {
+      return migrationResult;
+    }
+    const request = {
+      ...(values.at === undefined ? {} : { at: values.at }),
+      ...(values.changes === undefined ? {} : { changes: values.changes }),
+      cwd: process.cwd(),
+      paths,
+      ...(values.rigging === true ? { rigging: true } : {}),
+      strict: values.strict === true || process.env.CI === "true",
+    };
+    return await dispatch(verb, request, values, json);
   };
-  return await dispatch(verb, request, values, json);
+  return jq === undefined ? await runVerb() : await runWithJq(jq, runVerb);
 };
 
 const argv = process.argv.slice(2);
