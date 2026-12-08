@@ -26,6 +26,8 @@ export interface ShippedOptions {
   };
   /** Optional extra kept setup files shipped beside the preset/generated config. */
   readonly extraFiles?: readonly ManagedFile[];
+  /** Optional subset of owned files that are opaque prebuilt artifacts (not source). */
+  readonly nonSourceOwned?: readonly string[];
   /** The preset as this Ropes ships it. */
   readonly source: URL;
   /** What starts a line comment in the file's format. */
@@ -192,7 +194,17 @@ export const shippedPreset = (options: ShippedOptions): Adapter => {
           check: withPackage(options.id, options.path, options, kept.check),
           fix: withPackage(options.id, options.path, options, kept.fix),
         };
+  const withDescriptor =
+    options.nonSourceOwned === undefined
+      ? withChecks
+      : {
+          ...withChecks,
+          descriptor: {
+            ...withChecks.descriptor,
+            nonSourceOwned: options.nonSourceOwned,
+          },
+        };
   return options.readsGeneratedConfig === undefined
-    ? withChecks
-    : { ...withChecks, readsGeneratedConfig: options.readsGeneratedConfig };
+    ? withDescriptor
+    : { ...withDescriptor, readsGeneratedConfig: options.readsGeneratedConfig };
 };

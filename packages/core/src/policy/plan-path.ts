@@ -178,6 +178,22 @@ const isKept = (
     descriptors.filter((descriptor) => descriptor.owns?.includes(path) === true)
   ).length > 0;
 
+/** Whether an enabled setup adapter owns this path as an opaque prebuilt artifact. */
+const isNonSourceOwned = (
+  path: string,
+  policy: readonly PolicyValue[],
+  descriptors: readonly AdapterDescriptor[]
+): boolean =>
+  stepsFor(
+    path,
+    policy,
+    descriptors.filter(
+      (descriptor) =>
+        descriptor.setup === true &&
+        descriptor.nonSourceOwned?.includes(path) === true
+    )
+  ).length > 0;
+
 export const planPath = (
   path: string,
   input: PathPlanInput,
@@ -217,6 +233,7 @@ export const planPath = (
       steps: [],
     };
   }
+  const nonSourceOwned = isNonSourceOwned(path, policy, input.descriptors);
   const wanted = guarded(
     path,
     stepsFor(
@@ -225,6 +242,7 @@ export const planPath = (
       input.descriptors.filter(
         (descriptor) =>
           included &&
+          (!nonSourceOwned || descriptor.setup === true) &&
           !delegatedAdapter(descriptor, delegated) &&
           !(protectedBy.length > 0 && descriptor.setup === true) &&
           (input.diffFocus === undefined ||

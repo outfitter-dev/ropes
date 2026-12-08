@@ -10,6 +10,14 @@ export interface OxlintProfile {
  * `unicorn/no-process-exit`) plus `ropes/no-nested-barrel` for nested index re-exports.
  */
 export const OXLINT_PROFILES: Readonly<Record<string, OxlintProfile>> = {
+  "subprocess-safety": {
+    rules: {
+      "ropes/no-inline-path-containment": "error",
+      "ropes/no-one-shot-process-gone": "error",
+      "ropes/no-shared-tmpdir-in-tests": "error",
+      "ropes/no-unsanitized-git-env": "error",
+    },
+  },
   "ts-libraries": {
     plugins: ["node", "unicorn"],
     rules: {
@@ -45,8 +53,7 @@ export const expandOxlintProfiles = (
     !rawProfiles.every((entry): entry is string => typeof entry === "string")
   ) {
     return {
-      message:
-        "`[tools.oxlint].profiles` must be a list of profile names (available: ts-libraries).",
+      message: `\`[tools.oxlint].profiles\` must be a list of profile names (available: ${Object.keys(OXLINT_PROFILES).join(", ")}).`,
       ok: false,
     };
   }
