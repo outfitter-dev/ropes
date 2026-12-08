@@ -12,6 +12,7 @@ import { evaluationLines } from "./evaluation.ts";
 import { factsBlock } from "./facts.ts";
 import { groupHeading, groupPlannedPaths } from "./plan-groups.ts";
 import { localRulesBlock, rulesBlock } from "./rules.ts";
+import { selectionLines } from "./selection.ts";
 
 export type { ToolStatus } from "../contracts/doctor.ts";
 
@@ -186,7 +187,8 @@ const pathBlocksFor = (
   const renderEntry = pathBlock(plan.batches);
   const shouldGroup =
     options.verbose !== true &&
-    plan.selection.kind === "workspace" &&
+    (plan.selection.kind === "workspace" ||
+      plan.selection.kind === "changes") &&
     plan.paths.length > 1;
   if (!shouldGroup) {
     return {
@@ -220,6 +222,7 @@ export const renderPlan = (
         : [`Recorded findings: ${plan.baseline.file}`]),
     ].join("\n"),
     ...evaluationLines(plan.evaluation),
+    ...selectionLines(plan.selection),
     ...blocks,
     ...scopedSteps(plan.batches),
     ...(plan.facts === undefined ? [] : [factsBlock(plan.facts)]),

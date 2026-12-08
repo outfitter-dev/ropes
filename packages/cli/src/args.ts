@@ -46,6 +46,31 @@ const namesFrom = (
  * nothing, which `compare` refuses. Given before any word, it would take the
  * command, so it is refused there.
  */
+const CHANGES_KEYWORDS = new Set(["uncommitted", "staged", "pr"]);
+
+const looksLikeRevision = (word: string): boolean =>
+  CHANGES_KEYWORDS.has(word) ||
+  word.includes("..") ||
+  word.includes("~") ||
+  word.includes("^") ||
+  word === "HEAD" ||
+  /^[0-9a-f]{7,40}$/iu.test(word);
+
+const spelledChanges = (
+  argv: readonly string[],
+  start: number
+): { readonly flag: string; readonly next: number } => {
+  const nextWord = argv[start];
+  if (
+    nextWord !== undefined &&
+    !nextWord.startsWith("-") &&
+    looksLikeRevision(nextWord)
+  ) {
+    return { flag: `--changes=${nextWord}`, next: start + 1 };
+  }
+  return { flag: "--changes=uncommitted", next: start };
+};
+
 const spelled = (argv: readonly string[]): string[] => {
   const out: string[] = [];
   let index = 0;
@@ -55,6 +80,12 @@ const spelled = (argv: readonly string[]): string[] => {
     index += 1;
     if (arg === "--") {
       return [...out, arg, ...argv.slice(index)];
+    }
+    if (arg === "--changes") {
+      const resolved = spelledChanges(argv, index);
+      index = resolved.next;
+      out.push(resolved.flag);
+      continue;
     }
     if (arg !== "--allow-code") {
       worded ||= !arg.startsWith("-");
@@ -80,6 +111,7 @@ export const invocation = (argv: readonly string[]) =>
       "allow-code": { multiple: true, type: "string" },
       at: { type: "string" },
       candidate: { type: "string" },
+      changes: { type: "string" },
       "dry-run": { type: "boolean" },
       fix: { type: "boolean" },
       help: { short: "h", type: "boolean" },
@@ -117,6 +149,15 @@ const misplaced = (verb: string, values: Values): string | undefined => {
   }
   if (values.summary === true && values.migration !== undefined) {
     return "--summary cannot be combined with --migration.";
+  }
+  if (
+    values.changes !== undefined &&
+    !["explain", "check", "fix"].includes(verb)
+  ) {
+    return "--changes is only for explain, check, and fix.";
+  }
+  if (values.changes !== undefined && values.migration !== undefined) {
+    return "--changes cannot be combined with --migration.";
   }
   return values.verbose === true && !["check", "explain"].includes(verb)
     ? "--verbose is only for check and explain."

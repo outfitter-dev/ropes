@@ -14,6 +14,14 @@ export interface PathPlanInput {
   readonly config: RopesConfig;
   /** In execution order. */
   readonly descriptors: readonly AdapterDescriptor[];
+  /**
+   * When present (for `--changes`), paths outside `changed` only receive
+   * steps from adapters listed in `expandedAdapters`.
+   */
+  readonly diffFocus?: {
+    readonly changed: ReadonlySet<string>;
+    readonly expandedAdapters: ReadonlySet<string>;
+  };
   /** By adapter id, the files its own tool said it leaves out. */
   readonly ignored?: ReadonlyMap<string, ReadonlySet<string>>;
   /**
@@ -216,6 +224,9 @@ export const planPath = (
           included &&
           !delegatedAdapter(descriptor, delegated) &&
           !(protectedBy.length > 0 && descriptor.setup === true) &&
+          (input.diffFocus === undefined ||
+            input.diffFocus.changed.has(path) ||
+            input.diffFocus.expandedAdapters.has(descriptor.id)) &&
           (descriptor.target === undefined ||
             input.presentFiles === undefined ||
             input.presentFiles.has(path))
@@ -224,6 +235,7 @@ export const planPath = (
       ...step,
       writes:
         protectedBy.length === 0 &&
+        (input.diffFocus === undefined || input.diffFocus.changed.has(path)) &&
         (step.writes || input.ruleWriters?.get(step.adapter)?.(path) === true),
     })),
     input.descriptors

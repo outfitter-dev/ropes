@@ -9,6 +9,8 @@ export interface ReadRequest {
   readonly allowCode?: readonly string[];
   /** Explicit UTC time for a simulated read-only check or explanation. */
   readonly at?: string;
+  /** Git diff selector (`uncommitted`, `staged`, `pr`, or `<rev-range>`). */
+  readonly changes?: string;
   readonly cwd: string;
   readonly paths: readonly string[];
   /**

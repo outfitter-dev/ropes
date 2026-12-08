@@ -3,6 +3,7 @@ import { EXIT_CODE, exitCodeOf } from "../contracts/result.ts";
 import { renderHuman } from "../render/human.ts";
 import { describeIdle } from "../render/idle.ts";
 import { renderJson } from "../render/json.ts";
+import { selectionNotices } from "../render/selection.ts";
 import { runPlan } from "../runner/run.ts";
 import type { Command, Operation, ReadRequest } from "./command.ts";
 import { idleOf } from "./idle.ts";
@@ -27,12 +28,13 @@ export const runCheck = async (
     plan.selection.kind === "workspace"
       ? idleOf(prepared.value).map(describeIdle)
       : [];
+  const extra = [...selectionNotices(plan.selection), ...idle];
   return {
     ok: true,
     value:
-      idle.length === 0
+      extra.length === 0
         ? result
-        : { ...result, notices: [...(result.notices ?? []), ...idle] },
+        : { ...result, notices: [...(result.notices ?? []), ...extra] },
   };
 };
 

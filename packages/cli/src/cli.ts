@@ -181,6 +181,7 @@ const main = async (argv: readonly string[]): Promise<number> => {
   }
   const request = {
     ...(values.at === undefined ? {} : { at: values.at }),
+    ...(values.changes === undefined ? {} : { changes: values.changes }),
     cwd: process.cwd(),
     paths,
     strict: values.strict === true || process.env.CI === "true",

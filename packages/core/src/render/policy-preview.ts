@@ -42,10 +42,14 @@ const catalogChanges = (
 
 export const renderPolicyPreview = (preview: PolicyPreview): string => {
   const { before, after, changes, incomplete } = preview;
-  const selection =
-    after.selection.kind === "workspace"
-      ? "whole workspace"
-      : after.selection.paths.join(", ") || "empty selection";
+  let selection: string;
+  if (after.selection.kind === "workspace") {
+    selection = "whole workspace";
+  } else if (after.selection.kind === "changes") {
+    selection = `changes (${after.selection.selector})`;
+  } else {
+    selection = after.selection.paths.join(", ") || "empty selection";
+  }
   return [
     "Policy preview (planning only). No engines ran.",
     input("Before", before),

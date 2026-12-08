@@ -32,6 +32,17 @@ export interface AdapterDescriptor {
   /** Check text conventions only when this path has no selected formatter. */
   readonly fallbackFormat?: true;
   readonly unit: Unit;
+  /**
+   * How the adapter responds to a partial `--changes` selection.
+   * `"file"` (default) checks only changed paths. `"program"` expands visibly
+   * to workspace scope when any relevant file changes, is deleted, or is renamed.
+   */
+  readonly diffScope?: "file" | "program";
+  /**
+   * Basename globs or paths that invalidate a `diffScope: "program"` adapter
+   * across the workspace when modified, deleted, or renamed.
+   */
+  readonly programInputs?: readonly string[];
   /** Where the tool can run. Elsewhere its steps are incomplete. */
   readonly platforms: readonly Platform[];
   /** File extensions, with the dot. A star accepts every selected path. */
