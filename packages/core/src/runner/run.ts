@@ -64,7 +64,8 @@ const runBatch = async (
   ready: ReturnType<typeof readiness>,
   batch: PlanBatch,
   root: string,
-  { mode, sourceRoot }: RunOptions
+  { mode, sourceRoot }: RunOptions,
+  partialScope: boolean
 ): Promise<FileOutcome[]> => {
   const all = (reason: string) =>
     batch.paths.map((path) => ({ ...incomplete(reason), path }));
@@ -90,6 +91,7 @@ const runBatch = async (
   const input = {
     ...(mode === "init" ? { migrate: true } : {}),
     package: batch.package,
+    ...(partialScope ? { partialScope: true } : {}),
     paths: batch.paths,
     root,
     ...(sourceRoot === undefined || !writesIn(mode, batch)
@@ -137,7 +139,13 @@ export const runPlan = async (
     // Batches run in plan order: a later step reads what an earlier one
     // wrote, and a kept config is written before the step that reads it.
     const held = watched ? await textsOf(plan.root, batch.paths) : undefined;
-    const outcomes = await runBatch(ready, batch, plan.root, options);
+    const outcomes = await runBatch(
+      ready,
+      batch,
+      plan.root,
+      options,
+      plan.selection.kind !== "workspace"
+    );
     if (held !== undefined && changeAt !== undefined) {
       const found = await conflictsAfter(settled, {
         adapterOf: (id) => ready(id).adapter,

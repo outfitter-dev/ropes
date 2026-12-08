@@ -1,6 +1,7 @@
 import type { ToolTables } from "../contracts/config.ts";
 import type { EditorSettings } from "../contracts/editor.ts";
 import type { InstallSettings } from "../contracts/install.ts";
+import type { RiggingSettings } from "../contracts/rigging.ts";
 import type { TerminologySettings } from "../contracts/terminology.ts";
 import { actionlintAdapter } from "./actionlint/adapter.ts";
 import type { Adapter } from "./adapter.ts";
@@ -63,7 +64,8 @@ export const adaptersFor = (
   editor?: EditorSettings,
   localRules?: readonly string[],
   install?: InstallSettings,
-  terminology?: TerminologySettings
+  terminology?: TerminologySettings,
+  rigging?: RiggingSettings
 ): readonly Adapter[] => [
   editorFileAdapter(editor),
   editorTextAdapter(editor),
@@ -102,7 +104,7 @@ export const adaptersFor = (
     ],
     version: pins.knip,
   }),
-  riggingInspectAdapter(),
+  riggingInspectAdapter({ settings: rigging }),
   compilerApiAdapter(pins.bun, "tsconfig.json"),
   bunCheckAdapter({
     configFile: "tsconfig.json",

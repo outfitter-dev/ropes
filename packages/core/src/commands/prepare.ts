@@ -8,6 +8,7 @@ import type { Protected } from "../contracts/delegation.ts";
 import type { EditorSettings } from "../contracts/editor.ts";
 import type { InstallSettings } from "../contracts/install.ts";
 import type { Plan, Selection } from "../contracts/plan.ts";
+import type { RiggingSettings } from "../contracts/rigging.ts";
 import type { RepoRoot } from "../contracts/root.ts";
 import type { PackageTarget } from "../contracts/targets.ts";
 import type { TerminologySettings } from "../contracts/terminology.ts";
@@ -36,7 +37,8 @@ export interface CommandDeps {
     editor?: EditorSettings,
     localRules?: readonly string[],
     install?: InstallSettings,
-    terminology?: TerminologySettings
+    terminology?: TerminologySettings,
+    rigging?: RiggingSettings
   ) => readonly Adapter[];
 }
 
@@ -167,7 +169,8 @@ export const prepare = async (
       effectiveConfig.editor,
       effectiveConfig.rulesLocal?.value,
       effectiveConfig.install,
-      effectiveConfig.terminology
+      effectiveConfig.terminology,
+      effectiveConfig.rigging
     ),
     root.root,
     effectiveConfig

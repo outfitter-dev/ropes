@@ -2,6 +2,7 @@ import type { Domain } from "./delegation.ts";
 import type { EditorSettings } from "./editor.ts";
 import type { InstallSettings } from "./install.ts";
 import type { PolicyValue, Provenance } from "./plan.ts";
+import type { RiggingSettings } from "./rigging.ts";
 import type { TerminologySettings } from "./terminology.ts";
 
 /**
@@ -62,6 +63,8 @@ export interface RopesConfig {
    * are nested there. Absent when they are not.
    */
   readonly prefix?: string;
+  /** Optional `[rigging]` settings (acknowledgments, threshold, escalation). */
+  readonly rigging?: RiggingSettings;
   /** Root-relative folders of the repository's own rules. */
   readonly rulesLocal?: Sourced<readonly string[]>;
   /** Shipped rule packs and rules, by name, that are not run. */

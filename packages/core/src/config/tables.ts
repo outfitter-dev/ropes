@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { EnforcementSettingSchema } from "../contracts/enforcement.ts";
+import { RiggingSettingsSchema } from "../contracts/rigging.ts";
 
 /** Reject absolute paths and a complete ".." segment, with either separator. */
 const REPO_FOLDER =
@@ -68,9 +69,7 @@ export const OPT_IN = {
   lint: optInPreset("lint config").extend(
     optInSwitch("TypeScript and JavaScript are linted")
   ),
-  rigging: z.strictObject(
-    optInSwitch("deterministic check-placement and suppression checks run")
-  ),
+  rigging: RiggingSettingsSchema,
   rules: RuleSwitchSchema.extend({
     local: z
       .array(

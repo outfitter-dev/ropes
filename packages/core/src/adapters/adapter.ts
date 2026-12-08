@@ -37,6 +37,8 @@ export interface StepInput {
   readonly package: string;
   /** Root-relative files in this batch, and the only files it may edit. */
   readonly paths: readonly string[];
+  /** True when the plan selected a partial subset rather than the whole repository. */
+  readonly partialScope?: boolean;
   /**
    * True only while `init` takes a repository over from an older setup. It
    * is the one time an adapter may carry an old config's settings into a

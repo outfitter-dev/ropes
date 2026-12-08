@@ -1,26 +1,71 @@
 #!/usr/bin/env bun
-import { inspect } from "./index.ts";
+import { readSources } from "./files.ts";
+import {
+  buildAuditBrief,
+  inspect,
+  inspectFiles,
+  renderAuditBriefMarkdown,
+} from "./index.ts";
 
 const printable = (value: string) =>
   value.replaceAll(
     /[\p{Cc}\p{Cf}]/gu,
     (character) => `\\u{${character.codePointAt(0)?.toString(16)}}`
   );
+const printableMultiline = (value: string) =>
+  value.replaceAll(
+    /[^\P{Cc}\n\t]|\p{Cf}/gu,
+    (character) => `\\u{${character.codePointAt(0)?.toString(16)}}`
+  );
 const printLine = (value: string) => {
   console.log(printable(value));
 };
 
+const USAGE =
+  "Usage: rigging [repository] [--json | --audit-brief | --audit-brief-md]";
+const KNOWN_FLAGS = new Set(["--json", "--audit-brief", "--audit-brief-md"]);
+
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
   console.log(
-    "Usage: rigging [repository] [--json]\nInspect ast-grep rules, oxlint consumer declarations, and native suppression reasons."
+    `${USAGE}\nInspect ast-grep rules, oxlint consumer declarations, native suppression reasons, and check-placement audit briefs.`
   );
 } else {
   const paths = args.filter((arg) => !arg.startsWith("--"));
-  const unknown = args.find((arg) => arg.startsWith("--") && arg !== "--json");
-  if (unknown !== undefined || paths.length > 1) {
-    console.error("Usage: rigging [repository] [--json]");
+  const unknown = args.find(
+    (arg) => arg.startsWith("--") && !KNOWN_FLAGS.has(arg)
+  );
+  const briefJson = args.includes("--audit-brief");
+  const briefMd = args.includes("--audit-brief-md");
+  if (
+    unknown !== undefined ||
+    paths.length > 1 ||
+    (briefJson && briefMd) ||
+    (args.includes("--json") && (briefJson || briefMd))
+  ) {
+    console.error(USAGE);
     process.exitCode = 2;
+  } else if (briefJson || briefMd) {
+    const target = paths[0] ?? process.cwd();
+    const sources = await readSources(target);
+    if (sources.errors.length > 0) {
+      for (const error of sources.errors) {
+        console.error(printable(`${error.path}: ${error.message}`));
+      }
+      process.exitCode = 2;
+    } else {
+      const report = await inspectFiles(
+        target,
+        sources.files.map((file) => file.path)
+      );
+      const brief = buildAuditBrief(report.root, report.findings);
+      console.log(
+        briefJson
+          ? JSON.stringify(brief, null, 2)
+          : printableMultiline(renderAuditBriefMarkdown(brief).trimEnd())
+      );
+      process.exitCode = report.outcome === "incomplete" ? 2 : 0;
+    }
   } else {
     const report = await inspect(paths[0] ?? process.cwd());
     if (args.includes("--json")) {

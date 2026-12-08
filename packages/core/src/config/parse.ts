@@ -168,8 +168,12 @@ const build = (
   origin: TableOrigin
 ): RopesConfig => {
   const { enforcement, local, off, packs, ...rules } = table.rules ?? {};
+  const riggingSwitch =
+    table.rigging?.enabled === undefined
+      ? undefined
+      : { enabled: table.rigging.enabled };
   const base = [
-    ...settingsOf({ ...table, rules }, origin, ""),
+    ...settingsOf({ ...table, rigging: riggingSwitch, rules }, origin, ""),
     ...(table.editor?.check === undefined
       ? []
       : [
@@ -246,6 +250,7 @@ const build = (
     ),
     overrides,
     ...(origin.prefix === "" ? {} : { prefix: origin.prefix }),
+    ...(table.rigging === undefined ? {} : { rigging: table.rigging }),
     ...(local === undefined
       ? {}
       : { rulesLocal: { source: from(origin, "rules.local"), value: local } }),
