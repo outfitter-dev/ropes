@@ -66,6 +66,8 @@ export interface ManagedOptions {
   readonly migrates?: Adapter["migrates"];
   /** See `AdapterDescriptor.table`. */
   readonly table?: string;
+  /** See `AdapterDescriptor.maxLines`. */
+  readonly maxLines?: AdapterDescriptor["maxLines"];
   /** See `AdapterDescriptor.moves`. */
   readonly moves?: AdapterDescriptor["moves"];
   /** See `Adapter.relocates`. */
@@ -89,7 +91,8 @@ const read = async (file: string): Promise<string | null> => {
  * there is nothing to install.
  */
 export const managedAdapter = (options: ManagedOptions): Adapter => {
-  const { enabledBy, files, id, migrates, optIn, preset, table } = options;
+  const { enabledBy, files, id, maxLines, migrates, optIn, preset, table } =
+    options;
   const { moves, relocates } = options;
   const layers = Object.fromEntries(
     files.flatMap((file) =>
@@ -102,6 +105,7 @@ export const managedAdapter = (options: ManagedOptions): Adapter => {
     enabledBy,
     extensions: [],
     id,
+    ...(maxLines === undefined ? {} : { maxLines }),
     ...(moves === undefined ? {} : { moves }),
     ...(Object.keys(layers).length === 0 ? {} : { layers }),
     ...(optIn === undefined ? {} : { optIn }),

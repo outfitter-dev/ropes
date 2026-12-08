@@ -1,7 +1,7 @@
 import path from "node:path";
 
 import { BASELINE_FILE, BASELINE_VERSION } from "../contracts/baseline.ts";
-import type { Recorded } from "../contracts/baseline.ts";
+import type { CeilingsRecord, Recorded } from "../contracts/baseline.ts";
 import { toolOwned } from "../contracts/enforcement.ts";
 import { SCHEMA_VERSION } from "../contracts/plan.ts";
 import type { StepResult } from "../contracts/result.ts";
@@ -10,9 +10,10 @@ import { unifiedDiff } from "../render/diff.ts";
 import { nextRecord } from "../runner/baseline-record.ts";
 import type { NextRecord } from "../runner/baseline-record.ts";
 import { runPlan } from "../runner/run.ts";
-import { absentFrom, blocked } from "./baseline-paths.ts";
+import { absentFrom, blocked, heldFrom } from "./baseline-paths.ts";
 import { pathProblem, readBaseline } from "./baseline.ts";
 import type { Operation, ReadRequest } from "./command.ts";
+import { settleMaxLinesCeilings } from "./line-count.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps } from "./prepare.ts";
 import { toolIgnores } from "./tool-ignores.ts";
@@ -77,6 +78,18 @@ const totalOf = (
 
 const CHANGED = "The record changed during the run. Run the command again.";
 
+const unchangedRecord = (
+  first: boolean,
+  incomplete: boolean,
+  accepted: number,
+  lowered: number,
+  droppedCount: number
+): boolean =>
+  (!first || incomplete) &&
+  accepted === 0 &&
+  lowered === 0 &&
+  droppedCount === 0;
+
 const EMPTY: NextRecord = {
   accepted: 0,
   entries: {},
@@ -91,11 +104,16 @@ const EMPTY: NextRecord = {
 const emit = async (
   target: string,
   entries: Record<string, Recorded>,
+  ceilings: CeilingsRecord | undefined,
   write: boolean
 ): Promise<{ diff: string; written: boolean }> => {
   const handle = Bun.file(target);
   const before = (await handle.exists()) ? await handle.text() : "";
-  const text = `${JSON.stringify({ entries, version: BASELINE_VERSION }, null, 2)}\n`;
+  const body =
+    ceilings === undefined
+      ? { entries, version: BASELINE_VERSION }
+      : { ceilings, entries, version: BASELINE_VERSION };
+  const text = `${JSON.stringify(body, null, 2)}\n`;
   if (write) {
     await Bun.write(target, text);
   }
@@ -106,13 +124,14 @@ const emit = async (
 const emitted = async (
   target: string,
   entries: Record<string, Recorded>,
+  ceilings: CeilingsRecord | undefined,
   on: { readonly same: boolean; readonly write: boolean }
 ): Promise<Operation<{ diff: string; written: boolean }>> => {
   if (on.same) {
     return { ok: true, value: { diff: "", written: false } };
   }
   try {
-    return { ok: true, value: await emit(target, entries, on.write) };
+    return { ok: true, value: await emit(target, entries, ceilings, on.write) };
   } catch (error) {
     return unusable(
       `${BASELINE_FILE} could not be read or written. ${error instanceof Error ? error.message : String(error)}`
@@ -125,6 +144,27 @@ export interface Settled {
   /** Lowerings left alone because nothing confirms them. */
   readonly skipped: number;
 }
+
+const settleRecordCeilings = async (
+  root: string,
+  ceilings: CeilingsRecord | undefined,
+  maxLines: Parameters<typeof settleMaxLinesCeilings>[2],
+  shouldLower: boolean,
+  eligible: ReadonlySet<string>
+) => {
+  if (!shouldLower) {
+    return { ceilings, dropped: [], lowered: 0 };
+  }
+  const ceilingKeys = Object.keys(ceilings?.["max-lines"] ?? {});
+  const heldCeilings = await heldFrom(root, ceilingKeys);
+  return await settleMaxLinesCeilings(
+    root,
+    ceilings,
+    maxLines,
+    heldCeilings,
+    eligible
+  );
+};
 
 /**
  * The run behind `rope rules baseline`. With `upkeep`, it is the part
@@ -182,12 +222,49 @@ export const settleBaseline = async (
           held,
           names: (file) => pathProblem(file) === undefined,
         });
-  const same =
-    (!first || incomplete) &&
-    next.accepted === 0 &&
-    next.lowered === 0 &&
-    dropped.length === 0;
-  const wrote = await emitted(target, next.entries, {
+  const setupAdapters = new Set(
+    adapters
+      .filter(({ descriptor }) => descriptor.setup === true)
+      .map(({ descriptor }) => descriptor.id)
+  );
+  const syntaxBroken = new Set(
+    result.steps
+      .filter((step) =>
+        step.findings.some(
+          (finding) => finding.rule === "syntax" || finding.rule === "unparsed"
+        )
+      )
+      .map((step) => step.path)
+  );
+  const eligibleCeilings = new Set(
+    result.steps
+      .filter(
+        (step) =>
+          !setupAdapters.has(step.adapter) &&
+          step.status !== "incomplete" &&
+          !syntaxBroken.has(step.path)
+      )
+      .map((step) => step.path)
+  );
+  const settledCeilings = await settleRecordCeilings(
+    root.root,
+    record?.ceilings,
+    plan.maxLines,
+    upkeep && !incomplete,
+    eligibleCeilings
+  );
+  const allDropped = [
+    ...new Set([...dropped, ...settledCeilings.dropped]),
+  ].toSorted();
+  const totalLowered = next.lowered + settledCeilings.lowered;
+  const same = unchangedRecord(
+    first,
+    incomplete,
+    next.accepted,
+    totalLowered,
+    allDropped.length
+  );
+  const wrote = await emitted(target, next.entries, settledCeilings.ceilings, {
     same,
     write: request.yes === true,
   });
@@ -202,10 +279,10 @@ export const settleBaseline = async (
         accepted: next.accepted,
         action: "baseline",
         diff,
-        dropped,
+        dropped: allDropped,
         file: BASELINE_FILE,
         incomplete,
-        lowered: next.lowered,
+        lowered: totalLowered,
         notes: [...notesOf(result.steps, first), ...looseNotes(next)],
         pending: next.pending,
         recorded: totalOf(next.entries),

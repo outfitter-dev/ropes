@@ -35,6 +35,29 @@ export const pathProblem = (file: string): string | undefined =>
     ? `"${file}" is not a path inside the repository. Use a path relative to the root, with forward slashes.`
     : undefined;
 
+const validateParsed = (
+  entries: Readonly<Record<string, Readonly<Record<string, number>>>>,
+  maxLinesCeilings: Readonly<Record<string, number>> | undefined
+): string | undefined => {
+  for (const [recorded, rules] of Object.entries(entries)) {
+    const problem =
+      pathProblem(recorded) ??
+      Object.keys(rules)
+        .map(keyProblem)
+        .find((found) => found !== undefined);
+    if (problem !== undefined) {
+      return problem;
+    }
+  }
+  for (const recorded of Object.keys(maxLinesCeilings ?? {})) {
+    const problem = pathProblem(recorded);
+    if (problem !== undefined) {
+      return problem;
+    }
+  }
+  return undefined;
+};
+
 /**
  * Reads the committed record of unfixed findings. No file is no record. A
  * file that cannot be read as this version is an error, never a guess: the
@@ -78,19 +101,19 @@ export const readBaseline = async (
       `${where === "" ? "" : `${where}: `}${issue?.message ?? "unreadable"}. A count is a whole number of 1 or more.`
     );
   }
-  for (const [recorded, rules] of Object.entries(parsed.data.entries)) {
-    const problem =
-      pathProblem(recorded) ??
-      Object.keys(rules)
-        .map(keyProblem)
-        .find((found) => found !== undefined);
-    if (problem !== undefined) {
-      return fail(problem);
-    }
+  const problem = validateParsed(
+    parsed.data.entries,
+    parsed.data.ceilings?.["max-lines"]
+  );
+  if (problem !== undefined) {
+    return fail(problem);
   }
   return {
     ok: true,
     value: {
+      ...(parsed.data.ceilings === undefined
+        ? {}
+        : { ceilings: parsed.data.ceilings }),
       entries: new Map(Object.entries(parsed.data.entries)),
       file: BASELINE_FILE,
       sha256: createHash("sha256").update(text).digest("hex"),

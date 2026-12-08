@@ -20,8 +20,9 @@ export interface ShippedOptions {
   readonly path: string;
   /** Optional generated config layer written from `[tools.<table>]`. */
   readonly generated?: {
+    readonly beside?: readonly string[];
     readonly path: string;
-    readonly want: () => Promise<Wanted>;
+    readonly want: (root: string) => Promise<Wanted>;
   };
   /** Optional extra kept setup files shipped beside the preset/generated config. */
   readonly extraFiles?: readonly ManagedFile[];
@@ -46,6 +47,8 @@ export interface ShippedOptions {
   readonly relocates?: Relocates;
   /** Optional `[tools.<table>]` name in `rope.toml`. */
   readonly table?: string;
+  /** Optional flat `max-lines` threshold configured via `[tools.<table>]`. */
+  readonly maxLines?: Adapter["descriptor"]["maxLines"];
   /** Optional reader check confirming the root config imports the generated layer. */
   readonly readsGeneratedConfig?: Adapter["readsGeneratedConfig"];
 }
@@ -123,6 +126,7 @@ const withPackage =
  * since not every repository uses the tool.
  */
 export const shippedPreset = (options: ShippedOptions): Adapter => {
+  const { generated } = options;
   const files: ManagedFile[] = [
     {
       layer: "preset",
@@ -133,13 +137,17 @@ export const shippedPreset = (options: ShippedOptions): Adapter => {
       }),
     },
     ...(options.extraFiles ?? []),
-    ...(options.generated === undefined
+    ...(generated === undefined
       ? []
       : [
           {
+            ...(generated.beside === undefined
+              ? {}
+              : { beside: generated.beside }),
             layer: "generated" as const,
-            path: options.generated.path,
-            want: options.generated.want,
+            path: generated.path,
+            want: (_current: string | null, root: string) =>
+              generated.want(root),
           },
         ]),
     { ...options.root, layer: "root" },
@@ -171,6 +179,7 @@ export const shippedPreset = (options: ShippedOptions): Adapter => {
     ...(options.relocates === undefined
       ? {}
       : { relocates: options.relocates }),
+    ...(options.maxLines === undefined ? {} : { maxLines: options.maxLines }),
     ...(options.table === undefined ? {} : { table: options.table }),
   });
   const withChecks =
