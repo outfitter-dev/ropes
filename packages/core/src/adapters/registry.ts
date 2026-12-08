@@ -67,10 +67,14 @@ export const adaptersFor = (
   rumdlAdapter({ version: pins.rumdl }),
   lycheeAdapter(pins.lychee),
   taploAdapter({ version: pins.taplo }),
-  oxlintAdapter({ version: pins.oxlint }),
+  oxlintAdapter({
+    programInputs: ["oxlint.config.ts", ".oxlintrc.json", "*.json", "*.jsonc"],
+    version: pins.oxlint,
+  }),
   compilerApiAdapter(pins.bun, "tsconfig.json"),
   bunCheckAdapter({
     keptImports: [...lintImports(), ...formatImports()],
+    programInputs: ["tsconfig.json", "tsconfig.*.json", "*.json", "*.jsonc"],
     version: pins.bun,
   }),
   rulesAdapter({ local: localRules, version: pins["ast-grep"] }),

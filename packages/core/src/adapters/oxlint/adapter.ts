@@ -20,6 +20,8 @@ const ID = "oxlint";
 export const SUPPORTED_RANGE = ">=1.93.0 <2.0.0";
 
 export interface OxlintOptions {
+  /** Additional filenames or globs that invalidate lint across the workspace under `--changes`. */
+  readonly programInputs?: readonly string[];
   /** The exact version the repository pins, when it pins one. */
   readonly version?: string | undefined;
   /** The executable to look up. */
@@ -39,11 +41,15 @@ export const oxlintAdapter = (options: OxlintOptions = {}): Adapter => {
   const command = options.command ?? ID;
   const descriptor: AdapterDescriptor = {
     ...heldTo(options.version, SUPPORTED_RANGE),
+    diffScope: "program",
     enabledBy: "lint.enabled",
     extensions: [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"],
     id: ID,
     optIn: true,
     platforms: ["darwin", "linux", "win32"],
+    ...(options.programInputs === undefined
+      ? {}
+      : { programInputs: options.programInputs }),
     tool: ID,
     unit: "file",
     writes: true,

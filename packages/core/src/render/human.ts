@@ -4,6 +4,7 @@ import type { Finding } from "../contracts/finding.ts";
 import { exitCodeOf, outcomeOf } from "../contracts/result.ts";
 import type { Outcome, Result, StepResult } from "../contracts/result.ts";
 import { evaluationLines } from "./evaluation.ts";
+import { selectionLines, selectionNotices } from "./selection.ts";
 
 const MAX_FINDINGS_PER_RULE = 5;
 const MAX_TOTAL_FINDINGS = 25;
@@ -226,12 +227,19 @@ export const renderHuman = (
   const blocks = pathBlocks(result, options);
   const delegatedLine =
     options.verbose === true ? [] : groupedDelegatedLine(result);
+  const shownSelectionNotices = new Set(
+    selectionNotices(result.plan.selection)
+  );
+  const extraNotices = (result.notices ?? []).filter(
+    (notice) => !shownSelectionNotices.has(notice)
+  );
   return [
     ...evaluationLines(result.plan.evaluation),
+    ...selectionLines(result.plan.selection),
     ...blocks,
     ...delegatedLine,
     ...conflictBlocks(result),
-    ...(result.notices ?? []).map((notice) => `Note: ${notice}`),
+    ...extraNotices.map((notice) => `Note: ${notice}`),
     ...baselineLines(result.baseline),
     summary(result),
     `${verdict} Exit code ${exitCodeOf(result)}.`,

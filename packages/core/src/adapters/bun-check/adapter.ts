@@ -22,6 +22,8 @@ export interface BunCheckOptions {
   readonly command?: string;
   /** Root configs that must import a file Ropes keeps by its full name. */
   readonly keptImports?: readonly KeptImport[];
+  /** Project config filenames that invalidate whole-workspace type checking. */
+  readonly programInputs?: readonly string[];
 }
 
 /**
@@ -34,11 +36,15 @@ export const bunCheckAdapter = (options: BunCheckOptions = {}): Adapter => {
   const command = options.command ?? TOOL;
   const descriptor: AdapterDescriptor = {
     ...heldTo(options.version, SUPPORTED_RANGE),
+    diffScope: "program",
     enabledBy: "typescript.enabled",
     extensions: [".ts", ".tsx", ".mts", ".cts"],
     id: ID,
     optIn: true,
     platforms: ["darwin", "linux", "win32"],
+    ...(options.programInputs === undefined
+      ? {}
+      : { programInputs: options.programInputs }),
     tool: TOOL,
     unit: "file",
     writes: false,

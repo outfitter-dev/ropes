@@ -70,11 +70,13 @@ export const lycheeAdapter = (version?: string): Adapter => ({
     }),
   descriptor: {
     ...heldTo(version, SUPPORTED_VERSION),
+    diffScope: "program",
     enabledBy: "markdown.links",
     extensions: [".md"],
     id: "lychee",
     optIn: true,
     platforms: ["darwin", "linux"],
+    programInputs: ["*"],
     tool: "lychee",
     unit: "file",
     writes: false,

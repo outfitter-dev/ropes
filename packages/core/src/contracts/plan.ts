@@ -38,6 +38,14 @@ export const PolicyValueSchema = z
   .readonly();
 export type PolicyValue = z.infer<typeof PolicyValueSchema>;
 
+export const RenameEntrySchema = z
+  .object({
+    from: z.string().min(1),
+    to: z.string().min(1),
+  })
+  .readonly();
+export type RenameEntry = z.infer<typeof RenameEntrySchema>;
+
 /** What the caller asked for, before it was expanded into paths. */
 export const SelectionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("workspace") }).readonly(),
@@ -46,6 +54,27 @@ export const SelectionSchema = z.discriminatedUnion("kind", [
       kind: z.literal("paths"),
       /** Root-relative. May be empty: an empty selection is zero files. */
       paths: z.array(z.string().min(1)).readonly(),
+    })
+    .readonly(),
+  z
+    .object({
+      /** Resolved base commit SHA when the selector compares against a revision. */
+      baseRevision: z.string().min(1).optional(),
+      /** Root-relative paths deleted in the selected diff. */
+      deleted: z.array(z.string().min(1)).readonly().optional(),
+      /** True when the diff matched no present, deleted, or renamed files. */
+      empty: z.boolean().optional(),
+      /** Program-scope adapters expanded visibly to workspace scope for this diff. */
+      expandedAdapters: z.array(z.string().min(1)).readonly().optional(),
+      kind: z.literal("changes"),
+      /** Root-relative changed files present on disk. */
+      paths: z.array(z.string().min(1)).readonly(),
+      /** True when `--changes=staged` checks worktree bytes rather than staged index blobs. */
+      readsWorktreeBytes: z.boolean().optional(),
+      /** Root-relative paths renamed in the selected diff. */
+      renamed: z.array(RenameEntrySchema).readonly().optional(),
+      /** Git diff selector (`uncommitted`, `staged`, `pr`, or `<rev-range>`). */
+      selector: z.string().min(1),
     })
     .readonly(),
 ]);

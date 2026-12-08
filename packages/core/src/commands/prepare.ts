@@ -1,5 +1,3 @@
-import path from "node:path";
-
 import type { Adapter, AdapterDescriptor } from "../adapters/adapter.ts";
 import { readPins } from "../adapters/pins.ts";
 import type { Pins, PinsResult } from "../adapters/pins.ts";
@@ -9,9 +7,10 @@ import type { RopesConfig, ToolTables } from "../contracts/config.ts";
 import type { Protected } from "../contracts/delegation.ts";
 import type { EditorSettings } from "../contracts/editor.ts";
 import type { InstallSettings } from "../contracts/install.ts";
-import type { Plan } from "../contracts/plan.ts";
+import type { Plan, Selection } from "../contracts/plan.ts";
 import type { RepoRoot } from "../contracts/root.ts";
 import type { PackageTarget } from "../contracts/targets.ts";
+import type { PathPlanInput } from "../policy/plan-path.ts";
 import { resolvePlan } from "../policy/resolve.ts";
 import { readBaseline } from "./baseline.ts";
 import type { Operation, ReadRequest } from "./command.ts";
@@ -19,11 +18,10 @@ import { unknownName } from "./config-names.ts";
 import { validatePreparedDelegation } from "./delegates.ts";
 import { describeConfigError, describeRootError } from "./errors.ts";
 import { evaluationAt } from "./evaluation.ts";
-import { filesUnder } from "./files.ts";
 import { generatedAmong } from "./generated.ts";
 import { packagesAbove } from "./packages.ts";
 import { protectedPathsAt } from "./protected-config.ts";
-import { select } from "./select.ts";
+import { gatherSelection } from "./selection.ts";
 import { settlePlan } from "./settle-plan.ts";
 import { settle } from "./settle.ts";
 import type { AskTools, ToolIgnores } from "./tool-ignores.ts";
@@ -65,6 +63,52 @@ const exactly = ({
   tested: _tested,
   ...descriptor
 }: AdapterDescriptor): AdapterDescriptor => descriptor;
+
+const reconcileExpandedSelection = async (
+  initialPlan: Plan,
+  selection: Selection,
+  diffFocus: PathPlanInput["diffFocus"],
+  changed: ReadonlySet<string>,
+  replan: (
+    paths: readonly string[],
+    focus: PathPlanInput["diffFocus"],
+    nextSelection: Selection
+  ) => Promise<Plan>
+): Promise<Plan> => {
+  if (selection.kind !== "changes" || diffFocus === undefined) {
+    return initialPlan;
+  }
+  const settledExpanded = [
+    ...new Set(
+      initialPlan.batches
+        .map((batch) => batch.adapter)
+        .filter((id) => diffFocus.expandedAdapters.has(id))
+    ),
+  ].toSorted();
+  const prevExpanded = selection.expandedAdapters ?? [];
+  const same =
+    settledExpanded.length === prevExpanded.length &&
+    settledExpanded.every((id, idx) => id === prevExpanded[idx]);
+  if (same) {
+    return initialPlan;
+  }
+  const nextSelection: Selection = {
+    ...selection,
+    ...(settledExpanded.length === 0
+      ? { expandedAdapters: undefined }
+      : { expandedAdapters: settledExpanded }),
+  };
+  const prunedPaths = initialPlan.paths
+    .filter(
+      (entry) => diffFocus.changed.has(entry.path) || entry.steps.length > 0
+    )
+    .map((entry) => entry.path);
+  const nextFocus: PathPlanInput["diffFocus"] =
+    settledExpanded.length === 0
+      ? undefined
+      : { changed, expandedAdapters: new Set(settledExpanded) };
+  return await replan(prunedPaths, nextFocus, nextSelection);
+};
 
 /**
  * Everything `explain`, `check` and `fix` share: find the root, load the
@@ -114,37 +158,18 @@ export const prepare = async (
   }
   const { adapters } = settled;
   const owned = adapters.flatMap((adapter) => adapter.descriptor.owns ?? []);
-  const selected = await select(root, request.cwd, request.paths, owned);
-  if (!selected.ok) {
-    return { error: selected.error, ok: false };
-  }
-  const { found: walked, named, selection } = selected.value;
-  // A file an adapter keeps is part of the workspace before it exists, so a
-  // check can report that it is missing.
-  const kept = selection.kind === "workspace" ? owned : [];
-  const all = [...named, ...walked, ...kept];
   const descriptors = adapters.map(({ descriptor }) => descriptor);
   const unknown = unknownName(config.value, descriptors);
   if (unknown !== undefined) {
     return { error: unknown, ok: false };
   }
-  // Which rule packs apply depends on the whole repository, whatever part
-  // of it was selected.
-  const shipsPacks = descriptors.some(({ packs }) => packs !== undefined);
-  const everything = selection.kind === "workspace" || !shipsPacks;
-  // A file named outright counts even where git ignores it. A kept file
-  // can be named before it exists, and is not here until it does.
-  const there = await Promise.all(
-    named.map(
-      async (file) =>
-        !owned.includes(file) ||
-        (await Bun.file(path.join(root.root, file)).exists())
-    )
-  );
-  const present = [
-    ...named.filter((_, index) => there[index] === true),
-    ...(everything ? walked : await filesUnder(root, "")),
-  ];
+  const gathered = await gatherSelection(root, request, owned, descriptors);
+  if (!gathered.ok) {
+    return gathered;
+  }
+  const { candidateProgram, changed, named, present } = gathered.value;
+  let { all, selection } = gathered.value;
+  let diffFocus: PathPlanInput["diffFocus"];
   const protectedPaths = await protectedPathsAt(root.root, config.value, [
     ...all,
     ...owned,
@@ -160,11 +185,14 @@ export const prepare = async (
   const resolve = (
     paths: readonly string[],
     targets: readonly PackageTarget[] = [],
-    ignored?: ToolIgnores
+    ignored?: ToolIgnores,
+    focus: PathPlanInput["diffFocus"] = diffFocus,
+    activeSelection: Selection = selection
   ): Plan =>
     resolvePlan({
       baseline: baseline.value,
       config: config.value,
+      ...(focus === undefined ? {} : { diffFocus: focus }),
       ...(ignored === undefined ? {} : { ignored }),
       descriptors: adapters.map(({ descriptor }) =>
         request.strict === true ? exactly(descriptor) : descriptor
@@ -176,9 +204,29 @@ export const prepare = async (
       present,
       protectedPaths,
       root: root.root,
-      selection,
+      selection: activeSelection,
       targets,
     });
+  if (selection.kind === "changes" && candidateProgram.size > 0) {
+    const probe = resolve(all, [], undefined, {
+      changed,
+      expandedAdapters: candidateProgram,
+    });
+    const activeExpanded = new Set(
+      probe.batches
+        .map((batch) => batch.adapter)
+        .filter((id) => candidateProgram.has(id))
+    );
+    if (activeExpanded.size > 0) {
+      selection = {
+        ...selection,
+        expandedAdapters: [...activeExpanded].toSorted(),
+      };
+      diffFocus = { changed, expandedAdapters: activeExpanded };
+    } else {
+      all = [...changed];
+    }
+  }
   const unread = await protectedTableProblem(
     root.root,
     config.value,
@@ -193,10 +241,18 @@ export const prepare = async (
   // a directory does not: the first pass finds those, the second drops them.
   const keep = new Set(named);
   const candidates = resolve(all)
-    .paths.filter(
-      (entry) =>
+    .paths.filter((entry) => {
+      if (
+        diffFocus !== undefined &&
+        !diffFocus.changed.has(entry.path) &&
+        entry.steps.length === 0
+      ) {
+        return false;
+      }
+      return (
         includeSkipped || entry.skipped === undefined || keep.has(entry.path)
-    )
+      );
+    })
     .map((entry) => entry.path);
   // Naming a path outside the root is an error. Expanding a directory must
   // not reach one either, so a symlink that leads out of the root is dropped.
@@ -210,10 +266,23 @@ export const prepare = async (
     })
   );
   const selectedPaths = candidates.filter((_, index) => inside[index] === true);
-  const plan = await settlePlan(
+  const initialPlan = await settlePlan(
     (targets, ignored) => resolve(selectedPaths, targets, ignored),
     (first) => askTools?.(adapters, first),
     root.root
+  );
+  const plan = await reconcileExpandedSelection(
+    initialPlan,
+    selection,
+    diffFocus,
+    changed,
+    (prunedPaths, nextFocus, nextSelection) =>
+      settlePlan(
+        (targets, ignored) =>
+          resolve(prunedPaths, targets, ignored, nextFocus, nextSelection),
+        (first) => askTools?.(adapters, first),
+        root.root
+      )
   );
   return await validatePreparedDelegation({
     adapters,

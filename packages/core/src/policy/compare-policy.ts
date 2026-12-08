@@ -8,10 +8,21 @@ import type { PackageTarget } from "../contracts/targets.ts";
 
 type SnapshotPath = PolicySnapshot["paths"][number];
 
-const selectionKey = (selection: PolicySnapshot["selection"]) =>
-  selection.kind === "workspace"
-    ? "workspace"
-    : JSON.stringify([...new Set(selection.paths)].toSorted());
+const selectionKey = (selection: PolicySnapshot["selection"]) => {
+  if (selection.kind === "workspace") {
+    return "workspace";
+  }
+  if (selection.kind === "changes") {
+    return JSON.stringify({
+      baseRevision: selection.baseRevision,
+      deleted: [...(selection.deleted ?? [])].toSorted(),
+      paths: [...new Set(selection.paths)].toSorted(),
+      renamed: selection.renamed ?? [],
+      selector: selection.selector,
+    });
+  }
+  return JSON.stringify([...new Set(selection.paths)].toSorted());
+};
 
 export const sameSelection = (
   before: PolicySnapshot,

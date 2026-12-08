@@ -58,6 +58,7 @@ export const compilerApiAdapter = (
   check: run(configName),
   descriptor: {
     ...heldTo(version, SUPPORTED_RANGE),
+    diffScope: "program",
     enabledBy: "rules.enabled",
     extensions: [".ts", ".tsx", ".mts", ".cts"],
     id: "typescript-api",
@@ -72,6 +73,7 @@ export const compilerApiAdapter = (
       },
     ],
     platforms: ["darwin", "linux", "win32"],
+    programInputs: [configName],
     target: { atLeast: "5.0.0", dependency: "typescript" },
     tool: "bun",
     unit: "file",
