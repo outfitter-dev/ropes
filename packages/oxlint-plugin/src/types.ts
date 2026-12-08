@@ -23,12 +23,26 @@ export interface StringLiteralNode extends AstNode {
   readonly value: string;
 }
 
+export interface IdentifierNode extends AstNode {
+  readonly name: string;
+}
+
+export interface ImportSpecifierNode extends AstNode {
+  readonly local?: IdentifierNode;
+}
+
+export interface ExportSpecifierNode extends AstNode {
+  readonly local?: IdentifierNode;
+}
+
 export interface ImportDeclarationNode extends AstNode {
   readonly source: StringLiteralNode;
+  readonly specifiers?: readonly ImportSpecifierNode[];
 }
 
 export interface ExportNamedDeclarationNode extends AstNode {
   readonly source: StringLiteralNode | null;
+  readonly specifiers?: readonly ExportSpecifierNode[];
 }
 
 export interface ExportAllDeclarationNode extends AstNode {
