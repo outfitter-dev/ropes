@@ -9,6 +9,7 @@
   "type": "module",
   "scripts": {
     "bootstrap": "bash scripts/bootstrap.sh",
+    "build:oxlint-plugin": "bun packages/oxlint-plugin/scripts/build.ts",
     "build:rope": "bun packages/cli/scripts/build-binary.ts",
     "check": "bun run skillset:check && bun run check:workflows && bun run terminology:guard && bun run rope check && bun run test",
     "fix": "bun run rope fix",

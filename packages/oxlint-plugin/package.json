@@ -1,0 +1,14 @@
+{
+  "name": "@ropes/oxlint-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lexical import-boundary Oxlint plugin rules shipped by Ropes.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "engines": {
+    "bun": ">=1.4.4"
+  }
+}

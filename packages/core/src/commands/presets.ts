@@ -1,4 +1,5 @@
 import type { Adapter } from "../adapters/adapter.ts";
+import { loadConfig } from "../config/load.ts";
 import { discoverRoot } from "../config/root.ts";
 import type { RepoRoot } from "../contracts/root.ts";
 import { describeRootError } from "./errors.ts";
@@ -73,7 +74,9 @@ export const locate = async (
   if (!found.ok) {
     return { error: describeRootError(found.error), ok: false };
   }
-  const adapters = deps.adapters({});
+  const config = await loadConfig(found.value.root);
+  const tables = config.ok ? config.value.tools : {};
+  const adapters = deps.adapters({}, tables);
   return {
     movables: movablesOf(adapters),
     ok: true,

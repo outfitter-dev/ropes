@@ -23,6 +23,8 @@ export interface ShippedOptions {
     readonly path: string;
     readonly want: () => Promise<Wanted>;
   };
+  /** Optional extra kept setup files shipped beside the preset/generated config. */
+  readonly extraFiles?: readonly ManagedFile[];
   /** The preset as this Ropes ships it. */
   readonly source: URL;
   /** What starts a line comment in the file's format. */
@@ -130,6 +132,7 @@ export const shippedPreset = (options: ShippedOptions): Adapter => {
         text: `${shippedHeader(options.comment)}${await shippedText(options.source)}`,
       }),
     },
+    ...(options.extraFiles ?? []),
     ...(options.generated === undefined
       ? []
       : [
