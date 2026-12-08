@@ -118,11 +118,19 @@ const guarded = (
       descriptor.layers?.[path] !== "root" &&
       steps.some((step) => step.adapter === descriptor.id)
   );
-  return steps.map((step) =>
-    whole && step.setup !== true && step.writes
-      ? { ...step, writes: false }
-      : step
+  if (!whole) {
+    return [...steps];
+  }
+  const formatters = new Set(
+    descriptors
+      .filter((descriptor) => descriptor.formats === true)
+      .map((descriptor) => descriptor.id)
   );
+  return steps
+    .filter((step) => step.setup === true || !formatters.has(step.adapter))
+    .map((step) =>
+      step.setup !== true && step.writes ? { ...step, writes: false } : step
+    );
 };
 
 /**

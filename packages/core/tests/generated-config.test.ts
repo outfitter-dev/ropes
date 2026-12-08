@@ -166,7 +166,7 @@ test("a table for a tool Ropes generates nothing for is an error", async () => {
     const ran = await check?.(request(root));
     expect(ran?.exitCode).toBe(2);
     expect(ran?.error).toContain(
-      'rope.toml: tools.nope: Ropes generates no config for "nope". It does for: rumdl.'
+      'rope.toml: tools.nope: Ropes generates no config for "nope". It does for: rumdl, oxlint, oxfmt.'
     );
   });
 });

@@ -3,7 +3,7 @@ import path from "node:path";
 import type { ToolTable } from "../../../contracts/config.ts";
 import type { ConfigText, Relocation } from "../../relocation.ts";
 import { generated, preset } from "../generated.ts";
-import { LEGACY_PATHS, CONFIG_PATH, RUMDL_TABLE, standard } from "../paths.ts";
+import { CONFIG_PATH, ROPES_PATHS, RUMDL_TABLE, standard } from "../paths.ts";
 import type { MarkdownPaths } from "../paths.ts";
 import { isMarked, isPointer, pointerFor } from "../root-config.ts";
 import { blockOf } from "./block.ts";
@@ -107,7 +107,7 @@ export const adopt = async (
   root: string,
   config: ConfigText,
   table: ToolTable = {},
-  paths: MarkdownPaths = LEGACY_PATHS
+  paths: MarkdownPaths = ROPES_PATHS
 ): Promise<Relocation> => {
   const file = Bun.file(path.join(root, CONFIG_PATH));
   const current = (await file.exists()) ? await file.text() : null;

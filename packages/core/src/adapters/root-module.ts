@@ -4,9 +4,11 @@ import type { ManagedFile, Wanted } from "./managed.ts";
 
 /** A root config that is a TypeScript module and builds on a kept preset. */
 export interface ModuleRoot {
+  /** Additional kept module paths still accepted (e.g. preset when tool table is empty). */
+  readonly alsoAccept?: readonly string[];
   /** The root config, root-relative. */
   readonly path: string;
-  /** The preset's copy, root-relative. */
+  /** The managed module the root config should import, root-relative. */
   readonly preset: string;
   /** Other files the tool reads its config from, root-relative. */
   readonly siblings: readonly string[];
@@ -20,17 +22,35 @@ export interface ModuleRoot {
 
 const scanner = new Bun.Transpiler({ loader: "ts" });
 
-/** Whether the module imports the preset, by any spelling of its path. */
-const importsPreset = (text: string, options: ModuleRoot): boolean => {
-  const here = path.posix.dirname(options.path);
-  const bare = options.preset.replace(/\.ts$/u, "");
+/** Whether the module imports any accepted managed config, by any spelling of its path. */
+const importsAny = (
+  text: string,
+  rootPath: string,
+  targets: readonly string[]
+): boolean => {
+  const here = path.posix.dirname(rootPath);
+  const accepted = new Set(
+    targets.flatMap((target) => [target, target.replace(/\.ts$/u, "")])
+  );
   return scanner.scan(text).imports.some((found) => {
     if (!found.path.startsWith("./") && !found.path.startsWith("../")) {
       return false;
     }
-    const target = path.posix.normalize(path.posix.join(here, found.path));
-    return target === options.preset || target === bare;
+    const resolved = path.posix.normalize(path.posix.join(here, found.path));
+    return accepted.has(resolved);
   });
+};
+
+export const importsModule = (
+  text: string,
+  rootPath: string,
+  target: string
+): boolean => {
+  try {
+    return importsAny(text, rootPath, [target]);
+  } catch {
+    return false;
+  }
 };
 
 const off = (options: ModuleRoot): string =>
@@ -50,7 +70,7 @@ const fresh = async (root: string, options: ModuleRoot): Promise<Wanted> => {
 };
 
 /**
- * The root config must import the preset. A missing file is written whole.
+ * The root config must import the kept config. A missing file is written whole.
  * Any other file is the repository's own and a module a person wrote, so
  * Ropes says what to add and writes nothing.
  */
@@ -64,8 +84,9 @@ export const moduleRoot = (options: ModuleRoot): ManagedFile => ({
     }
     const own = `${options.path} is the repository's own, so Ropes will not rewrite it.`;
     let imported = false;
+    const accepted = [options.preset, ...(options.alsoAccept ?? [])];
     try {
-      imported = importsPreset(current, options);
+      imported = importsAny(current, options.path, accepted);
     } catch {
       return {
         message: `${own} It is not valid TypeScript, so Ropes cannot tell whether it builds on the preset.`,

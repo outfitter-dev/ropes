@@ -3,8 +3,8 @@ import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { ROPES_MANAGED_DIR } from "../src/adapters/managed.ts";
 import { loadConfig } from "../src/config/load.ts";
-import { managedDirFor } from "../src/config/managed.ts";
 import { discoverRoot } from "../src/config/root.ts";
 import {
   check,
@@ -102,7 +102,7 @@ test("shared Cinch policy is detected without interpreting its settings", async 
     await mkdir(path.join(root, ".outfitter/other"), { recursive: true });
     const loaded = await loadConfig(root);
     expect(loaded.ok && loaded.value.file).toBeNull();
-    expect(managedDirFor(null)).toBe(".ropes/configs");
+    expect(ROPES_MANAGED_DIR).toBe(".ropes/configs");
   } finally {
     await rm(root, { force: true, recursive: true });
   }

@@ -1,9 +1,9 @@
 import { afterAll, expect, test } from "bun:test";
 
+import { ROPES_MANAGED_DIR } from "../src/adapters/managed.ts";
 import { markdownPaths } from "../src/adapters/rumdl/paths.ts";
 import { pointerFor } from "../src/adapters/rumdl/root-config.ts";
 import { commands } from "../src/commands/registry.ts";
-import { ROPES_MANAGED_DIR } from "../src/contracts/managed-config.ts";
 import {
   POLICY,
   CONFIG,

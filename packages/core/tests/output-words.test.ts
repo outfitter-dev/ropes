@@ -7,11 +7,11 @@ import { bunInstallAdapter } from "../src/adapters/bun-install/adapter.ts";
 import { render as renderInstall } from "../src/adapters/bun-install/read.ts";
 import { editorFileAdapter } from "../src/adapters/editorconfig/adapter.ts";
 import { render as renderEditor } from "../src/adapters/editorconfig/render.ts";
+import { ROPES_MANAGED_DIR } from "../src/adapters/managed.ts";
 import { generated, preset } from "../src/adapters/rumdl/generated.ts";
 import { markdownPaths } from "../src/adapters/rumdl/paths.ts";
 import { pointerFor, rootConfig } from "../src/adapters/rumdl/root-config.ts";
 import { shippedHeader } from "../src/adapters/shipped.ts";
-import { ROPES_MANAGED_DIR } from "../src/contracts/managed-config.ts";
 import { renderFailureJson } from "../src/render/failure.ts";
 import { fixtureGit, runEntry } from "./acceptance-repo.ts";
 

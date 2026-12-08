@@ -30,7 +30,6 @@ for (const connected of [false, true]) {
       {},
       async ({ root }) => {
         const preset = rumdlPresetAdapter({
-          managedDir: ".ropes/configs",
           table: { MD013: { line_length: 100 } },
         });
         const deps = {

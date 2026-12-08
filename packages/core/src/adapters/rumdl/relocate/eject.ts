@@ -3,7 +3,7 @@ import path from "node:path";
 import type { ToolTable } from "../../../contracts/config.ts";
 import type { ConfigText, Relocation } from "../../relocation.ts";
 import { generated } from "../generated.ts";
-import { LEGACY_PATHS, CONFIG_PATH } from "../paths.ts";
+import { CONFIG_PATH, ROPES_PATHS } from "../paths.ts";
 import type { MarkdownPaths } from "../paths.ts";
 import { configuredElsewhere, isPointer } from "../root-config.ts";
 import { familyOf } from "./adopt.ts";
@@ -64,7 +64,7 @@ export const eject = async (
   root: string,
   config: ConfigText,
   table: ToolTable = {},
-  paths: MarkdownPaths = LEGACY_PATHS
+  paths: MarkdownPaths = ROPES_PATHS
 ): Promise<Relocation> => {
   if (Object.keys(table).length === 0) {
     return { files: [], notes: [], ok: true };

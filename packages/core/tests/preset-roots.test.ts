@@ -87,7 +87,7 @@ test("doctor --fix writes each missing root config, and then it is clean", async
   expect(await text("tsconfig.json")).toBe(
     `{\n  "extends": "${TS_PRESET}"\n}\n`
   );
-  expect(await text("oxlint.config.ts")).toContain("extends: [preset]");
+  expect(await text("oxlint.config.ts")).toContain("...preset");
   expect(await text("oxfmt.config.ts")).toContain("...preset");
   const again = await doctor();
   expect(again.exitCode).toBe(0);

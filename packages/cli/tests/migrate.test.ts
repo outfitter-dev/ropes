@@ -79,8 +79,8 @@ proof(
     expect(setup.exitCode).toBe(0);
     const references = [
       [".rumdl.toml", "rumdl.toml"],
-      ["oxlint.config.ts", "presets/oxlint.ts"],
-      ["oxfmt.config.ts", "presets/oxfmt.ts"],
+      ["oxlint.config.ts", "oxlint.ts"],
+      ["oxfmt.config.ts", "oxfmt.ts"],
       ["tsconfig.json", "presets/tsconfig.json"],
     ];
     await Promise.all(
