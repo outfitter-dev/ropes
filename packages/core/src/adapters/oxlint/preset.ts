@@ -8,10 +8,14 @@ import { renderModuleGenerated } from "../module-generated.ts";
 import { moduleRelocates } from "../module-relocate.ts";
 import { PRESET_BASE } from "../preset-base.ts";
 import { importsModule, moduleRoot } from "../root-module.ts";
+import { shippedText } from "../shipped-text.ts";
 import { shippedPreset } from "../shipped.ts";
 
 /** The copy of the preset as this Ropes ships it. */
 export const PRESET_PATH = `${ROPES_MANAGED_DIR}/presets/oxlint.ts`;
+
+/** The prebuilt self-contained Ropes Oxlint plugin written beside the generated config. */
+export const PLUGIN_PATH = `${ROPES_MANAGED_DIR}/oxlint-plugin.mjs`;
 
 /** The config generated from `[tools.oxlint]` in `rope.toml`. */
 export const GENERATED_PATH = `${ROPES_MANAGED_DIR}/oxlint.ts`;
@@ -23,11 +27,34 @@ export const ROOT_PATH = "oxlint.config.ts";
 export const OXLINT_TABLE = "oxlint";
 
 const PRESET_IMPORT = "./presets/oxlint.ts";
-
-const FRESH_ROOT = `import { defineConfig } from "oxlint";\n\nimport preset from "./${GENERATED_PATH}";\n\nexport default defineConfig({ ...preset });\n`;
+const PLUGIN_SOURCE = new URL(
+  "../../../presets/oxlint-plugin.mjs",
+  import.meta.url
+);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+const hasRopesRule = (rules: unknown): boolean =>
+  isRecord(rules) && Object.keys(rules).some((key) => key.startsWith("ropes/"));
+
+/** True when `[tools.oxlint]` configures any `ropes/*` rule (top-level or override). */
+export const usesRopesPlugin = (table: ToolTable | undefined): boolean => {
+  if (table === undefined) {
+    return false;
+  }
+  if (hasRopesRule(table.rules)) {
+    return true;
+  }
+  return (
+    Array.isArray(table.overrides) &&
+    table.overrides.some(
+      (entry) => isRecord(entry) && hasRopesRule(entry.rules)
+    )
+  );
+};
+
+const FRESH_ROOT = `import { defineConfig } from "oxlint";\n\nimport preset from "./${GENERATED_PATH}";\n\nexport default defineConfig({ ...preset });\n`;
 
 const isRelativePluginSpecifier = (entry: unknown): boolean => {
   let specifier: string | undefined;
@@ -62,6 +89,26 @@ const isTypeAwareOff = (table: ToolTable | undefined): boolean =>
   isRecord(table.options) &&
   table.options.typeAware === false;
 
+const renderOxlintGenerated = (table: ToolTable | undefined) => {
+  const needsPlugin = usesRopesPlugin(table);
+  return renderModuleGenerated({
+    ...(needsPlugin
+      ? {
+          extraDecls: [
+            'const ropesPlugin = fileURLToPath(new URL("oxlint-plugin.mjs", import.meta.url));',
+          ],
+          extraImports: ['import { fileURLToPath } from "node:url";'],
+          prependArrayKeys: [{ key: "jsPlugins", rawItem: "ropesPlugin" }],
+        }
+      : {}),
+    mode: "extends",
+    pkg: "oxlint",
+    presetImport: PRESET_IMPORT,
+    table,
+    tableName: OXLINT_TABLE,
+  });
+};
+
 /** The imports the root and generated configs must hold, as the type check is told of them. */
 export const keptImports = () => [
   { from: ROOT_PATH, to: GENERATED_PATH },
@@ -87,13 +134,14 @@ export const TYPE_AWARE: NeedsEngine = {
  * The shared lint config. It builds on Ultracite, so a repository that
  * keeps it needs Ultracite and the linter installed. `[tools.oxlint]`
  * projects to `.ropes/configs/oxlint.ts`, which extends the shipped preset,
- * and the root `oxlint.config.ts` extends the generated file.
+ * and the root `oxlint.config.ts` spreads the generated file.
  */
 export const oxlintPreset = (
   signs: readonly string[] = [],
   table?: ToolTable
 ): Adapter => {
   const hasTable = table !== undefined && Object.keys(table).length > 0;
+  const needsPlugin = usesRopesPlugin(table);
   const engine: NeedsEngine = {
     ...TYPE_AWARE,
     unless: {
@@ -107,18 +155,23 @@ export const oxlintPreset = (
     comment: "//",
     enabledBy: "lint.preset",
     engine,
+    ...(needsPlugin
+      ? {
+          extraFiles: [
+            {
+              layer: "preset" as const,
+              path: PLUGIN_PATH,
+              want: async () => ({
+                ok: true,
+                text: await shippedText(PLUGIN_SOURCE),
+              }),
+            },
+          ],
+        }
+      : {}),
     generated: {
       path: GENERATED_PATH,
-      want: () =>
-        Promise.resolve(
-          renderModuleGenerated({
-            mode: "extends",
-            pkg: "oxlint",
-            presetImport: PRESET_IMPORT,
-            table,
-            tableName: OXLINT_TABLE,
-          })
-        ),
+      want: () => Promise.resolve(renderOxlintGenerated(table)),
     },
     id: "oxlint-preset",
     offers: {
@@ -143,12 +196,18 @@ export const oxlintPreset = (
       pkg: "oxlint",
       presetImport: PRESET_IMPORT,
       presetPath: PRESET_PATH,
+      renderGenerated: (_root, merged) =>
+        Promise.resolve(renderOxlintGenerated(merged)),
       rootPath: ROOT_PATH,
       table,
       tableName: OXLINT_TABLE,
       validateAdopt: (settings) =>
         hasRelativeJsPlugin(settings)
           ? `${ROOT_PATH} declares relative \`jsPlugins\` paths that cannot be relocated into \`[tools.${OXLINT_TABLE}]\` without breaking plugin resolution. Keep relative plugins in ${ROOT_PATH}.`
+          : undefined,
+      validateEject: (existing) =>
+        usesRopesPlugin(existing)
+          ? `\`[tools.${OXLINT_TABLE}]\` configures \`ropes/*\` rules that rely on Ropes' managed \`${PLUGIN_PATH}\` plugin registration. Keep \`ropes/*\` rules in \`[tools.${OXLINT_TABLE}]\` or register \`${PLUGIN_PATH}\` in ${ROOT_PATH} by hand.`
           : undefined,
     }),
     root: moduleRoot({
@@ -158,7 +217,7 @@ export const oxlintPreset = (
       preset: GENERATED_PATH,
       siblings: [".oxlintrc.json"],
       table: "lint",
-      use: "list it under `extends`",
+      use: "spread it or list it under `extends`",
     }),
     source: new URL("../../../presets/oxlint.ts", import.meta.url),
     table: OXLINT_TABLE,

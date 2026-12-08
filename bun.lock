@@ -41,6 +41,10 @@
         "zod": "4.6.7",
       },
     },
+    "packages/oxlint-plugin": {
+      "name": "@ropes/oxlint-plugin",
+      "version": "0.1.0",
+    },
     "packages/rigging": {
       "name": "@ropes/rigging",
       "version": "0.1.0",
@@ -170,6 +174,8 @@
     "@ropes/cli": ["@ropes/cli@workspace:packages/cli"],
 
     "@ropes/core": ["@ropes/core@workspace:packages/core"],
+
+    "@ropes/oxlint-plugin": ["@ropes/oxlint-plugin@workspace:packages/oxlint-plugin"],
 
     "@ropes/rigging": ["@ropes/rigging@workspace:packages/rigging"],
 
