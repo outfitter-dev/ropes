@@ -61,7 +61,7 @@ Doctor has no way of its own to write a file. The files Ropes keeps are steps in
 
 `rope doctor` also lists each check the config switches on that has no file to read, under `Checks with no files`. A check is listed when the repository has files of its kind and `include` or `exclude` leaves every one of them out, so the check passes without reading anything. Each line names the setting that switches the check on, each filter that leaves the files out, how many files there are, and one of them. When `include` and `exclude` both leave a file out, both are named, since changing one alone would still leave the check with nothing to read. That is a note too: it does not change the exit code, and `--fix` does not change `include`. A check that is on only by default is not listed, and neither is one that applies only where a package supports it. In `--json` the entries are in `idle`.
 
-`rope doctor --json` prints one report. It is provisional and carries `schemaVersion: 6`.
+`rope doctor --json` prints one report. It is provisional and carries `schemaVersion: 7`.
 
 | Field | Meaning |
 | --- | --- |

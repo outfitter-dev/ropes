@@ -29,7 +29,7 @@ BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 ./node_modules/.bin/rope check README.md --j
 
 The `latest` tag always selects a stable version without a prerelease suffix. The `canary` tag selects an immutable version ending in `-canary.N`. The core and CLI form a matched version and channel pair. Rigging follows the same channel policy on its independent release schedule. The channel history began with `0.1.0-pilot.0` under `pilot` and `0.1.0-canary.0` under `canary`. Verify live tags and obtain approval of the exact candidate archives before publication. Keep published versions immutable.
 
-The prepared stable candidates are `@ropes/core@0.1.0`, `@ropes/cli@0.1.0`, and `@ropes/rigging@0.1.0`, each intended for `latest`. Core and CLI use the paired release workflow below. [Rigging's independent packed gate](../packages/rigging/README.md#distribution-candidate) retains its own archive and source record.
+This checkout prepares `@ropes/core@0.2.0` and `@ropes/cli@0.2.0` for `latest`. Core and CLI use the paired release workflow below. Their prepared package versions become public only after the approved publication succeeds. Rigging remains at 0.1.0 on its independent release schedule. [Rigging's independent packed gate](../packages/rigging/README.md#distribution-candidate) retains its own archive and source record.
 
 Dispatch the **npm release** workflow on `main` with `prepare` to run the gates and retain the two verified tarballs. Confirm the source commit, version, and channel. The run summary records the SHA-256 of each archive.
 
@@ -46,4 +46,4 @@ git commit -m "chore: pin verified Ropes release"
 ./node_modules/.bin/rope --version
 ```
 
-Test the canary in a disposable consumer checkout before changing a production pin. Each consumer keeps its qualified exact pin until the replacement passes its checks. Keep `pilot` available during the move. If a release needs recovery, consumers can restore the previous exact pins. Any registry tag rollback uses the recorded previous targets and needs approval. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) · [npm staged publishing](https://docs.npmjs.com/staged-publishing/)
+Test the candidate in a disposable consumer checkout before changing a production pin. Each consumer keeps its qualified exact pin until the replacement passes its checks. Keep `pilot` available during the move. If a release needs recovery, consumers can restore the previous exact pins. Any registry tag rollback uses the recorded previous targets and needs approval. [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) · [npm staged publishing](https://docs.npmjs.com/staged-publishing/)

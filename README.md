@@ -6,7 +6,7 @@ The broader [`outfitter` CLI](https://github.com/outfitter-dev/outfitter) lives 
 
 ## Status
 
-The `@ropes/core` package owns quality operations and setup under `packages/core/`. `@ropes/cli` supplies `rope init`, `rope explain`, `rope check`, `rope fix`, and `rope doctor` for setup inspection and repair, `rope compare` to set a tool's own file list beside the plan and a replaced Markdown linter's findings and rules beside rumdl's, and `rope preset` and `rope rules` for shared configs and rule packs. `fix --dry-run` previews content repairs. `@ropes/core`, `@ropes/cli` and `@ropes/rigging` are on npm at 0.1.0 under the `latest` tag. The Markdown fixture verifies matching plans, versioned results, and exits through the public core API and `rope`.
+The `@ropes/core` package owns quality operations and setup under `packages/core/`. `@ropes/cli` supplies `rope init`, `rope explain`, `rope check`, `rope fix`, and `rope doctor` for setup inspection and repair, `rope compare` to set a tool's own file list beside the plan and a replaced Markdown linter's findings and rules beside rumdl's, and `rope preset` and `rope rules` for shared configs and rule packs. `fix --dry-run` previews content repairs. This checkout prepares `@ropes/core@0.2.0` and `@ropes/cli@0.2.0`. Published npm `latest` remains 0.1.0 until the release is approved and verified. `@ropes/rigging` follows its independent release schedule and remains at 0.1.0. The Markdown fixture verifies matching plans, versioned results, and exits through the public core API and `rope`.
 
 The [Ropes skills](plugins/ropes/README.md) guide repository setup, adoption, coverage audits and rule inspection. The adoption runbook uses `rope compare` and `rope rules baseline`. The published 0.1.0 CLI predates both commands.
 
@@ -70,7 +70,7 @@ The first profile is Markdown. TOML is the second: every TOML file must parse, a
 
 ## The JSON shapes are unstable
 
-The plan and result that `--json` prints are provisional and carry `schemaVersion: 6`. Findings are versioned by the containing result. These provisional shapes can change before ratification. `parsePlan` and `parseResult` reject a document whose schema version they do not know, and a consumer should do the same. Golden examples live in `packages/core/tests/fixtures/`.
+The plan and result that `--json` prints are provisional and carry `schemaVersion: 7`. Findings are versioned by the containing result. These provisional shapes can change before ratification. `parsePlan` and `parseResult` reject a document whose schema version they do not know, and a consumer should do the same. Golden examples live in `packages/core/tests/fixtures/`.
 
 [Delegation](docs/delegation.md) records external tools’ path and domain ownership, preserves their authored configs, and keeps their scope visible in check results.
 
