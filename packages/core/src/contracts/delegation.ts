@@ -10,6 +10,7 @@ const SourceSchema = z
 
 /** Policy domains a repository can hand to another tool. */
 export const DomainSchema = z.enum([
+  "css",
   "markdown",
   "toml",
   "lint",

@@ -58,6 +58,7 @@ export const RuleSwitchSchema = z.strictObject({
     ),
 });
 export const OPT_IN = {
+  css: z.strictObject(optInSwitch("CSS files are linted")),
   deadcode: z.strictObject(
     optInSwitch("unused files, exports, and dependencies are checked")
   ),

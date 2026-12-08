@@ -5,6 +5,7 @@ import type { TerminologySettings } from "../contracts/terminology.ts";
 import { actionlintAdapter } from "./actionlint/adapter.ts";
 import type { Adapter } from "./adapter.ts";
 import { rulesAdapter } from "./ast-grep/adapter.ts";
+import { biomeCssAdapter } from "./biome-css/adapter.ts";
 import { bunCheckAdapter } from "./bun-check/adapter.ts";
 import { compilerApiAdapter } from "./bun-check/compatibility.ts";
 import { bunFmtAdapter } from "./bun-fmt/adapter.ts";
@@ -75,6 +76,7 @@ export const adaptersFor = (
   lycheeAdapter(pins.lychee),
   taploAdapter({ version: pins.taplo }),
   actionlintAdapter({ version: pins.actionlint }),
+  biomeCssAdapter({ version: pins.biome }),
   oxlintAdapter({
     programInputs: ["oxlint.config.ts", ".oxlintrc.json", "*.json", "*.jsonc"],
     version: pins.oxlint,
