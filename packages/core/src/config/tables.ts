@@ -58,6 +58,9 @@ export const RuleSwitchSchema = z.strictObject({
     ),
 });
 export const OPT_IN = {
+  deadcode: z.strictObject(
+    optInSwitch("unused files, exports, and dependencies are checked")
+  ),
   format: optInPreset("formatter config").extend(
     optInSwitch("files are held to the formatter")
   ),

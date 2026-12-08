@@ -9,6 +9,7 @@ import { bunFmtAdapter } from "./bun-fmt/adapter.ts";
 import { bunInstallAdapter } from "./bun-install/adapter.ts";
 import { editorTextAdapter } from "./editor-text/adapter.ts";
 import { editorFileAdapter } from "./editorconfig/adapter.ts";
+import { knipAdapter } from "./knip/adapter.ts";
 import { lycheeAdapter } from "./lychee/adapter.ts";
 import {
   CONFIG_FILES as FORMAT_CONFIG_FILES,
@@ -70,6 +71,26 @@ export const adaptersFor = (
   oxlintAdapter({
     programInputs: ["oxlint.config.ts", ".oxlintrc.json", "*.json", "*.jsonc"],
     version: pins.oxlint,
+  }),
+  knipAdapter({
+    programInputs: [
+      "knip.json",
+      "knip.jsonc",
+      ".knip.json",
+      ".knip.jsonc",
+      "knip.ts",
+      "knip.config.ts",
+      "knip.config.js",
+      "knip.config.mjs",
+      "knip.config.cjs",
+      "knip.config.json",
+      "package.json",
+      "pnpm-workspace.yaml",
+      ".yarnrc.yml",
+      "tsconfig.json",
+      "tsconfig.*.json",
+    ],
+    version: pins.knip,
   }),
   compilerApiAdapter(pins.bun, "tsconfig.json"),
   bunCheckAdapter({

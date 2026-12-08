@@ -23,6 +23,7 @@ import {
 } from "./tables.ts";
 
 const OverrideSchema = z.strictObject({
+  deadcode: overrideSwitch("the matching files are checked for dead code"),
   format: overrideSwitch("the matching files are held to the formatter"),
   lint: overrideSwitch("the matching files are linted"),
   markdown: ProfileSchema.optional(),
@@ -38,6 +39,7 @@ const OverrideSchema = z.strictObject({
  * The loader and the published JSON Schema both come from this definition.
  */
 export const ConfigFileSchema = z.strictObject({
+  deadcode: OPT_IN.deadcode.optional(),
   delegates: DelegatesSchema.optional(),
   editor: EditorSchema.optional().describe(
     "Facts about text files that several tools must agree on. Ropes writes the root editor settings file from this table."
@@ -95,6 +97,7 @@ const sourced = <T>(
 type Switches = Readonly<Record<string, boolean | undefined>> | undefined;
 /** The tables a file can state. An override states some of them. */
 const SETTING_TABLES = [
+  "deadcode",
   "markdown",
   "toml",
   "format",
