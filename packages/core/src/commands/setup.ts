@@ -1,5 +1,4 @@
 import { loadConfig } from "../config/load.ts";
-import { managedDirFor } from "../config/managed.ts";
 import { discoverRoot } from "../config/root.ts";
 import { DEFAULT_CONFIG } from "../contracts/config.ts";
 import type { RopesConfig } from "../contracts/config.ts";
@@ -31,7 +30,6 @@ export const setupFiles = async (
     stated.tools,
     stated.editor,
     undefined,
-    managedDirFor(stated.file),
     stated.install
   );
   const settled = await settle(adapters, root, stated);

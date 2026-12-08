@@ -3,12 +3,12 @@ import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { ROPES_MANAGED_DIR } from "../src/adapters/managed.ts";
 import { adaptersFor } from "../src/adapters/registry.ts";
 import { markdownPaths } from "../src/adapters/rumdl/paths.ts";
 import { CONFIG_PATH, POINTER } from "../src/adapters/rumdl/preset.ts";
 import { pointerFor, rootConfig } from "../src/adapters/rumdl/root-config.ts";
 import { createCommands } from "../src/commands/registry.ts";
-import { ROPES_MANAGED_DIR } from "../src/contracts/managed-config.ts";
 
 const ROPES_PATHS = markdownPaths(ROPES_MANAGED_DIR);
 

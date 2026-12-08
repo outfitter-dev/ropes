@@ -4,9 +4,10 @@ import type { BuiltOn } from "./built-on.ts";
 import { engineProblem, turnedOff } from "./engine.ts";
 import type { NeedsEngine } from "./engine.ts";
 import { managedAdapter } from "./managed.ts";
-import type { ManagedFile } from "./managed.ts";
+import type { ManagedFile, Wanted } from "./managed.ts";
 import { proposes } from "./proposal.ts";
 import type { Proposal } from "./proposal.ts";
+import type { Relocates } from "./relocation.ts";
 import { shippedText } from "./shipped-text.ts";
 
 export interface ShippedOptions {
@@ -17,6 +18,11 @@ export interface ShippedOptions {
   readonly enabledBy: string;
   /** Where the copy sits in a repository, root-relative. */
   readonly path: string;
+  /** Optional generated config layer written from `[tools.<table>]`. */
+  readonly generated?: {
+    readonly path: string;
+    readonly want: () => Promise<Wanted>;
+  };
   /** The preset as this Ropes ships it. */
   readonly source: URL;
   /** What starts a line comment in the file's format. */
@@ -34,6 +40,12 @@ export interface ShippedOptions {
   readonly engine?: NeedsEngine;
   /** What a first Ropes config is offered, when the repository has a use for it. */
   readonly offers?: Pick<Proposal, "own" | "runs" | "signs" | "table">;
+  /** Optional `preset adopt` / `preset eject` handlers. */
+  readonly relocates?: Relocates;
+  /** Optional `[tools.<table>]` name in `rope.toml`. */
+  readonly table?: string;
+  /** Optional reader check confirming the root config imports the generated layer. */
+  readonly readsGeneratedConfig?: Adapter["readsGeneratedConfig"];
 }
 
 /** The lines that say whose the copy is, in the file's own comment form. */
@@ -109,19 +121,29 @@ const withPackage =
  * since not every repository uses the tool.
  */
 export const shippedPreset = (options: ShippedOptions): Adapter => {
+  const files: ManagedFile[] = [
+    {
+      layer: "preset",
+      path: options.path,
+      want: async () => ({
+        ok: true,
+        text: `${shippedHeader(options.comment)}${await shippedText(options.source)}`,
+      }),
+    },
+    ...(options.generated === undefined
+      ? []
+      : [
+          {
+            layer: "generated" as const,
+            path: options.generated.path,
+            want: options.generated.want,
+          },
+        ]),
+    { ...options.root, layer: "root" },
+  ];
   const kept = managedAdapter({
     enabledBy: options.enabledBy,
-    files: [
-      {
-        layer: "preset",
-        path: options.path,
-        want: async () => ({
-          ok: true,
-          text: `${shippedHeader(options.comment)}${await shippedText(options.source)}`,
-        }),
-      },
-      { ...options.root, layer: "root" },
-    ],
+    files,
     id: options.id,
     ...(options.offers === undefined
       ? {}
@@ -143,14 +165,22 @@ export const shippedPreset = (options: ShippedOptions): Adapter => {
         }),
     optIn: true,
     preset: options.preset,
+    ...(options.relocates === undefined
+      ? {}
+      : { relocates: options.relocates }),
+    ...(options.table === undefined ? {} : { table: options.table }),
   });
-  return options.builtOn === undefined &&
+  const withChecks =
+    options.builtOn === undefined &&
     options.engine === undefined &&
     options.tool === undefined
-    ? kept
-    : {
-        ...kept,
-        check: withPackage(options.id, options.path, options, kept.check),
-        fix: withPackage(options.id, options.path, options, kept.fix),
-      };
+      ? kept
+      : {
+          ...kept,
+          check: withPackage(options.id, options.path, options, kept.check),
+          fix: withPackage(options.id, options.path, options, kept.fix),
+        };
+  return options.readsGeneratedConfig === undefined
+    ? withChecks
+    : { ...withChecks, readsGeneratedConfig: options.readsGeneratedConfig };
 };

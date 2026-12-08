@@ -18,6 +18,8 @@ export interface NeedsEngine {
    * the table it sits in gives it `false`.
    */
   readonly unless: {
+    readonly generatedOff?: boolean;
+    readonly generatedPath?: string;
     readonly path: string;
     readonly table: string;
     readonly setting: string;
@@ -110,23 +112,38 @@ export const turnedOff = async (
   needs: NeedsEngine,
   root: string
 ): Promise<boolean> => {
-  const { path: config, setting, table } = needs.unless;
+  const {
+    generatedOff,
+    generatedPath,
+    path: config,
+    setting,
+    table,
+  } = needs.unless;
   const file = Bun.file(path.join(root, config));
   if (!(await file.exists())) {
     return false;
   }
   const raw = await file.text().catch(() => "");
   const text = withoutComments(raw);
-  if (text.split(setting).length !== 2) {
-    return false;
+  const mentions = text.split(setting).length - 1;
+  if (mentions === 1) {
+    const inside = new RegExp(
+      `\\b${table}["']?\\s*:\\s*\\{([^{}]*)\\}`,
+      "u"
+    ).exec(text)?.[1];
+    return (
+      inside !== undefined &&
+      !inside.includes("...") &&
+      new RegExp(`\\b${setting}["']?\\s*:\\s*false\\b`, "u").test(inside)
+    );
   }
-  const inside = new RegExp(
-    `\\b${table}["']?\\s*:\\s*\\{([^{}]*)\\}`,
-    "u"
-  ).exec(text)?.[1];
-  return (
-    inside !== undefined &&
-    !inside.includes("...") &&
-    new RegExp(`\\b${setting}["']?\\s*:\\s*false\\b`, "u").test(inside)
-  );
+  if (
+    mentions === 0 &&
+    generatedOff === true &&
+    generatedPath !== undefined &&
+    text.includes(generatedPath)
+  ) {
+    return true;
+  }
+  return false;
 };

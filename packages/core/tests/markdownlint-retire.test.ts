@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { ROPES_MANAGED_DIR } from "../src/adapters/managed.ts";
 import { adaptersFor } from "../src/adapters/registry.ts";
 import { markdownPaths } from "../src/adapters/rumdl/paths.ts";
 import {
@@ -13,7 +14,6 @@ import {
 import { createCommands } from "../src/commands/registry.ts";
 import { DoctorReportSchema } from "../src/contracts/doctor.ts";
 import { InitReportSchema } from "../src/contracts/init.ts";
-import { ROPES_MANAGED_DIR } from "../src/contracts/managed-config.ts";
 
 const OLD = ".markdownlint.json";
 const RUNNER = ".markdownlint-cli2.jsonc";

@@ -37,7 +37,7 @@ const namesKept = (
 const settle = async (
   root: string,
   outcome: FileOutcome,
-  kept: KeptImport
+  kept: readonly KeptImport[]
 ): Promise<FileOutcome> => {
   const file = Bun.file(path.join(root, outcome.path));
   const text = (await file.exists()) ? await file.text() : "";
@@ -45,10 +45,12 @@ const settle = async (
   const findings = outcome.findings.filter(
     (finding) =>
       finding.rule !== EXTENSION_RULE ||
-      !namesKept(
-        lines[finding.range.start.line - 1],
-        finding.range.start.column,
-        kept
+      !kept.some((entry) =>
+        namesKept(
+          lines[finding.range.start.line - 1],
+          finding.range.start.column,
+          entry
+        )
       )
   );
   return {
@@ -73,9 +75,9 @@ export const withoutKeptImports = (
 ): Promise<FileOutcome[]> =>
   Promise.all(
     outcomes.map(async (outcome) => {
-      const match = kept.find((entry) => entry.from === outcome.path);
-      return match === undefined || outcome.status !== "findings"
+      const matches = kept.filter((entry) => entry.from === outcome.path);
+      return matches.length === 0 || outcome.status !== "findings"
         ? outcome
-        : await settle(root, outcome, match);
+        : await settle(root, outcome, matches);
     })
   );

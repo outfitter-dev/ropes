@@ -174,7 +174,7 @@ test("a root config that turns type-aware rules off needs no engine", async () =
   const config = path.join(root, "oxlint.config.ts");
   const text = await Bun.file(config).text();
   const off = (options: string): string =>
-    text.replace("extends: [preset]", `extends: [preset], ${options}`);
+    text.replace("...preset", `...preset, ${options}`);
   await Bun.write(config, off("// options: { typeAware: false }\n"));
   expect(await found()).toEqual([{ fixable: false, rule: BUILT_ON_RULE }]);
   // A glob inside a string is not a comment, so what sits between two is read.

@@ -10,6 +10,9 @@ import type {
 import { eachFile } from "./batch.ts";
 import type { FileInput } from "./batch.ts";
 
+/** Where Ropes keeps managed presets and generated configs. */
+export const ROPES_MANAGED_DIR = ".ropes/configs";
+
 /** What a kept file should hold, or why Ropes will not decide that itself. */
 export type Wanted =
   | {

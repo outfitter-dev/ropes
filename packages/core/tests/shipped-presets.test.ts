@@ -70,6 +70,8 @@ test("the lint, format and TypeScript presets are off until asked for", async ()
     "markdown missing",
     "lint off",
     "lint off",
+    "lint off",
+    "format off",
     "format off",
     "format off",
     "typescript off",
@@ -127,6 +129,8 @@ test("a preset the config asks for is written with a header, then current", asyn
   expect(statesOf(listed.output).slice(3)).toEqual([
     "lint current",
     "lint current",
+    "lint current",
+    "format current",
     "format current",
     "format current",
     "typescript current",

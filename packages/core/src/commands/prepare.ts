@@ -4,13 +4,11 @@ import type { Adapter, AdapterDescriptor } from "../adapters/adapter.ts";
 import { readPins } from "../adapters/pins.ts";
 import type { Pins, PinsResult } from "../adapters/pins.ts";
 import { loadConfig } from "../config/load.ts";
-import { managedDirFor } from "../config/managed.ts";
 import { discoverRoot, toRootRelative } from "../config/root.ts";
 import type { RopesConfig, ToolTables } from "../contracts/config.ts";
 import type { Protected } from "../contracts/delegation.ts";
 import type { EditorSettings } from "../contracts/editor.ts";
 import type { InstallSettings } from "../contracts/install.ts";
-import type { ManagedDir } from "../contracts/managed-config.ts";
 import type { Plan } from "../contracts/plan.ts";
 import type { RepoRoot } from "../contracts/root.ts";
 import type { PackageTarget } from "../contracts/targets.ts";
@@ -38,7 +36,6 @@ export interface CommandDeps {
     tables?: ToolTables,
     editor?: EditorSettings,
     localRules?: readonly string[],
-    managedDir?: ManagedDir,
     install?: InstallSettings
   ) => readonly Adapter[];
 }
@@ -107,7 +104,6 @@ export const prepare = async (
       config.value.tools,
       config.value.editor,
       config.value.rulesLocal?.value,
-      managedDirFor(config.value.file),
       config.value.install
     ),
     root.root,

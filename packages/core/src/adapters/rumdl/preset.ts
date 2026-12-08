@@ -1,8 +1,6 @@
 import path from "node:path";
 
 import type { ToolTable } from "../../contracts/config.ts";
-import { LEGACY_MANAGED_DIR } from "../../contracts/managed-config.ts";
-import type { ManagedDir } from "../../contracts/managed-config.ts";
 import type { Adapter } from "../adapter.ts";
 import { managedAdapter } from "../managed.ts";
 import { generated, preset } from "./generated.ts";
@@ -34,10 +32,9 @@ export const rumdlPresetAdapter = (
     readonly command?: string;
     /** What the Ropes config states for the engine. */
     readonly table?: ToolTable | undefined;
-    readonly managedDir?: ManagedDir;
   } = {}
 ): Adapter => {
-  const paths = markdownPaths(options.managedDir ?? LEGACY_MANAGED_DIR);
+  const paths = markdownPaths();
   return {
     ...managedAdapter({
       enabledBy: "markdown.preset",

@@ -1,8 +1,6 @@
 import type { ToolTables } from "../contracts/config.ts";
 import type { EditorSettings } from "../contracts/editor.ts";
 import type { InstallSettings } from "../contracts/install.ts";
-import { LEGACY_MANAGED_DIR } from "../contracts/managed-config.ts";
-import type { ManagedDir } from "../contracts/managed-config.ts";
 import type { Adapter } from "./adapter.ts";
 import { rulesAdapter } from "./ast-grep/adapter.ts";
 import { bunCheckAdapter } from "./bun-check/adapter.ts";
@@ -14,11 +12,16 @@ import { editorFileAdapter } from "./editorconfig/adapter.ts";
 import { lycheeAdapter } from "./lychee/adapter.ts";
 import {
   CONFIG_FILES as FORMAT_CONFIG_FILES,
+  keptImports as formatImports,
+  OXFMT_TABLE,
   oxfmtPreset,
-  rootImport as formatImport,
 } from "./oxfmt/preset.ts";
 import { oxlintAdapter } from "./oxlint/adapter.ts";
-import { oxlintPreset, rootImport as lintImport } from "./oxlint/preset.ts";
+import {
+  keptImports as lintImports,
+  OXLINT_TABLE,
+  oxlintPreset,
+} from "./oxlint/preset.ts";
 import type { Pins } from "./pins.ts";
 import { rumdlAdapter } from "./rumdl/adapter.ts";
 import { RUMDL_TABLE, rumdlPresetAdapter } from "./rumdl/preset.ts";
@@ -52,23 +55,22 @@ export const adaptersFor = (
   tables: ToolTables = {},
   editor?: EditorSettings,
   localRules?: readonly string[],
-  managedDir: ManagedDir = LEGACY_MANAGED_DIR,
   install?: InstallSettings
 ): readonly Adapter[] => [
   editorFileAdapter(editor),
   editorTextAdapter(editor),
   bunInstallAdapter(install),
-  rumdlPresetAdapter({ managedDir, table: tables[RUMDL_TABLE] }),
-  oxlintPreset(managedDir, HAS_SOURCE),
-  oxfmtPreset(managedDir, HAS_SOURCE),
-  tsconfigPreset(managedDir),
+  rumdlPresetAdapter({ table: tables[RUMDL_TABLE] }),
+  oxlintPreset(HAS_SOURCE, tables[OXLINT_TABLE]),
+  oxfmtPreset(HAS_SOURCE, tables[OXFMT_TABLE]),
+  tsconfigPreset(),
   rumdlAdapter({ version: pins.rumdl }),
   lycheeAdapter(pins.lychee),
   taploAdapter({ version: pins.taplo }),
   oxlintAdapter({ version: pins.oxlint }),
   compilerApiAdapter(pins.bun, "tsconfig.json"),
   bunCheckAdapter({
-    keptImports: [lintImport(managedDir), formatImport(managedDir)],
+    keptImports: [...lintImports(), ...formatImports()],
     version: pins.bun,
   }),
   rulesAdapter({ local: localRules, version: pins["ast-grep"] }),
