@@ -10,7 +10,10 @@ const OptionsSchema = z.object({
 
 export const staticOptions = async (file: string) => {
   const text = await Bun.file(file).text();
-  if (path.basename(file) === "bunfig.toml") {
+  if (
+    path.basename(file) === "bunfig.toml" ||
+    path.basename(file) === ".bunfig.toml"
+  ) {
     return OptionsSchema.parse(
       z.object({ fmt: z.unknown().optional() }).parse(Bun.TOML.parse(text))
         .fmt ?? {}
@@ -99,6 +102,7 @@ export const discoveryLimit = async (
   paths: readonly string[],
   compatibilityConfigs: readonly string[]
 ): Promise<string | undefined> => {
+  const resolvedRoot = path.resolve(root);
   const directories = new Set<string>();
   for (const file of paths) {
     let directory = path.dirname(path.resolve(root, file));
@@ -116,7 +120,10 @@ export const discoveryLimit = async (
     const names = await directoryNames(directory);
     for (const name of names) {
       const isConfig = CONFIG.test(name) || compatibilityConfigs.includes(name);
-      if (!isConfig && name !== "package.json" && name !== "bunfig.toml") {
+      const isRootBunfig =
+        directory === resolvedRoot &&
+        (name === "bunfig.toml" || name === ".bunfig.toml");
+      if (!isConfig && name !== "package.json" && !isRootBunfig) {
         continue;
       }
       const file = path.join(directory, name);

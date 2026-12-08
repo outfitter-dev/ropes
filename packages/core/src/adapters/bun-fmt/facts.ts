@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { Fact, FactReport } from "../../contracts/facts.ts";
 import { exec } from "../exec.ts";
+import { bunConfigFlag } from "./bunfig.ts";
 import { discoveryLimit, staticOptions } from "./fact-config.ts";
 import type { FormatterOptions } from "./fact-config.ts";
 
@@ -18,6 +19,7 @@ const CONFIG_READ =
 
 interface Context {
   readonly binary: string;
+  readonly configFlag: string;
   readonly root: string;
   readonly bunfig?: string;
   readonly global?: FormatterOptions;
@@ -31,13 +33,14 @@ const forPath = async (
   file: string,
   selectedByDirectory: Map<string, string>
 ) => {
-  const { binary, root, global, bunfig } = context;
+  const { binary, configFlag, root, global, bunfig } = context;
   const directory = path.dirname(file);
   let selected = selectedByDirectory.get(directory);
   if (selected === undefined) {
     const found = await exec(
       [
         binary,
+        configFlag,
         "fmt",
         "--no-script",
         `--find-config-path=${path.join(root, file)}`,
@@ -138,9 +141,11 @@ export const readFacts = async (
     if (safe.length === 0) {
       return { facts: [], limitations: [...limitations], ok: true };
     }
+    const configFlag = await bunConfigFlag(root);
     const doctor = await exec(
       [
         binary,
+        configFlag,
         "fmt",
         "--no-script",
         "--doctor",
@@ -170,6 +175,7 @@ export const readFacts = async (
       const report = await forPath(
         {
           binary,
+          configFlag,
           ...(bunfig === undefined ? {} : { bunfig }),
           ...(global === undefined ? {} : { global }),
           root,

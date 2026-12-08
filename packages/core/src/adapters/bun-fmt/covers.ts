@@ -1,5 +1,6 @@
 import type { Covered } from "../adapter.ts";
 import { exec } from "../exec.ts";
+import { bunConfigFlag } from "./bunfig.ts";
 import { linesOf } from "./output.ts";
 
 const lastLine = (text: string): string => text.trim().split("\n").at(-1) ?? "";
@@ -19,9 +20,11 @@ export const covers = async (
   if (binary === null) {
     return { ok: false, reason: `${command} is not on PATH` };
   }
+  const configFlag = await bunConfigFlag(root);
   const { exitCode, stderr, stdout } = await exec(
     [
       binary,
+      configFlag,
       "fmt",
       "--no-script",
       "--list-files",
