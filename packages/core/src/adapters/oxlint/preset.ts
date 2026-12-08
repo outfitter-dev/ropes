@@ -25,13 +25,13 @@ export const PRESET_PATH = `${ROPES_MANAGED_DIR}/presets/oxlint.ts`;
 /** The prebuilt self-contained Ropes Oxlint plugin written beside the generated config. */
 export const PLUGIN_PATH = `${ROPES_MANAGED_DIR}/oxlint-plugin.mjs`;
 
-/** The config generated from `[tools.oxlint]` in `rope.toml`. */
+/** The config generated from `[tools.oxlint]` in `ropes.toml`. */
 export const GENERATED_PATH = `${ROPES_MANAGED_DIR}/oxlint.ts`;
 
 /** The tool's own config, which builds on the generated layer. */
 export const ROOT_PATH = "oxlint.config.ts";
 
-/** The table under `[tools.*]` in `rope.toml` projected to `GENERATED_PATH`. */
+/** The table under `[tools.*]` in `ropes.toml` projected to `GENERATED_PATH`. */
 export const OXLINT_TABLE = "oxlint";
 
 const PRESET_IMPORT = "./presets/oxlint.ts";
@@ -161,7 +161,7 @@ export const TYPE_AWARE: NeedsEngine = {
 /**
  * The shared lint config. It builds on Ultracite, so a repository that
  * keeps it needs Ultracite and the linter installed. `[tools.oxlint]`
- * projects to `.ropes/configs/oxlint.ts`, which extends the shipped preset,
+ * projects to `.ropes/generated/oxlint.ts`, which extends the shipped preset,
  * and the root `oxlint.config.ts` spreads the generated file.
  */
 export const oxlintPreset = (

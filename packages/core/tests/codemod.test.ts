@@ -63,7 +63,7 @@ test("codemod fails closed as incomplete when engine is missing", async () => {
   await initRepo(
     {
       ".ropes/codemods/rename.yml": RULE_YAML,
-      "rope.toml": "pilot = 0\n",
+      "ropes.toml": "pilot = 0\n",
       "src/a.ts": "export const x = oldCall(1);\n",
     },
     async (root) => {
@@ -87,7 +87,7 @@ withAstGrep(
       {
         ".ropes/codemods/rename.yml": RULE_YAML,
         "ignored/skip.ts": "export const s = oldCall(9);\n",
-        "rope.toml": 'pilot = 0\nexclude = ["ignored/**"]\n',
+        "ropes.toml": 'pilot = 0\nexclude = ["ignored/**"]\n',
         "src/a.ts": "export const a = oldCall(1);\n",
         "src/b.ts": "export const b = oldCall(2);\n",
       },

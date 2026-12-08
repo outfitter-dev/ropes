@@ -40,7 +40,7 @@ const OverrideSchema = z.strictObject({
   workflows: overrideSwitch("matching workflow files are checked"),
 });
 /**
- * The shape of `rope.toml`.
+ * The shape of `ropes.toml`.
  * The loader and the published JSON Schema both come from this definition.
  */
 export const ConfigFileSchema = z.strictObject({

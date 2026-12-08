@@ -53,7 +53,7 @@ const makeRepo = async (
 
 test("rigging core adapter inspects only planned inputs, reports advisory-only Tenet 1 & 4 findings, and discloses partial scope", async () => {
   const root = await makeRepo({
-    "rope.toml": `pilot = 0
+    "ropes.toml": `pilot = 0
 include = ["src/**/*.ts", "tests/**/*.ts"]
 exclude = ["src/excluded.ts"]
 
@@ -146,7 +146,7 @@ test("rejects blocking or dated enforcement for advisory-only rigging rules (dir
   await Promise.all(
     cases.map(async (line) => {
       const root = await makeRepo({
-        "rope.toml": `pilot = 0
+        "ropes.toml": `pilot = 0
 include = ["src/**/*.ts"]
 
 [rigging]
@@ -183,7 +183,7 @@ ${line}
 test("requesting --rigging when @ropes/rigging is unavailable exits incomplete (code 2)", async () => {
   const root = await makeRepo(
     {
-      "rope.toml": `pilot = 0
+      "ropes.toml": `pilot = 0
 include = ["src/**/*.ts"]
 
 [lint]

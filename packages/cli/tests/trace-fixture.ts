@@ -27,7 +27,7 @@ rule:
 export const FILES: Readonly<Record<string, string>> = {
   "excluded/old.ts": PRIVATE,
   "legacy/old.ts": PRIVATE,
-  "rope.toml": `pilot = 0
+  "ropes.toml": `pilot = 0
 include = ["**/*.ts"]
 exclude = ["excluded/**"]
 [markdown]

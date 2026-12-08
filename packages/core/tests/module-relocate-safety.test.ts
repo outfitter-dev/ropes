@@ -31,11 +31,11 @@ test("parseStaticModuleConfig decodes full JS escapes and rejects precedence inv
   const unicode = parseStaticModuleConfig(
     [
       'import { defineConfig } from "oxlint";',
-      'import preset from "./.ropes/configs/oxlint.ts";',
+      'import preset from "./.ropes/generated/oxlint.ts";',
       'export default defineConfig({ extends: [preset], ignorePatterns: ["\\u0064ist/**", "\\x61\\r\\n"] });',
     ].join("\n"),
     {
-      expectedImports: [".ropes/configs/oxlint.ts"],
+      expectedImports: [".ropes/generated/oxlint.ts"],
       mode: "extends",
       pkg: "oxlint",
       rootPath: "oxlint.config.ts",
@@ -50,11 +50,11 @@ test("parseStaticModuleConfig decodes full JS escapes and rejects precedence inv
 
   const badEscape = parseStaticModuleConfig(
     [
-      'import preset from "./.ropes/configs/oxlint.ts";',
+      'import preset from "./.ropes/generated/oxlint.ts";',
       'export default { ...preset, ignorePatterns: ["\\q"] };',
     ].join("\n"),
     {
-      expectedImports: [".ropes/configs/oxlint.ts"],
+      expectedImports: [".ropes/generated/oxlint.ts"],
       mode: "extends",
       pkg: "oxlint",
       rootPath: "oxlint.config.ts",
@@ -64,11 +64,11 @@ test("parseStaticModuleConfig decodes full JS escapes and rejects precedence inv
 
   const preSpread = parseStaticModuleConfig(
     [
-      'import preset from "./.ropes/configs/oxfmt.ts";',
+      'import preset from "./.ropes/generated/oxfmt.ts";',
       "export default { semi: false, ...preset };",
     ].join("\n"),
     {
-      expectedImports: [".ropes/configs/oxfmt.ts"],
+      expectedImports: [".ropes/generated/oxfmt.ts"],
       mode: "spread",
       pkg: "oxfmt",
       rootPath: "oxfmt.config.ts",
@@ -78,11 +78,11 @@ test("parseStaticModuleConfig decodes full JS escapes and rejects precedence inv
 
   const dupKey = parseStaticModuleConfig(
     [
-      'import preset from "./.ropes/configs/oxfmt.ts";',
+      'import preset from "./.ropes/generated/oxfmt.ts";',
       "export default { ...preset, semi: false, semi: true };",
     ].join("\n"),
     {
-      expectedImports: [".ropes/configs/oxfmt.ts"],
+      expectedImports: [".ropes/generated/oxfmt.ts"],
       mode: "spread",
       pkg: "oxfmt",
       rootPath: "oxfmt.config.ts",
@@ -102,16 +102,16 @@ test("renderModuleGenerated rejects TOML Date values instead of emitting empty o
   expect(rendered.ok).toBe(false);
 });
 
-test("oxlintPreset refuses adopting relative jsPlugins and preserves rope.toml comments on adopt/eject", async () => {
+test("oxlintPreset refuses adopting relative jsPlugins and preserves ropes.toml comments on adopt/eject", async () => {
   await inRepo(
     {
       "oxlint.config.ts": [
         'import { defineConfig } from "oxlint";',
-        'import preset from "./.ropes/configs/oxlint.ts";',
+        'import preset from "./.ropes/generated/oxlint.ts";',
         'export default defineConfig({ ...preset, jsPlugins: ["./lint/local.ts"] });',
         "",
       ].join("\n"),
-      "rope.toml": [
+      "ropes.toml": [
         "# Keep this repository comment",
         "pilot = 0",
         "[lint]",
@@ -122,9 +122,9 @@ test("oxlintPreset refuses adopting relative jsPlugins and preserves rope.toml c
     async (root) => {
       const adapter = oxlintPreset([], undefined);
       const relocated = await adapter.relocates?.adopt(root, {
-        file: "rope.toml",
+        file: "ropes.toml",
         prefix: "",
-        text: await Bun.file(path.join(root, "rope.toml")).text(),
+        text: await Bun.file(path.join(root, "ropes.toml")).text(),
       });
       expect(relocated?.ok).toBe(false);
     }
@@ -134,11 +134,11 @@ test("oxlintPreset refuses adopting relative jsPlugins and preserves rope.toml c
     {
       "oxlint.config.ts": [
         'import { defineConfig } from "oxlint";',
-        'import preset from "./.ropes/configs/oxlint.ts";',
+        'import preset from "./.ropes/generated/oxlint.ts";',
         'export default defineConfig({ ...preset, ignorePatterns: ["vendor/**"] });',
         "",
       ].join("\n"),
-      "rope.toml": [
+      "ropes.toml": [
         "# Keep this repository comment",
         "pilot = 0",
         "[lint]",
@@ -149,13 +149,13 @@ test("oxlintPreset refuses adopting relative jsPlugins and preserves rope.toml c
     async (root) => {
       const adapter = oxlintPreset([], undefined);
       const adopted = await adapter.relocates?.adopt(root, {
-        file: "rope.toml",
+        file: "ropes.toml",
         prefix: "",
-        text: await Bun.file(path.join(root, "rope.toml")).text(),
+        text: await Bun.file(path.join(root, "ropes.toml")).text(),
       });
       expect(adopted?.ok).toBe(true);
       if (adopted?.ok === true) {
-        const tomlFile = adopted.files.find((f) => f.path === "rope.toml");
+        const tomlFile = adopted.files.find((f) => f.path === "ropes.toml");
         expect(tomlFile?.text).toContain("# Keep this repository comment");
         expect(tomlFile?.text).toContain("[tools.oxlint]");
       }
@@ -163,21 +163,21 @@ test("oxlintPreset refuses adopting relative jsPlugins and preserves rope.toml c
   );
 });
 
-test("preset adopt succeeds when [tools.oxlint] already precedes other tables in rope.toml", async () => {
+test("preset adopt succeeds when [tools.oxlint] already precedes other tables in ropes.toml", async () => {
   await inRepo(
     {
-      ".ropes/configs/oxlint.ts":
+      ".ropes/generated/oxlint.ts":
         'import { defineConfig } from "oxlint";\nexport default defineConfig({});\n',
       "oxlint.config.ts": [
         'import { defineConfig } from "oxlint";',
-        'import preset from "./.ropes/configs/oxlint.ts";',
+        'import preset from "./.ropes/generated/oxlint.ts";',
         "export default defineConfig({",
         "  ...preset,",
         '  rules: { "no-console": "warn" },',
         "});",
         "",
       ].join("\n"),
-      "rope.toml": [
+      "ropes.toml": [
         "# Keep top comment",
         "pilot = 0",
         "[tools.oxlint]",
@@ -192,13 +192,13 @@ test("preset adopt succeeds when [tools.oxlint] already precedes other tables in
     async (root) => {
       const adapter = oxlintPreset([], { ignorePatterns: ["dist/**"] });
       const adopted = await adapter.relocates?.adopt(root, {
-        file: "rope.toml",
+        file: "ropes.toml",
         prefix: "",
-        text: await Bun.file(path.join(root, "rope.toml")).text(),
+        text: await Bun.file(path.join(root, "ropes.toml")).text(),
       });
       expect(adopted?.ok).toBe(true);
       if (adopted?.ok === true) {
-        const tomlFile = adopted.files.find((f) => f.path === "rope.toml");
+        const tomlFile = adopted.files.find((f) => f.path === "ropes.toml");
         expect(tomlFile?.text).toContain("# Keep top comment");
         expect(tomlFile?.text).toContain("[tools.oxfmt]");
         expect(tomlFile?.text).toContain('no-console = "warn"');
@@ -210,7 +210,7 @@ test("preset adopt succeeds when [tools.oxlint] already precedes other tables in
 test("generated configs under [tools.oxfmt] semi = false do not trigger formatter steps on themselves", async () => {
   await inRepo(
     {
-      "rope.toml": [
+      "ropes.toml": [
         "pilot = 0",
         'include = ["src/**/*.ts"]',
         "[format]",
@@ -233,7 +233,7 @@ test("generated configs under [tools.oxfmt] semi = false do not trigger formatte
         return;
       }
       const generatedEntry = ran.value.plan.paths.find(
-        (entry) => entry.path === ".ropes/configs/oxfmt.ts"
+        (entry) => entry.path === ".ropes/generated/oxfmt.ts"
       );
       expect(generatedEntry).toBeDefined();
       const stepAdapters = (generatedEntry?.steps ?? []).map(

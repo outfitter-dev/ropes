@@ -41,14 +41,14 @@ test("allows utility-only ast-grep configs with no ruleDirs", () => {
 test("rejects missing and unsupported Ropes versions before local rules", () => {
   for (const marker of ["", "pilot = 99\n", 'pilot = "0"\n']) {
     const result = inspectRules(
-      [file("rope.toml", `${marker}[rules]\nlocal = ["rules"]`), definition],
+      [file("ropes.toml", `${marker}[rules]\nlocal = ["rules"]`), definition],
       [".", "rules"]
     );
     expect(result.inspected).toEqual([]);
     expect(result.errors).toEqual([
       {
         message: "Ropes config needs the supported pilot = 0 version marker.",
-        path: "rope.toml",
+        path: "ropes.toml",
       },
     ]);
   }
@@ -71,14 +71,14 @@ test("distinguishes missing explicit directories from existing empty directories
 
 test("validates local rules directories while keeping optional case conventions optional", () => {
   const local = inspectRules(
-    [file("rope.toml", 'pilot = 0\n[rules]\nlocal = ["rules"]')],
+    [file("ropes.toml", 'pilot = 0\n[rules]\nlocal = ["rules"]')],
     ["."]
   );
   expect(local.errors).toEqual([
     {
       message:
         "Configured directory rules is missing or could not be inspected.",
-      path: "rope.toml",
+      path: "ropes.toml",
     },
   ]);
   const shipped = inspectRules(

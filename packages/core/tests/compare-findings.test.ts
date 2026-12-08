@@ -50,7 +50,7 @@ let root = "";
 beforeEach(async () => {
   root = await realpath(await mkdtemp(path.join(tmpdir(), "ropes-findings-")));
   await mkdir(path.join(root, ".git"));
-  await Bun.write(path.join(root, "rope.toml"), "pilot = 0\n");
+  await Bun.write(path.join(root, "ropes.toml"), "pilot = 0\n");
   await Bun.write(path.join(root, "a.md"), "# A\n");
   await Bun.write(path.join(root, "b.md"), "# B\n");
 });

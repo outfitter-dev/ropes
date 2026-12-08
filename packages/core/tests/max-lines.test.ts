@@ -90,7 +90,7 @@ test("ratchets per-file max-lines ceilings 800 -> 700 -> 750, flags new/copied f
       null,
       2
     )}\n`,
-    "oxlint.config.ts": `import { defineConfig } from "oxlint";\n\nimport preset from "./.ropes/configs/oxlint.ts";\n\nexport default defineConfig({ extends: [preset], options: { typeAware: false } });\n`,
+    "oxlint.config.ts": `import { defineConfig } from "oxlint";\n\nimport preset from "./.ropes/generated/oxlint.ts";\n\nexport default defineConfig({ extends: [preset], options: { typeAware: false } });\n`,
     "package.json": JSON.stringify(
       {
         devDependencies: { oxlint: "1.93.0", ultracite: "8.1.1" },
@@ -100,7 +100,7 @@ test("ratchets per-file max-lines ceilings 800 -> 700 -> 750, flags new/copied f
       null,
       2
     ),
-    "rope.toml": `pilot = 0
+    "ropes.toml": `pilot = 0
 include = ["src/**/*.ts"]
 
 [lint]
@@ -120,11 +120,11 @@ enabled = false
     "src/small.ts": linesOf(20),
   });
   try {
-    // 1. doctor --fix projects per-file 800 ceiling into .ropes/configs/oxlint.ts
+    // 1. doctor --fix projects per-file 800 ceiling into .ropes/generated/oxlint.ts
     const initDoctor = await doctor({ cwd: root, fix: true, paths: [] });
     expect(initDoctor.ok).toBe(true);
     const generated800 = await Bun.file(
-      path.join(root, ".ropes/configs/oxlint.ts")
+      path.join(root, ".ropes/generated/oxlint.ts")
     ).text();
     expect(generated800).toContain("src/big.ts");
     expect(generated800).toContain("max: 800");
@@ -154,7 +154,7 @@ enabled = false
           skipBlankLines: false,
           skipComments: false,
           source: {
-            file: "rope.toml",
+            file: "ropes.toml",
             key: "tools.oxlint.rules.max-lines",
             kind: "file",
           },
@@ -178,7 +178,7 @@ enabled = false
     ).text();
     expect(baselineAfter).toContain('"src/big.ts": 700');
     const generated700 = await Bun.file(
-      path.join(root, ".ropes/configs/oxlint.ts")
+      path.join(root, ".ropes/generated/oxlint.ts")
     ).text();
     expect(generated700).toContain("max: 700");
     expect(generated700).not.toContain("max: 800");
@@ -246,7 +246,7 @@ test("sparse-checkout held files keep their ceilings and blank/comment options w
       null,
       2
     )}\n`,
-    "oxlint.config.ts": `import { defineConfig } from "oxlint";\n\nimport preset from "./.ropes/configs/oxlint.ts";\n\nexport default defineConfig({ extends: [preset], options: { typeAware: false } });\n`,
+    "oxlint.config.ts": `import { defineConfig } from "oxlint";\n\nimport preset from "./.ropes/generated/oxlint.ts";\n\nexport default defineConfig({ extends: [preset], options: { typeAware: false } });\n`,
     "package.json": JSON.stringify(
       {
         devDependencies: { oxlint: "1.93.0", ultracite: "8.1.1" },
@@ -256,7 +256,7 @@ test("sparse-checkout held files keep their ceilings and blank/comment options w
       null,
       2
     ),
-    "rope.toml": `pilot = 0
+    "ropes.toml": `pilot = 0
 include = ["src/**/*.ts"]
 
 [lint]

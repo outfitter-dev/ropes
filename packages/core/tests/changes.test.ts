@@ -68,7 +68,7 @@ const makeGitRepo = async (
 const BASE_REPO = {
   "README.md": "# Demo\n",
   "package.json": JSON.stringify({ name: "demo", private: true }, null, 2),
-  "rope.toml": `pilot = 0
+  "ropes.toml": `pilot = 0
 
 [typescript]
 enabled = true
@@ -257,7 +257,7 @@ test("renames and untracked files are captured accurately", async () => {
 test("staged split index/worktree edits disclose worktree bytes and fix preserves .git/index", async () => {
   const root = await makeGitRepo({
     "notes.md": "# Hello\n",
-    "rope.toml": `pilot = 0
+    "ropes.toml": `pilot = 0
 
 [lint]
 enabled = false
@@ -360,7 +360,7 @@ test("non-Git (pure jj) workspace fails clearly with exit code 2", async () => {
   try {
     await mkdir(path.join(root, ".jj"), { recursive: true });
     await Bun.write(
-      path.join(root, "rope.toml"),
+      path.join(root, "ropes.toml"),
       "pilot = 0\n[lint]\nenabled = false\n"
     );
     const res = await runCli(["check", "--changes", "--json"], root);

@@ -58,7 +58,7 @@ const SOURCE_TEXT_TEST = [
 
 test("escalate_unacknowledged blocks unacknowledged findings, passes acknowledged ones, and flags stale acknowledgments", async () => {
   const root = await makeRepo({
-    "rope.toml": `pilot = 0
+    "ropes.toml": `pilot = 0
 include = ["src/**/*.ts", "tests/**/*.ts"]
 
 [rigging]
@@ -101,7 +101,7 @@ preset = false
 
     // 2. Adding reviewed acknowledgments passes cleanly
     await Bun.write(
-      path.join(root, "rope.toml"),
+      path.join(root, "ropes.toml"),
       `pilot = 0
 include = ["src/**/*.ts", "tests/**/*.ts"]
 

@@ -142,7 +142,7 @@ const incompleteAll = (
   }));
 
 /**
- * Core text adapter driven by `[terminology]` in `rope.toml`.
+ * Core text adapter driven by `[terminology]` in `ropes.toml`.
  * Checks tracked paths and UTF-8 text contents across every planned format
  * (including Markdown, TOML, JSON, YAML, and TypeScript) and flags stale allowances.
  */

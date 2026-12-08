@@ -1,7 +1,11 @@
 import path from "node:path";
 
+import { LEGACY_ROPES_MANAGED_DIR } from "../managed.ts";
 import type { ManagedFile, Wanted } from "../managed.ts";
 import { ROOT_PATH } from "./paths.ts";
+
+const LEGACY_PRESET = `${LEGACY_ROPES_MANAGED_DIR}/presets/tsconfig.json`;
+const LEGACY_PRESET_NO_EXT = LEGACY_PRESET.slice(0, -".json".length);
 
 const KEY = "extends";
 
@@ -94,6 +98,12 @@ const want = async (
   const relative = new Set(
     (Array.isArray(named) ? named : [named]).map(relativeConfigPath)
   );
+  if (relative.has(LEGACY_PRESET) || relative.has(LEGACY_PRESET_NO_EXT)) {
+    return {
+      message: `${OWN} It still references the retired preset \`./${LEGACY_PRESET}\`. Replace or remove that entry so \`${KEY}\` uses \`"${target}"\`, or ${OFF}.`,
+      ok: false,
+    };
+  }
   if (
     relative.has(preset) ||
     (relative.has(withoutExtension) &&

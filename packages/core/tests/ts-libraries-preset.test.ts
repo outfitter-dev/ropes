@@ -84,7 +84,7 @@ withOxlint(
   "ts-libraries profile executes native rules and no-nested-barrel through both plain oxlint and rope check",
   async () => {
     const root = await makeRepo({
-      "oxlint.config.ts": `import { defineConfig } from "oxlint";\n\nimport preset from "./.ropes/configs/oxlint.ts";\n\nexport default defineConfig({ extends: [preset], options: { typeAware: false } });\n`,
+      "oxlint.config.ts": `import { defineConfig } from "oxlint";\n\nimport preset from "./.ropes/generated/oxlint.ts";\n\nexport default defineConfig({ extends: [preset], options: { typeAware: false } });\n`,
       "package.json": JSON.stringify(
         {
           devDependencies: { oxlint: "1.93.0", ultracite: "8.1.1" },
@@ -94,7 +94,7 @@ withOxlint(
         null,
         2
       ),
-      "rope.toml": `pilot = 0
+      "ropes.toml": `pilot = 0
 include = ["src/**/*.ts"]
 
 [lint]
@@ -119,7 +119,7 @@ profiles = ["ts-libraries"]
       const repaired = await doctor({ cwd: root, fix: true, paths: [] });
       expect(repaired.ok).toBe(true);
       const generated = await Bun.file(
-        path.join(root, ".ropes/configs/oxlint.ts")
+        path.join(root, ".ropes/generated/oxlint.ts")
       ).text();
       expect(generated).toContain('"no-console": "error"');
       expect(generated).toContain('"node/no-process-env": "error"');

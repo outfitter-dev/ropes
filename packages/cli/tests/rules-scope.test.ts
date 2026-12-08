@@ -26,7 +26,7 @@ test("public pack adoption preserves an override-only rollout", async () => {
   try {
     await fixtureGit(root, "init", "--quiet");
     await Bun.write(
-      path.join(root, "rope.toml"),
+      path.join(root, "ropes.toml"),
       `${base}
 [[overrides]]
 paths = ["ready/**"]
@@ -46,7 +46,7 @@ enabled = true
     );
     expect(adopted.exitCode).toBe(0);
     const policy = Bun.TOML.parse(
-      await Bun.file(path.join(root, "rope.toml")).text()
+      await Bun.file(path.join(root, "ropes.toml")).text()
     );
     expect(policy).toMatchObject({ rules: { packs: ["config"] } });
     expect(policy).not.toHaveProperty("rules.enabled");
@@ -66,7 +66,7 @@ enabled = true
     expect(JSON.parse(waiting.stdout)).toMatchObject({ batches: [] });
 
     await Bun.write(
-      path.join(root, "rope.toml"),
+      path.join(root, "ropes.toml"),
       `${base}
 [rules]
 enabled = true
@@ -120,7 +120,7 @@ test.each([
       await mkdtemp(path.join(tmpdir(), "rules-warning-"))
     );
     try {
-      const config = Bun.file(path.join(root, "rope.toml"));
+      const config = Bun.file(path.join(root, "ropes.toml"));
       await fixtureGit(root, "init", "--quiet");
       await Bun.write(config, given.policy);
       await Bun.write(path.join(root, "tsconfig.json"), "{}\n");

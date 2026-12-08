@@ -27,7 +27,7 @@ Before it writes anything, `fix` checks the Ropes setup: every file Ropes keeps 
 ```text
 Nothing was fixed: the Ropes setup needs repair first. Run `rope doctor --fix`, then run this again.
 
-.ropes/configs/rumdl.toml
+.ropes/generated/rumdl.toml
   1:1  error  ropes/managed-file  This file is missing. Run `rope doctor --fix`.  [rumdl-preset]  (fixable)
 ```
 

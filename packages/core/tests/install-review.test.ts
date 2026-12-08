@@ -18,7 +18,7 @@ const commands = createCommands({ adapters: adaptersFor });
 test("marked Bun files with native additions remain authored during repair", async () => {
   const bunfig = `${render(INSTALL_SETTINGS)}\n[test]\ncoverage = true\n`;
   await withInstallFixture(
-    { "bunfig.toml": bunfig, "rope.toml": INSTALL_CONFIG },
+    { "bunfig.toml": bunfig, "ropes.toml": INSTALL_CONFIG },
     async (root) => {
       const request = { cwd: root, fix: true, json: true, paths: [] };
       const matched = await commands.doctor?.(request);
@@ -52,7 +52,7 @@ test("doctor still repairs generated files containing only owned install fields"
   await withInstallFixture(
     {
       "bunfig.toml": render(INSTALL_SETTINGS).replace("604800", "60"),
-      "rope.toml": INSTALL_CONFIG,
+      "ropes.toml": INSTALL_CONFIG,
     },
     async (root) => {
       const repaired = await commands.doctor?.({
@@ -81,7 +81,7 @@ for (const file of [
       {
         "bunfig.toml": render(INSTALL_SETTINGS),
         [file]: text,
-        "rope.toml": INSTALL_CONFIG,
+        "ropes.toml": INSTALL_CONFIG,
       },
       async (root) => {
         const drift = await commands.doctor?.({
@@ -104,7 +104,7 @@ test("only the first active Renovate config affects doctor", async () => {
       ".renovaterc.json": '{"minimumReleaseAge":"1 day"}',
       "bunfig.toml": render(INSTALL_SETTINGS),
       "renovate.jsonc": '{"minimumReleaseAge":"7 days"}',
-      "rope.toml": INSTALL_CONFIG,
+      "ropes.toml": INSTALL_CONFIG,
     },
     async (root) => {
       const inspected = await commands.doctor?.({
@@ -129,7 +129,7 @@ test("doctor comparison leaves authored JSON formatting for an ordinary fix", as
     {
       "bunfig.toml": render(INSTALL_SETTINGS),
       "renovate.json": renovate,
-      "rope.toml": config,
+      "ropes.toml": config,
     },
     async (root) => {
       const request = { cwd: root, json: true, paths: [] };

@@ -26,7 +26,7 @@ final_newline = true
 
 test("the CLI checks empty files, independent indentation, Unicode, long lines and CR lines", async () => {
   await withFixture(async ({ main }) => {
-    await Bun.write(path.join(main.root, "rope.toml"), CONFIG);
+    await Bun.write(path.join(main.root, "ropes.toml"), CONFIG);
     await main.rope(["doctor", "--fix", "--json"]);
     await Promise.all([
       Bun.write(path.join(main.root, "__init__.py"), ""),
@@ -81,7 +81,7 @@ test("the CLI checks empty files, independent indentation, Unicode, long lines a
 
 test("undecodable and binary selected files are incomplete without guessing their charset", async () => {
   await withFixture(async ({ main }) => {
-    await Bun.write(path.join(main.root, "rope.toml"), CONFIG);
+    await Bun.write(path.join(main.root, "ropes.toml"), CONFIG);
     await main.rope(["doctor", "--fix", "--json"]);
     await Bun.write(path.join(main.root, "bytes.txt"), new Uint8Array([0xff]));
     await Bun.write(
@@ -110,7 +110,7 @@ test("undecodable and binary selected files are incomplete without guessing thei
 test("a level for the whole tool cannot pass a file that is not text in its declared charset", async () => {
   await withFixture(async ({ main }) => {
     await Bun.write(
-      path.join(main.root, "rope.toml"),
+      path.join(main.root, "ropes.toml"),
       `${CONFIG}charset = "utf-8"\n[rules.enforcement]\n"editor-text/*" = "advisory"\n`
     );
     await main.rope(["doctor", "--fix", "--json"]);

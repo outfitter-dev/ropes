@@ -29,7 +29,7 @@ test.each(["bytes", "source"])(
                     await Bun.write(
                       path.join(
                         root,
-                        change === "source" ? "cinch.toml" : "rope.toml"
+                        change === "source" ? "cinch.toml" : "ropes.toml"
                       ),
                       newer
                     );
@@ -42,7 +42,7 @@ test.each(["bytes", "source"])(
     };
     try {
       await mkdir(path.join(root, ".git"));
-      await Bun.write(path.join(root, "rope.toml"), before);
+      await Bun.write(path.join(root, "ropes.toml"), before);
       await Bun.write(path.join(root, "tsconfig.json"), "{}\n");
       const ran = await adoptRules(
         { cwd: root, paths: ["config"], yes: true },
@@ -53,7 +53,7 @@ test.each(["bytes", "source"])(
         error: "The policy changed during adoption. Run the command again.",
         ok: false,
       });
-      expect(await Bun.file(path.join(root, "rope.toml")).text()).toBe(
+      expect(await Bun.file(path.join(root, "ropes.toml")).text()).toBe(
         change === "source" ? before : newer
       );
       if (change === "source") {

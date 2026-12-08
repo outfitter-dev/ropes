@@ -50,7 +50,7 @@ rule:
   pattern: debugger
 ```
 
-Use this separate `rope.toml` for the local-rule example, with `own/index.ts` containing `debugger;`.
+Use this separate `ropes.toml` for the local-rule example, with `own/index.ts` containing `debugger;`.
 
 ```toml
 pilot = 0
@@ -68,7 +68,7 @@ enabled = true
 local = ["rules"]
 ```
 
-Run `rope check own/index.ts --json`. The finding carries `local/no-debugger`, and the plan traces its folder to `rope.toml`. This example needs the pinned ast-grep engine. The `config` pack and TypeScript preset supplied by Ropes appear in a separate explicit-adoption case in the proof, so a maintainer can inspect the policy added by that choice.
+Run `rope check own/index.ts --json`. The finding carries `local/no-debugger`, and the plan traces its folder to `ropes.toml`. This example needs the pinned ast-grep engine. The `config` pack and TypeScript preset supplied by Ropes appear in a separate explicit-adoption case in the proof, so a maintainer can inspect the policy added by that choice.
 
 ## Reproduce the proof
 

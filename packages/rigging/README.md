@@ -27,7 +27,7 @@ Rigging reads source files as data. Rule examples are checked for presence. The 
 
 ## Supported checks
 
-- Ast-grep YAML rules discovered through `sgconfig.yml` or `sgconfig.yaml` `ruleDirs`, Ropes `rope.toml` local rule directories, or Ropes shipped `pack.toml` directories. Valid and invalid examples are matched by rule ID within their declared test configuration or the shipped Ropes layout.
+- Ast-grep YAML rules discovered through `sgconfig.yml` or `sgconfig.yaml` `ruleDirs`, Ropes `ropes.toml` local rule directories, or Ropes shipped `pack.toml` directories. Valid and invalid examples are matched by rule ID within their declared test configuration or the shipped Ropes layout.
 - A diagnostic `message` on each discovered rule.
 - Reasons on native oxlint and TypeScript suppression comments in TypeScript and JavaScript, and rumdl-compatible directives in CommonMark HTML comments. Parsers distinguish source comments from string literals, code fences, and HTML attributes.
 

@@ -53,7 +53,7 @@ A repository that starts with many findings can set `<tool>/*` to advisory, see 
 
 Run `rope rules` or `rope rules list` to inspect each shipped pack's state and the repository's local rules. The report shows where a pack is relevant, whether the policy adopts it, and whether rules are enabled. An adopted pack whose files fall outside selection carries a note naming the policy and the selection to review.
 
-`rope rules adopt config` previews the policy edit. Add `--yes` to apply it, or combine `--yes --dry-run` to retain the preview. A repeat adoption produces no change. An existing rollout enabled only through path overrides keeps that scope when packs are adopted. If the active policy changes during planning, adoption stops so the saved edit can be reviewed before retrying. Adoption writes the active `rope.toml` and leaves the Git index untouched. A repository without a policy config is directed to `rope init` first.
+`rope rules adopt config` previews the policy edit. Add `--yes` to apply it, or combine `--yes --dry-run` to retain the preview. A repeat adoption produces no change. An existing rollout enabled only through path overrides keeps that scope when packs are adopted. If the active policy changes during planning, adoption stops so the saved edit can be reviewed before retrying. Adoption writes the active `ropes.toml` and leaves the Git index untouched. A repository without a policy config is directed to `rope init` first.
 
 ## Preview a shipped rewrite
 

@@ -33,13 +33,13 @@ const withTree = async <T>(
 
 test("from the repo root, the root is the directory with the config", async () => {
   await withTree(
-    { "repo/.git/": "", "repo/rope.toml": CONFIG },
+    { "repo/.git/": "", "repo/ropes.toml": CONFIG },
     async (base) => {
       const repo = path.join(base, "repo");
       expect(await discoverRoot(repo)).toEqual({
         ok: true,
         value: {
-          configFile: "rope.toml",
+          configFile: "ropes.toml",
           root: repo,
           startedIn: "",
           vcs: "git",
@@ -55,13 +55,13 @@ test("from a nested package, discovery walks up to the same root", async () => {
     {
       "repo/.git/": "",
       "repo/packages/app/src/": "",
-      "repo/rope.toml": CONFIG,
+      "repo/ropes.toml": CONFIG,
     },
     async (base) => {
       const repo = path.join(base, "repo");
       const found = await discoverRoot(path.join(repo, "packages/app/src"));
       expect(found.ok && found.value).toMatchObject({
-        configFile: "rope.toml",
+        configFile: "ropes.toml",
         root: repo,
         startedIn: "packages/app/src",
       });
@@ -74,16 +74,16 @@ test("a dangling supported policy does not hide the valid parent policy", async 
     {
       "repo/.git/": "",
       "repo/packages/app/": "",
-      "repo/rope.toml": CONFIG,
+      "repo/ropes.toml": CONFIG,
     },
     async (base) => {
       const repo = path.join(base, "repo");
       const nested = path.join(repo, "packages/app");
-      await symlink("missing-policy.toml", path.join(nested, "rope.toml"));
+      await symlink("missing-policy.toml", path.join(nested, "ropes.toml"));
       expect(await discoverRoot(nested)).toEqual({
         ok: true,
         value: {
-          configFile: "rope.toml",
+          configFile: "ropes.toml",
           root: repo,
           startedIn: "packages/app",
           vcs: "git",
@@ -100,12 +100,12 @@ test("a nested outfitter.toml without a [cinch] table does not hide the root con
       "repo/.git/": "",
       "repo/outfitter.toml": '[other]\nname = "root"\n',
       "repo/packages/app/outfitter.toml": '[other]\nname = "x"\n',
-      "repo/rope.toml": CONFIG,
+      "repo/ropes.toml": CONFIG,
     },
     async (base) => {
       const found = await discoverRoot(path.join(base, "repo/packages/app"));
       expect(found.ok && found.value).toMatchObject({
-        configFile: "rope.toml",
+        configFile: "ropes.toml",
         root: path.join(base, "repo"),
       });
     }
@@ -116,8 +116,8 @@ test("the nearest config sets the root, below the version-control boundary", asy
   await withTree(
     {
       "repo/.git/": "",
-      "repo/packages/app/rope.toml": CONFIG,
-      "repo/rope.toml": CONFIG,
+      "repo/packages/app/ropes.toml": CONFIG,
+      "repo/ropes.toml": CONFIG,
     },
     async (base) => {
       const repo = path.join(base, "repo");
@@ -143,7 +143,7 @@ test("with no config, the version-control boundary is the root", async () => {
 });
 
 test("a config above the version-control boundary is not read", async () => {
-  await withTree({ "repo/.git/": "", "rope.toml": CONFIG }, async (base) => {
+  await withTree({ "repo/.git/": "", "ropes.toml": CONFIG }, async (base) => {
     const found = await discoverRoot(path.join(base, "repo"));
     expect(found.ok && found.value).toMatchObject({
       configFile: null,
@@ -156,10 +156,10 @@ test("a linked git worktree, where .git is a file, is its own root", async () =>
   await withTree(
     {
       "repo/.git/": "",
-      "repo/rope.toml": CONFIG,
+      "repo/ropes.toml": CONFIG,
       "repo/worktrees/feature/.git": "gitdir: ../../.git/worktrees/feature\n",
       "repo/worktrees/feature/docs/": "",
-      "repo/worktrees/feature/rope.toml": CONFIG,
+      "repo/worktrees/feature/ropes.toml": CONFIG,
     },
     async (base) => {
       const tree = path.join(base, "repo/worktrees/feature");
@@ -178,7 +178,7 @@ test("a jj workspace is a root, colocated with git or not", async () => {
     {
       "colocated/.git/": "",
       "colocated/.jj/": "",
-      "colocated/rope.toml": CONFIG,
+      "colocated/ropes.toml": CONFIG,
       "plain/.jj/": "",
       "plain/src/": "",
     },

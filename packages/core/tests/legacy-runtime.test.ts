@@ -34,7 +34,7 @@ test.each(["cinch.toml", ".outfitter/configs"])(
     try {
       await mkdir(path.dirname(path.join(root, retired)), { recursive: true });
       await symlink(path.join(root, "absent-target"), path.join(root, retired));
-      await Bun.write(path.join(root, "rope.toml"), "pilot = 0\n");
+      await Bun.write(path.join(root, "ropes.toml"), "pilot = 0\n");
       const loaded = await loadConfig(root);
       expect(loaded).toMatchObject({
         error: { file: path.join(root, retired), kind: "legacy" },
@@ -69,13 +69,13 @@ test("all quality operations reject retired policy before applying defaults", as
     for (const result of operations) {
       expect(result).toMatchObject({ ok: false });
       expect(result.ok ? "" : result.error).toContain("cinch.toml");
-      expect(result.ok ? "" : result.error).toContain("rope.toml");
+      expect(result.ok ? "" : result.error).toContain("ropes.toml");
       expect(result.ok ? "" : result.error).not.toContain("not valid TOML");
     }
     expect(await Bun.file(path.join(root, "cinch.toml")).text()).toBe(
       "this is not valid TOML"
     );
-    expect(await Bun.file(path.join(root, "rope.toml")).exists()).toBe(false);
+    expect(await Bun.file(path.join(root, "ropes.toml")).exists()).toBe(false);
   } finally {
     await rm(root, { force: true, recursive: true });
   }
@@ -102,7 +102,7 @@ test("shared Cinch policy is detected without interpreting its settings", async 
     await mkdir(path.join(root, ".outfitter/other"), { recursive: true });
     const loaded = await loadConfig(root);
     expect(loaded.ok && loaded.value.file).toBeNull();
-    expect(ROPES_MANAGED_DIR).toBe(".ropes/configs");
+    expect(ROPES_MANAGED_DIR).toBe(".ropes/generated");
   } finally {
     await rm(root, { force: true, recursive: true });
   }
@@ -115,7 +115,7 @@ test("nested supported policy cannot hide a retired ancestor inside its checkout
     await mkdir(nested, { recursive: true });
     await mkdir(path.join(root, ".git"));
     await Bun.write(path.join(root, "cinch.toml"), "retired content");
-    await Bun.write(path.join(nested, "rope.toml"), "pilot = 0\n");
+    await Bun.write(path.join(nested, "ropes.toml"), "pilot = 0\n");
     const found = await discoverRoot(nested);
     expect(found).toMatchObject({
       error: {
@@ -143,13 +143,13 @@ test("public explain uses the parent policy through a dangling nested link", asy
     await mkdir(nested, { recursive: true });
     await fixtureGit(root, "init", "--quiet");
     await Bun.write(
-      path.join(root, "rope.toml"),
+      path.join(root, "ropes.toml"),
       'pilot = 0\ninclude = ["**/tsconfig.json"]\n[rules]\nenabled = true\npacks = ["config"]\n'
     );
     await Bun.write(path.join(nested, "tsconfig.json"), "{}\n");
     await symlink(
       path.join(nested, "missing-policy"),
-      path.join(nested, "rope.toml")
+      path.join(nested, "ropes.toml")
     );
     const ran = await runEntry(
       cli,
@@ -180,7 +180,7 @@ test("informational CLI and manual migration guidance leave retired config alone
     expect(migration.exitCode).toBe(2);
     expect(migration.stdout).toBe("");
     expect(migration.stderr).toContain("Manual migration required");
-    expect(migration.stderr).toContain(".ropes/configs");
+    expect(migration.stderr).toContain(".ropes/generated");
     const guidance = await previewMigration(
       path.join(root, "missing-directory")
     );
@@ -189,7 +189,7 @@ test("informational CLI and manual migration guidance leave retired config alone
     expect(await Bun.file(path.join(root, "cinch.toml")).text()).toBe(
       "retired content"
     );
-    expect(await Bun.file(path.join(root, "rope.toml")).exists()).toBe(false);
+    expect(await Bun.file(path.join(root, "ropes.toml")).exists()).toBe(false);
   } finally {
     await rm(root, { force: true, recursive: true });
   }

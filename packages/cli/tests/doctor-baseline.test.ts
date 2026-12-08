@@ -28,7 +28,7 @@ test("doctor names a loose record, and --fix lowers what the plan confirms", asy
   }
   await withFixture(async ({ main }) => {
     const join = (file: string) => path.join(main.root, file);
-    await Bun.write(join("rope.toml"), BASE);
+    await Bun.write(join("ropes.toml"), BASE);
     // One finding is fixed, one stays, and one recorded file is gone.
     await Bun.write(
       join(ADVISORY),
@@ -114,7 +114,7 @@ test("doctor keeps the record of a file a sparse checkout holds back", async () 
   await withFixture(async ({ main }) => {
     const join = (file: string) => path.join(main.root, file);
     const git = (...args: string[]) => fixtureGit(main.root, ...args);
-    await Bun.write(join("rope.toml"), BASE);
+    await Bun.write(join("ropes.toml"), BASE);
     await Bun.write(join(BLOCKING), "{}\n");
     const kept = record({ [BLOCKING]: { [KEY]: 1 } });
     await Bun.write(join(BASELINE_FILE), kept);

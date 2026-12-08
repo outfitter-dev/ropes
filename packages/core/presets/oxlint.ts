@@ -9,7 +9,7 @@ export default defineConfig({
     ...(core.ignorePatterns ?? []),
     "dist/**",
     "coverage/**",
-    ".ropes/configs/**",
+    ".ropes/generated/**",
   ],
   options: { typeAware: true },
   rules: {

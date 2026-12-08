@@ -15,6 +15,7 @@ import type { Entry } from "./git.ts";
 const hash = (bytes: Uint8Array): string =>
   createHash("sha256").update(bytes).digest("hex");
 const CONTEXT = new Set([
+  "ropes.toml",
   "rope.toml",
   "cinch.toml",
   "outfitter.toml",

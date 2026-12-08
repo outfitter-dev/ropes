@@ -181,7 +181,7 @@ export const compileRule = async (
         ok: false,
       };
     }
-    addLines("rope.toml", entry.file, entry.lines);
+    addLines("ropes.toml", entry.file, entry.lines);
   }
   const allowFiles = new Set<string>();
   const loaded = await Promise.all(

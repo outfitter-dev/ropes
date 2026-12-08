@@ -123,7 +123,7 @@ const replaceTomlFamily = (
 /**
  * Provides fail-closed `preset adopt` and `preset eject` for TypeScript
  * module configs. Any non-literal executable TypeScript is refused without
- * writing files, and `rope.toml` comments outside the moved table are preserved.
+ * writing files, and `ropes.toml` comments outside the moved table are preserved.
  */
 export const moduleRelocates = (options: ModuleRelocateOptions): Relocates => {
   const expectedImports = [options.generatedPath, options.presetPath];

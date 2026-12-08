@@ -53,7 +53,7 @@ const pathArb = tuple(segmentArb, segmentArb).map(
 
 const setting = (key: string, value: boolean): PolicyValue => ({
   key,
-  source: { file: "rope.toml", key, kind: "file" },
+  source: { file: "ropes.toml", key, kind: "file" },
   value,
 });
 
@@ -62,9 +62,9 @@ const configWith = (
   overrides: readonly ConfigOverride[] = []
 ): RopesConfig => ({
   ...DEFAULT_CONFIG,
-  file: "rope.toml",
+  file: "ropes.toml",
   include: {
-    source: { file: "rope.toml", key: "include", kind: "file" },
+    source: { file: "ropes.toml", key: "include", kind: "file" },
     value: ["**/*.ts"],
   },
   overrides,
@@ -119,7 +119,7 @@ test("override precedence follows last matching override wins", () => {
             {
               key: "lint.enabled",
               source: {
-                file: "rope.toml",
+                file: "ropes.toml",
                 key: `overrides[${index}].lint.enabled`,
                 kind: "file",
               },

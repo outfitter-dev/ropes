@@ -21,7 +21,7 @@ const check = (levels: string, rules: string[], overrides = "") =>
   withRepo(
     {
       ...BASE,
-      "rope.toml": `${CONFIG}[rules.enforcement]\n${levels}\n${overrides}`,
+      "ropes.toml": `${CONFIG}[rules.enforcement]\n${levels}\n${overrides}`,
     },
     { check: () => Promise.resolve(found(...rules)) },
     async ({ run }) => {

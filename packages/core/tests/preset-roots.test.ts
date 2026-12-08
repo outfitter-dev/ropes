@@ -13,7 +13,7 @@ import { installTools } from "./tool-packages.ts";
 const ON =
   "pilot = 0\n[markdown]\npreset = false\n[lint]\npreset = true\n[format]\npreset = true\n[typescript]\npreset = true\n";
 const ROOTS = ["oxlint.config.ts", "oxfmt.config.ts", "tsconfig.json"];
-const TS_PRESET = "./.ropes/configs/presets/tsconfig.json";
+const TS_PRESET = "./.ropes/generated/presets/tsconfig.json";
 
 const commands = createCommands({ adapters: adaptersFor });
 
@@ -22,7 +22,7 @@ beforeEach(async () => {
   root = await realpath(await mkdtemp(path.join(tmpdir(), "ropes-roots-")));
   await mkdir(path.join(root, ".git"));
   await installTools(root);
-  await Bun.write(path.join(root, "rope.toml"), ON);
+  await Bun.write(path.join(root, "ropes.toml"), ON);
   await Bun.write(
     path.join(root, "node_modules/ultracite/package.json"),
     JSON.stringify({ name: "ultracite", version: "8.1.1" })
@@ -112,7 +112,7 @@ test("an import in a comment, or of a type only, does not count", async () => {
   await doctor({ fix: true });
   await put(
     "oxlint.config.ts",
-    '// import preset from "./.ropes/configs/presets/oxlint.ts";\nimport type preset from "./.ropes/configs/presets/oxlint.ts";\nexport default {};\n'
+    '// import preset from "./.ropes/generated/presets/oxlint.ts";\nimport type preset from "./.ropes/generated/presets/oxlint.ts";\nexport default {};\n'
   );
   expect(await about("oxlint.config.ts")).toHaveLength(1);
 });
@@ -121,7 +121,7 @@ test("a bare module specifier cannot import the local preset", async () => {
   await doctor({ fix: true });
   await put(
     "oxlint.config.ts",
-    'import preset from ".ropes/configs/presets/oxlint.ts";\nexport default preset;\n'
+    'import preset from ".ropes/generated/presets/oxlint.ts";\nexport default preset;\n'
   );
   expect(await about("oxlint.config.ts")).toHaveLength(1);
 });
@@ -241,7 +241,7 @@ test("a tsconfig.json that cannot be read is a finding, not a rewrite", async ()
 });
 
 test("with the presets off, no root config is checked or written", async () => {
-  await put("rope.toml", "pilot = 0\n");
+  await put("ropes.toml", "pilot = 0\n");
   await doctor({ fix: true });
   const here = await Promise.all(
     ROOTS.map((file) => Bun.file(path.join(root, file)).exists())

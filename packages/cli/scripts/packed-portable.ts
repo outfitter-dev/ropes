@@ -31,7 +31,7 @@ rule:
 `
   );
   await repo.write(
-    "rope.toml",
+    "ropes.toml",
     `${BASE}[rules]\nenabled = true\nlocal = ["rules"]\n`
   );
   const local = await repo.check(["own/index.ts"], tools, 1);
@@ -47,21 +47,21 @@ rule:
     tools
   );
   assert.ok(explain.includes("rules.local"));
-  assert.ok(explain.includes("rope.toml"));
+  assert.ok(explain.includes("ropes.toml"));
 
   await repo.write("team/tsconfig.json", "{}\n");
-  await repo.write("rope.toml", BASE);
+  await repo.write("ropes.toml", BASE);
   const unadopted = await repo.explain(["team/tsconfig.json"], tools);
   assert.deepEqual(unadopted.batches, []);
   await repo.write(
-    "rope.toml",
+    "ropes.toml",
     `${BASE}[rules]\nenabled = true\npacks = ["config"]\n[typescript]\npreset = true\n`
   );
   const preset = await repo.explain([], tools);
   assert.ok(
     preset.paths.some(
       ({ path: file, layer }) =>
-        file === ".ropes/configs/presets/tsconfig.json" && layer === "preset"
+        file === ".ropes/generated/presets/tsconfig.json" && layer === "preset"
     )
   );
   assert.ok(
@@ -70,7 +70,7 @@ rule:
         ({ key, source }) =>
           key === "typescript.preset" &&
           source.kind === "file" &&
-          source.file === "rope.toml"
+          source.file === "ropes.toml"
       )
     )
   );
@@ -78,7 +78,7 @@ rule:
   assert.equal(adopted.steps[0]?.findings[0]?.rule, "config/tsconfig-extends");
   assert.deepEqual(
     adopted.plan.rules?.find(({ name }) => name === "config")?.named,
-    { file: "rope.toml", key: "rules.packs", kind: "file" }
+    { file: "ropes.toml", key: "rules.packs", kind: "file" }
   );
   const version = await repo.text(["--version"], tools);
   assert.ok(version.includes(path.join(repo.root, "node_modules")));

@@ -15,7 +15,7 @@ import { decodeResult, WireResultSchema } from "../src/contracts/wire.ts";
 import { installTools } from "./tool-packages.ts";
 
 const commands = createCommands({ adapters: adaptersFor });
-const KEPT = ".ropes/configs/presets/oxlint.ts";
+const KEPT = ".ropes/generated/presets/oxlint.ts";
 
 let root = "";
 const searched = Bun.env.PATH;
@@ -39,7 +39,7 @@ beforeEach(async () => {
   await mkdir(path.join(root, ".git"));
   await installTools(root);
   await Bun.write(
-    path.join(root, "rope.toml"),
+    path.join(root, "ropes.toml"),
     "pilot = 0\n[lint]\npreset = true\n[markdown]\npreset = false\n"
   );
   // A run through the package manager has this repository's own commands

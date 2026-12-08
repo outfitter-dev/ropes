@@ -23,13 +23,13 @@ git commit -m "chore: pin Ropes"
 ./node_modules/.bin/rope check README.md
 ```
 
-`init` previews `rope.toml` and its managed setup. `init --yes` applies the preview. When the setup needs repair, run `rope doctor --fix --dry-run` to preview the changes and `rope doctor --fix` to apply them. For a repository with retired policy files, follow the [manual migration guide](docs/config-migration.md).
+`init` previews `ropes.toml` and its managed setup. `init --yes` applies the preview. When the setup needs repair, run `rope doctor --fix --dry-run` to preview the changes and `rope doctor --fix` to apply them. For a repository with retired policy files, follow the [manual migration guide](docs/config-migration.md).
 
 The npm-installed `rope` launcher delegates to the checkout's explicitly pinned `@ropes/cli` dependency, and `rope --version` reports the selected version and entry path. The standalone executable runs its embedded version, pinned through mise, and reports `rope <version> (binary)`. See [installation selection](docs/launcher.md) for both routes and their failure handling.
 
 `rope explain` and `rope check` can compare an immutable cleanup candidate with its parent under an approved migration policy. See [staged cleanup](docs/cleanup.md) for the supported rule, scope and Git inputs.
 
-This repository checks and fixes itself through `rope`. Ropes reads `rope.toml` and keeps its managed files under `.ropes/configs/`. Legacy policy files stop repository checks with a message naming the replacement. The [cutover inventory](docs/cutover.md) records the compatibility choices.
+This repository checks and fixes itself through `rope`. Ropes reads `ropes.toml` and keeps its managed files under `.ropes/generated/`. Legacy policy files stop repository checks with a message naming the replacement. The [cutover inventory](docs/cutover.md) records the compatibility choices.
 
 `rope rules` lists the shipped packs and their state in this repository. Use `rope rules adopt [pack...]` to preview an adoption and add `--yes` to write it. The active policy file is the only file adoption changes.
 
@@ -59,7 +59,7 @@ Every command prints plain text that can be piped, or one JSON document with `--
 | --- | --- |
 | `explain`, `check`, `compare`, `doctor` | Nothing |
 | `fix` | The repository's own files: what the plan's engines fix |
-| `doctor --fix` | The presets and generated configs Ropes keeps under `.ropes/configs/`, a root config Ropes creates when there is none, and the `extends` line in one a person wrote. Where the repository keeps `.ropes/baseline.json`, also that record, which it only brings down |
+| `doctor --fix` | The presets and generated configs Ropes keeps under `.ropes/generated/`, a root config Ropes creates when there is none, and the `extends` line in one a person wrote. Where the repository keeps `.ropes/baseline.json`, also that record, which it only brings down |
 | `preset adopt`, `preset eject` | With `--yes`, a tool's settings, moved between its root config and its table in the Ropes config, and the generated config rewritten to match |
 | `rules adopt` | With `--yes`, the Ropes config, with the rule packs named under `[rules] packs` |
 | `rules baseline` | With `--yes`, `.ropes/baseline.json`, the [record of findings](docs/baseline.md) that do not block |
@@ -80,7 +80,7 @@ The `[install]` table can generate Bun's install config and report release-age d
 
 Run `rope migrate` for manual guidance when converting retired Cinch policy and generated files. The [migration guide](docs/config-migration.md) covers the file changes, verification, and recovery.
 
-Ropes reads `rope.toml`. It searches the current directory and its parents up to the checkout boundary, and the nearest policy sets the root. A linked Git worktree or jj workspace is its own checkout. With no policy, documented defaults apply. A policy file must state `pilot = 0`, and a missing or unknown marker stops the run. The format remains provisional. Retired `cinch.toml`, `[cinch]` tables, and `.outfitter/configs/` stop repository operations with exit 2 and manual migration guidance.
+Ropes reads `ropes.toml`. It searches the current directory and its parents up to the checkout boundary, and the nearest policy sets the root. A linked Git worktree or jj workspace is its own checkout. With no policy, documented defaults apply. A policy file must state `pilot = 0`, and a missing or unknown marker stops the run. The format remains provisional. Retired `cinch.toml`, `[cinch]` tables, and `.outfitter/configs/` stop repository operations with exit 2 and manual migration guidance.
 
 ```toml
 pilot = 0
@@ -111,11 +111,11 @@ enabled = false
 
 Overrides apply in file order. When more than one matches a path, the later one wins for each setting it states, and the plan names the override each value came from. A path that `exclude` matches, or that `include` does not, stays in the plan marked as skipped, with the setting that decided it. With no `include`, Ropes checks Markdown and TOML, and each kind of file a check that is switched on reads. A stated `include` is exact. See [selecting files](docs/selection.md).
 
-A table under `tools` is copied into the config Ropes generates for that tool, at `.ropes/configs/<tool>.<ext>`. That file extends the preset Ropes ships, and the tool's root config extends that file, so a rule is stated once, in the Ropes config, and plain `rumdl` or an editor sees it too. `rope doctor --fix` rewrites the generated file after the table changes. [The Markdown standard](docs/markdown-standard.md) has the details. Markdown is the first tool with a table.
+A table under `tools` is copied into the config Ropes generates for that tool, at `.ropes/generated/<tool>.<ext>`. That file extends the preset Ropes ships, and the tool's root config extends that file, so a rule is stated once, in the Ropes config, and plain `rumdl` or an editor sees it too. `rope doctor --fix` rewrites the generated file after the table changes. [The Markdown standard](docs/markdown-standard.md) has the details. Markdown is the first tool with a table.
 
 The `[editor]` table holds the facts editors and formatters share: indent, line endings, charset, line width. Ropes writes the whole root `.editorconfig` from it, and never overwrites one a person wrote. With `[editor] check = true`, the built-in text checker validates selected files that have no active formatter. See [editor settings](docs/editor-settings.md). A tool's own config that states one of these facts differently is a finding: see [shared facts](docs/shared-facts.md).
 
-This repository uses `rope.toml` and tracks its generated configuration under `.ropes/configs/`.
+This repository uses `ropes.toml` and tracks its generated configuration under `.ropes/generated/`.
 
 ## Layout
 
@@ -144,7 +144,7 @@ bun run rope --help
 bun run rope doctor
 ```
 
-`bun run check` runs the [workflow gate](docs/workflows.md), the [terminology guard](docs/terminology.md) for retired-name regressions, `rope check` on this repository, then the tests. `rope check` reads the root `rope.toml` for code linting, type checking and formatting. `bun run fix` is `rope fix`. The check needs the pinned rumdl, Lychee and Taplo on `PATH`. With mise activated in your shell it is. Otherwise run `mise exec -- bun run check`. Without them the step is incomplete and the check fails, which is the point: a check that could not run is not a pass.
+`bun run check` runs the [workflow gate](docs/workflows.md), the [terminology guard](docs/terminology.md) for retired-name regressions, `rope check` on this repository, then the tests. `rope check` reads the root `ropes.toml` for code linting, type checking and formatting. `bun run fix` is `rope fix`. The check needs the pinned rumdl, Lychee and Taplo on `PATH`. With mise activated in your shell it is. Otherwise run `mise exec -- bun run check`. Without them the step is incomplete and the check fails, which is the point: a check that could not run is not a pass.
 
 The pre-commit hook runs `rope fix` on the files you staged. It stages what it fixed and stops the commit when a finding is left, a type error included, or an engine could not run. It also stops, without fixing anything, when the Ropes setup needs repair, and says to run `rope doctor --fix`. It works on the file in your working tree, so a partly staged file is staged whole.
 

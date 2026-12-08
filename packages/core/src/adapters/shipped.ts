@@ -47,7 +47,7 @@ export interface ShippedOptions {
   readonly offers?: Pick<Proposal, "own" | "runs" | "signs" | "table">;
   /** Optional `preset adopt` / `preset eject` handlers. */
   readonly relocates?: Relocates;
-  /** Optional `[tools.<table>]` name in `rope.toml`. */
+  /** Optional `[tools.<table>]` name in `ropes.toml`. */
   readonly table?: string;
   /** Optional flat `max-lines` threshold configured via `[tools.<table>]`. */
   readonly maxLines?: Adapter["descriptor"]["maxLines"];

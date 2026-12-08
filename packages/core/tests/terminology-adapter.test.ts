@@ -45,7 +45,7 @@ test("[terminology] catches retired terms across .ts, .md, .toml, and tracked fi
       "docs/guide.md": "# Guide\n\nStill mentions oldbrand here.\n",
       "docs/history.md": "# History\n\nFormerly called oldbrand in 2024.\n",
       "notes/oldbrand-notes.txt": "clean body\n",
-      "rope.toml": [
+      "ropes.toml": [
         "pilot = 0",
         'include = ["**/*"]',
         "[markdown]",
@@ -54,7 +54,7 @@ test("[terminology] catches retired terms across .ts, .md, .toml, and tracked fi
         "[toml]",
         "enabled = false",
         "[terminology]",
-        'exclude_files = ["rope.toml"]',
+        'exclude_files = ["ropes.toml"]',
         "[[terminology.rules]]",
         'id = "retired-brand"',
         'term = "oldbrand"',
@@ -111,7 +111,7 @@ test("[terminology] catches retired terms across .ts, .md, .toml, and tracked fi
         'allowed file "docs/removed.md" does not exist'
       );
       expect(byPath.get("assets/logo.bin")).toBeUndefined();
-      expect(byPath.get("rope.toml")).toBeUndefined();
+      expect(byPath.get("ropes.toml")).toBeUndefined();
     }
   );
 });
@@ -120,7 +120,7 @@ test("[terminology] fails closed as incomplete on missing allow_files or invalid
   await initRepo(
     {
       "notes.txt": "hello\n",
-      "rope.toml": [
+      "ropes.toml": [
         "pilot = 0",
         'include = ["notes.txt"]',
         "[markdown]",
@@ -157,7 +157,7 @@ test("default scope with [terminology] scans dotfiles like .gitignore and retire
     {
       ".gitignore": "# retired legacytool cache\n.cache/\n",
       "legacytool.txt": "plain text\n",
-      "rope.toml": [
+      "ropes.toml": [
         "pilot = 0",
         "[terminology]",
         "enabled = true",

@@ -55,7 +55,7 @@ withEngine(
   async () => {
     const files = {
       [OLD]: JSON.stringify({ MD007: { indent: 2 } }),
-      "rope.toml": `pilot = 0\n${TABLE}`,
+      "ropes.toml": `pilot = 0\n${TABLE}`,
     };
     await inRoot(files, async (root) => {
       const request = { cwd: root, json: true, paths: [] };
@@ -73,7 +73,7 @@ withEngine(
   async () => {
     const files = {
       [OLD]: JSON.stringify({ "ul-indent": { indent: 4 } }),
-      "rope.toml": "pilot = 0\n[tools.rumdl.ul-indent]\nindent = 4\n",
+      "ropes.toml": "pilot = 0\n[tools.rumdl.ul-indent]\nindent = 4\n",
     };
     await inRoot(files, async (root) => {
       const done = await commands.init?.({
@@ -106,8 +106,8 @@ withEngine(
 const OFF = `pilot = 0\n[markdown]\npreset = false\n${TABLE}`;
 
 test("a table is read when an override switches its preset back on", async () => {
-  const config = `${OFF}[[overrides]]\npaths = [".ropes/configs/**", ${JSON.stringify(CONFIG_PATH)}]\n[overrides.markdown]\npreset = true\n`;
-  await inRoot({ "rope.toml": config }, async (root) => {
+  const config = `${OFF}[[overrides]]\npaths = [".ropes/generated/**", ${JSON.stringify(CONFIG_PATH)}]\n[overrides.markdown]\npreset = true\n`;
+  await inRoot({ "ropes.toml": config }, async (root) => {
     const ran = await commands.doctor?.({
       cwd: root,
       fix: true,
@@ -122,8 +122,8 @@ test("a table is read when an override switches its preset back on", async () =>
 });
 
 test("a table is unread when an override switches every reader off", async () => {
-  const config = `pilot = 0\n${TABLE}[[overrides]]\npaths = [".ropes/configs/**", ${JSON.stringify(CONFIG_PATH)}]\n[overrides.markdown]\npreset = false\n`;
-  await inRoot({ "rope.toml": config }, async (root) => {
+  const config = `pilot = 0\n${TABLE}[[overrides]]\npaths = [".ropes/generated/**", ${JSON.stringify(CONFIG_PATH)}]\n[overrides.markdown]\npreset = false\n`;
+  await inRoot({ "ropes.toml": config }, async (root) => {
     const ran = await commands.check?.({ cwd: root, json: true, paths: [] });
     expect(ran?.exitCode).toBe(2);
     expect(ran?.error).toContain("tools.rumdl: nothing reads this table");

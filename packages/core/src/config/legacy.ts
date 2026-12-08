@@ -34,7 +34,18 @@ export const legacyConfig = async (
         file,
         kind: "legacy",
         replacement:
-          "Move its policy to rope.toml and remove cinch.toml before running rope.",
+          "Move its policy to ropes.toml and remove cinch.toml before running rope.",
+      };
+    }
+    file = path.join(root, "rope.toml");
+    if (await pathPresent(file)) {
+      const hasRopes = await pathPresent(path.join(root, "ropes.toml"));
+      return {
+        file,
+        kind: "legacy",
+        replacement: hasRopes
+          ? "Conflicting rope.toml and ropes.toml found. Merge any remaining settings into ropes.toml and remove rope.toml before running rope."
+          : "Rename rope.toml to ropes.toml (and update any TOML schema binding) before running rope.",
       };
     }
     file = path.join(root, ".outfitter/configs");
@@ -43,7 +54,7 @@ export const legacyConfig = async (
         file,
         kind: "legacy",
         replacement:
-          "Regenerate managed files under .ropes/configs, update root tool references, and remove .outfitter/configs before running rope.",
+          "Regenerate managed files under .ropes/generated, update root tool references, and remove .outfitter/configs before running rope.",
       };
     }
     file = path.join(root, "outfitter.toml");
@@ -56,7 +67,7 @@ export const legacyConfig = async (
           file,
           kind: "legacy",
           replacement:
-            "Move the [cinch] policy to rope.toml and remove that table. Keep unrelated shared tables in outfitter.toml.",
+            "Move the [cinch] policy to ropes.toml and remove that table. Keep unrelated shared tables in outfitter.toml.",
         }
       : null;
   } catch (error) {

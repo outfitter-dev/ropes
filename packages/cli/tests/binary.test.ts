@@ -57,8 +57,8 @@ test("standalone rope previews and initializes a fresh repository without Bun", 
   const preview = await proof.run(["init", "--json"], root);
   expect(preview.exitCode).toBe(0);
   const report = FixReportSchema.parse(JSON.parse(preview.stdout));
-  expect(report.changed).toContain("rope.toml");
-  expect(report.changed).toContain(".ropes/configs/presets/rumdl.toml");
+  expect(report.changed).toContain("ropes.toml");
+  expect(report.changed).toContain(".ropes/generated/presets/rumdl.toml");
   expect(report.dryRun).toBe(true);
   expect(
     await proof.run(["init", "--yes", "--dry-run", "--json"], root)
@@ -71,7 +71,7 @@ test("standalone rope previews and initializes a fresh repository without Bun", 
   expect(applied.changed).toEqual(report.changed);
   expect(applied.diff).toBe(report.diff);
   const kept = await Bun.file(
-    path.join(root, ".ropes/configs/presets/rumdl.toml")
+    path.join(root, ".ropes/generated/presets/rumdl.toml")
   ).text();
   expect(
     kept.endsWith(
@@ -91,12 +91,12 @@ test("standalone rope previews and initializes a fresh repository without Bun", 
   const conflict = await proof.run(["init", "--yes", "--json"], root);
   expect(conflict.exitCode).toBe(2);
   expect(conflict.stderr).toContain("cinch.toml");
-  expect(conflict.stderr).toContain("rope.toml");
-  await rm(path.join(root, "rope.toml"));
+  expect(conflict.stderr).toContain("ropes.toml");
+  await rm(path.join(root, "ropes.toml"));
   const legacy = await proof.run(["init", "--yes", "--json"], root);
   expect(legacy.exitCode).toBe(2);
-  expect(legacy.stderr).toContain("Move its policy to rope.toml");
-  expect(await Bun.file(path.join(root, "rope.toml")).exists()).toBe(false);
+  expect(legacy.stderr).toContain("Move its policy to ropes.toml");
+  expect(await Bun.file(path.join(root, "ropes.toml")).exists()).toBe(false);
 });
 
 test("standalone rope matches package plans, results and doctor without writes or Bun", async () => {
@@ -188,7 +188,7 @@ test("rope keeps its shipped preset when the external engine is unavailable", as
   );
   expect(repaired.exitCode).toBe(2);
   const kept = await Bun.file(
-    path.join(root, ".ropes/configs/presets/rumdl.toml")
+    path.join(root, ".ropes/generated/presets/rumdl.toml")
   ).text();
   expect(
     kept.endsWith(
@@ -236,7 +236,7 @@ test("rope carries its shipped rules with no Bun in reach", async () => {
   }
   const root = await proof.fixture("rules");
   await Bun.write(
-    path.join(root, "rope.toml"),
+    path.join(root, "ropes.toml"),
     'pilot = 0\ninclude = ["**/*.json"]\n[rules]\nenabled = true\npacks = ["config"]\n'
   );
   await Bun.write(path.join(root, "tsconfig.json"), "{}\n");

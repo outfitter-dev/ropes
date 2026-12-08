@@ -14,13 +14,13 @@ import { installTools } from "../../core/tests/tool-packages.ts";
 import manifest from "../package.json" with { type: "json" };
 
 const ROPE = new URL(manifest.bin.rope, new URL("../", import.meta.url));
-const NEXT = ".ropes/configs";
+const NEXT = ".ropes/generated";
 
 for (const source of ["cinch.toml", "outfitter.toml"]) {
   proof(
     `manual guidance preserves the retired ${source} and every authored file`,
     async ({ main }) => {
-      await rm(path.join(main.root, "rope.toml"));
+      await rm(path.join(main.root, "ropes.toml"));
       const standalone =
         'pilot = 0\nexclude = [".ropes/**"]\n[[overrides]]\npaths = [".outfitter/configs/**"]\n[overrides.toml]\nenabled = false\n';
       const original =
@@ -59,7 +59,7 @@ proof(
   "a supported Ropes config places enabled presets and root references in the Ropes layout",
   async ({ main }) => {
     await Bun.write(
-      path.join(main.root, "rope.toml"),
+      path.join(main.root, "ropes.toml"),
       "pilot = 0\n[lint]\npreset = true\n[format]\npreset = true\n[typescript]\npreset = true\n"
     );
     await installTools(main.root);
@@ -96,7 +96,7 @@ proof(
       "pilot = 0",
       'pilot = 0\nexclude = ["ignored/**"]'
     );
-    await Bun.write(path.join(main.root, "rope.toml"), config);
+    await Bun.write(path.join(main.root, "ropes.toml"), config);
     await Bun.write(
       path.join(main.root, "ignored/notes.md"),
       "# Ignored\n\nText.\n"
@@ -127,7 +127,7 @@ proof(
 );
 
 proof(
-  "shared retired policy is refused beside rope.toml without altering unrelated tables",
+  "shared retired policy is refused beside ropes.toml without altering unrelated tables",
   async ({ main }) => {
     const original = "[another]\nenabled = true\n\n[cinch]\npilot = 0\n";
     await Bun.write(path.join(main.root, "outfitter.toml"), original);
@@ -136,7 +136,7 @@ proof(
     expect(checked.exitCode).toBe(2);
     expect(checked.stderr).toContain("[cinch]");
     expect(checked.stderr).toContain("docs/config-migration.md");
-    expect(checked.stderr).toContain("rope.toml");
+    expect(checked.stderr).toContain("ropes.toml");
     const migration = await runEntry(ROPE, ["migrate", "--json"], main.root);
     expect(migration.exitCode).toBe(2);
     expect(migration.stdout).toBe("");

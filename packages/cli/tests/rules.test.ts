@@ -31,7 +31,7 @@ test("rope previews and adopts packs in the active policy without changing the i
   );
   const run = (...args: readonly string[]) => runEntry(cli, args, root);
   try {
-    await Bun.write(path.join(root, "rope.toml"), policy);
+    await Bun.write(path.join(root, "ropes.toml"), policy);
     await Bun.write(path.join(root, "team/tsconfig.json"), "{}\n");
     await fixtureGit(root, "init", "--quiet");
     await fixtureGit(root, "add", ".");
@@ -58,7 +58,7 @@ test("rope previews and adopts packs in the active policy without changing the i
     expect(preview.exitCode).toBe(0);
     const proposed = RulesAdoptReportSchema.parse(JSON.parse(preview.stdout));
     expect(proposed.adopted).toEqual(["config"]);
-    expect(proposed.changed).toEqual(["rope.toml"]);
+    expect(proposed.changed).toEqual(["ropes.toml"]);
     expect(proposed.written).toBe(false);
     const dry = await run(
       "rules",
@@ -79,7 +79,7 @@ test("rope previews and adopts packs in the active policy without changing the i
     const after = await checkout.files();
     expect(
       Object.keys(after).filter((file) => after[file] !== before[file])
-    ).toEqual(["rope.toml"]);
+    ).toEqual(["ropes.toml"]);
     const repeat = await run("rules", "adopt", "config", "--yes", "--json");
     expect(repeat.exitCode).toBe(0);
     expect(
@@ -95,7 +95,7 @@ test("rope previews and adopts packs in the active policy without changing the i
     expect(await readFile(path.join(root, ".git/index"))).toEqual(index);
 
     await Bun.write(
-      path.join(root, "rope.toml"),
+      path.join(root, "ropes.toml"),
       policy.replace('include = ["**/tsconfig.json"]', 'include = ["**/*.md"]')
     );
     const unreachable = await run("rules", "adopt", "config", "--json");
@@ -110,7 +110,7 @@ test("rope previews and adopts packs in the active policy without changing the i
       RulesReportSchema.parse(JSON.parse(excluded.stdout)).notes.join("\n")
     ).toContain("leaves out");
 
-    await rm(path.join(root, "rope.toml"));
+    await rm(path.join(root, "ropes.toml"));
     const missing = await run("rules", "adopt", "config", "--yes", "--json");
     expect(missing.exitCode).toBe(2);
     expect(missing.stderr).toContain("rope init");
@@ -121,7 +121,7 @@ test("rope previews and adopts packs in the active policy without changing the i
     expect(legacy.stdout).toBe("");
     expect(legacy.stderr).toContain("uses retired policy configuration");
     expect(await Bun.file(path.join(root, "cinch.toml")).text()).toBe(policy);
-    expect(await Bun.file(path.join(root, "rope.toml")).exists()).toBe(false);
+    expect(await Bun.file(path.join(root, "ropes.toml")).exists()).toBe(false);
   } finally {
     await rm(root, { force: true, recursive: true });
   }
@@ -141,7 +141,7 @@ test("an adopted pack is checked through rope", async () => {
     await mkdtemp(path.join(tmpdir(), "rope-rules-check-"))
   );
   try {
-    await Bun.write(path.join(root, "rope.toml"), policy);
+    await Bun.write(path.join(root, "ropes.toml"), policy);
     await Bun.write(path.join(root, "team/tsconfig.json"), "{}\n");
     await Bun.write(
       path.join(root, "mise.toml"),

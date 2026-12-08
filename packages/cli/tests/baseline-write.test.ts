@@ -27,7 +27,7 @@ test("rules baseline writes the record, and afterwards only lowers it", async ()
   await withFixture(async ({ main }) => {
     const join = (file: string) => path.join(main.root, file);
     await Bun.write(join(ADVISORY), "{}\n");
-    await Bun.write(join("rope.toml"), BASE);
+    await Bun.write(join("ropes.toml"), BASE);
     const run = (...args: string[]) => runEntry(ROPE, args, main.root);
     const before = await main.files();
 
@@ -104,7 +104,7 @@ test("rules baseline writes the record, and afterwards only lowers it", async ()
     // A rule waiting on a deadline is advisory, and its record stays.
     const kept = await Bun.file(join(BASELINE_FILE)).text();
     await Bun.write(
-      join("rope.toml"),
+      join("ropes.toml"),
       `${BASE}\n[rules.enforcement]\n"${RULE}" = "2099-01-01"\n`
     );
     const waiting = await run("rules", "baseline", "--yes", "--json");
@@ -124,14 +124,14 @@ test("rules baseline writes the record, and afterwards only lowers it", async ()
     // A file a delegate owns is never written either.
     await rm(join(BASELINE_FILE));
     await Bun.write(
-      join("rope.toml"),
+      join("ropes.toml"),
       `${BASE}\n[delegates.other]\npaths = ["vendor/**"]\nconfig = ["${BASELINE_FILE}"]\n`
     );
     const owned = await run("rules", "baseline", "--yes");
     expect(owned.exitCode).toBe(2);
     expect(owned.stderr).toContain("so Ropes cannot write it");
     expect(await Bun.file(join(BASELINE_FILE)).exists()).toBe(false);
-    await Bun.write(join("rope.toml"), BASE);
+    await Bun.write(join("ropes.toml"), BASE);
 
     const adopt = await run("rules", "adopt", "--accept-new");
     expect(adopt.exitCode).toBe(2);

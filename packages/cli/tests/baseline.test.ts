@@ -42,7 +42,7 @@ test("recorded findings do not block, and a finding outside the record does", as
   await withFixture(async ({ main }) => {
     const join = (file: string) => path.join(main.root, file);
     await Promise.all(PATHS.map((file) => Bun.write(join(file), "{}\n")));
-    await Bun.write(join("rope.toml"), BASE);
+    await Bun.write(join("ropes.toml"), BASE);
     const check = (...flags: string[]) =>
       runEntry(ROPE, ["check", ...PATHS, ...flags], main.root);
     const unrecorded = await check();

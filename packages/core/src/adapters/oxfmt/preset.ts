@@ -12,13 +12,13 @@ import { shippedPreset } from "../shipped.ts";
 /** The copy of the preset as this Ropes ships it. */
 export const PRESET_PATH = `${ROPES_MANAGED_DIR}/presets/oxfmt.ts`;
 
-/** The config generated from `[tools.oxfmt]` in `rope.toml`. */
+/** The config generated from `[tools.oxfmt]` in `ropes.toml`. */
 export const GENERATED_PATH = `${ROPES_MANAGED_DIR}/oxfmt.ts`;
 
 /** The tool's own config, which builds on the generated layer. */
 export const ROOT_PATH = "oxfmt.config.ts";
 
-/** The table under `[tools.*]` in `rope.toml` projected to `GENERATED_PATH`. */
+/** The table under `[tools.*]` in `ropes.toml` projected to `GENERATED_PATH`. */
 export const OXFMT_TABLE = "oxfmt";
 
 const PRESET_IMPORT = "./presets/oxfmt.ts";
@@ -51,7 +51,7 @@ export const CONFIG_FILES = [
 /**
  * The shared formatter config. It builds on Ultracite, so a repository that
  * keeps it needs Ultracite and the formatter installed. `[tools.oxfmt]`
- * projects to `.ropes/configs/oxfmt.ts`, which spreads the shipped preset,
+ * projects to `.ropes/generated/oxfmt.ts`, which spreads the shipped preset,
  * and the root `oxfmt.config.ts` spreads the generated file.
  */
 export const oxfmtPreset = (

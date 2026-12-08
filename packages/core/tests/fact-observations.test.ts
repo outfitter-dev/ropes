@@ -68,7 +68,7 @@ test("shared config drift is reported once without losing per-file evidence", ()
     {
       reporters: [],
       stated: [
-        { ...fact, file: "rope.toml", key: "editor.line_width", value: 100 },
+        { ...fact, file: "ropes.toml", key: "editor.line_width", value: 100 },
       ],
     },
     observations

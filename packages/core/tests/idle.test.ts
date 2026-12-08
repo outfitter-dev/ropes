@@ -8,7 +8,7 @@ import { describeIdle } from "../src/render/idle.ts";
 import { describeFake } from "./fake-adapter.ts";
 
 const file = (key: string): Provenance => ({
-  file: "rope.toml",
+  file: "ropes.toml",
   key,
   kind: "file",
 });
@@ -29,7 +29,7 @@ const descriptors = [markdown, lint, text];
 const present = ["README.md", "src/a.ts", "src/b.ts"];
 const lintOn: RopesConfig = {
   ...DEFAULT_CONFIG,
-  file: "rope.toml",
+  file: "ropes.toml",
   settings: [
     ...DEFAULT_CONFIG.settings,
     { key: "lint.enabled", source: file("lint.enabled"), value: true },
@@ -58,7 +58,7 @@ test("a check the config switches on is idle when include leaves out its files",
     },
   ]);
   expect(describeIdle(found[0] ?? fail())).toBe(
-    "`lint.enabled` is on, and fake-lint has no file to check: `include` in rope.toml leaves out all 2 files it reads, such as src/a.ts. Add them to `include` or remove `include` to cover every file the checks that are on read."
+    "`lint.enabled` is on, and fake-lint has no file to check: `include` in ropes.toml leaves out all 2 files it reads, such as src/a.ts. Add them to `include` or remove `include` to cover every file the checks that are on read."
   );
 });
 
@@ -89,7 +89,7 @@ test("both filters are named when each leaves the file out", () => {
     "exclude",
   ]);
   expect(describeIdle(found ?? fail())).toBe(
-    "`lint.enabled` is on, and fake-lint has no file to check: `include` in rope.toml and `exclude` in rope.toml between them leave out the one file it reads, such as src/a.ts. Add it to `include` or remove `include`, and take it out of `exclude` to run it."
+    "`lint.enabled` is on, and fake-lint has no file to check: `include` in ropes.toml and `exclude` in ropes.toml between them leave out the one file it reads, such as src/a.ts. Add it to `include` or remove `include`, and take it out of `exclude` to run it."
   );
 });
 
@@ -100,7 +100,7 @@ test("a file delegated for another kind of work still counts", () => {
       {
         domains: ["format"],
         paths: ["src/**"],
-        source: { file: "rope.toml", key: "delegates.other", kind: "file" },
+        source: { file: "ropes.toml", key: "delegates.other", kind: "file" },
         tool: "other",
       },
     ],
@@ -144,7 +144,7 @@ test("an override that reaches no file of the kind does not make a default check
   expect(
     idle({
       ...DEFAULT_CONFIG,
-      file: "rope.toml",
+      file: "ropes.toml",
       include: { source: file("include"), value: ["**/*.ts"] },
       overrides: [
         {

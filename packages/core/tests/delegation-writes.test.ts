@@ -14,7 +14,7 @@ import { fakeAdapter } from "./fake-adapter.ts";
 import { BASE, withRepo } from "./repo-bench.ts";
 
 const TEXT =
-  'pilot = 0\ninclude = ["**/*"]\n[editor]\nindent_size = 2\n[delegates.other]\npaths = ["src/**"]\nconfig = [".editorconfig", ".other.toml", "rope.toml"]\n';
+  'pilot = 0\ninclude = ["**/*"]\n[editor]\nindent_size = 2\n[delegates.other]\npaths = ["src/**"]\nconfig = [".editorconfig", ".other.toml", "ropes.toml"]\n';
 const OWN = "root = true\n[*]\nindent_size = 8\n";
 
 test("all setup and content write modes preserve delegated authored configs", async () => {
@@ -23,7 +23,7 @@ test("all setup and content write modes preserve delegated authored configs", as
       ...BASE,
       ".editorconfig": OWN,
       ".other.toml": "authored = true\n",
-      "rope.toml": TEXT,
+      "ropes.toml": TEXT,
     },
     {},
     async ({ root }) => {
@@ -45,7 +45,7 @@ test("all setup and content write modes preserve delegated authored configs", as
       const init = await runRopesInit({ cwd: root, yes: true }, deps);
       expect(init.ok).toBe(true);
       const fixed = await runFix(
-        { cwd: root, paths: [".editorconfig", ".other.toml", "rope.toml"] },
+        { cwd: root, paths: [".editorconfig", ".other.toml", "ropes.toml"] },
         deps
       );
       expect(fixed.ok).toBe(true);
@@ -54,7 +54,7 @@ test("all setup and content write modes preserve delegated authored configs", as
       expect(await Bun.file(path.join(root, ".other.toml")).text()).toBe(
         "authored = true\n"
       );
-      expect(await Bun.file(path.join(root, "rope.toml")).text()).toBe(TEXT);
+      expect(await Bun.file(path.join(root, "ropes.toml")).text()).toBe(TEXT);
     }
   );
 });
@@ -62,7 +62,7 @@ test("all setup and content write modes preserve delegated authored configs", as
 for (const action of ["adopt", "eject"]) {
   test(`preset ${action} refuses a multi-file move that includes a protected config`, async () => {
     await withRepo(
-      { ...BASE, ".editorconfig": OWN, "rope.toml": TEXT },
+      { ...BASE, ".editorconfig": OWN, "ropes.toml": TEXT },
       {},
       async ({ root }) => {
         const result = await runRopesPreset(
@@ -77,28 +77,30 @@ for (const action of ["adopt", "eject"]) {
         expect(await Bun.file(path.join(root, ".editorconfig")).text()).toBe(
           OWN
         );
-        expect(await Bun.file(path.join(root, "rope.toml")).text()).toBe(TEXT);
+        expect(await Bun.file(path.join(root, "ropes.toml")).text()).toBe(TEXT);
       }
     );
   });
 }
 
 test("rules adoption never edits a protected policy file", async () => {
-  await withRepo({ ...BASE, "rope.toml": TEXT }, {}, async ({ root }) => {
+  await withRepo({ ...BASE, "ropes.toml": TEXT }, {}, async ({ root }) => {
     const result = await adoptRules(
       { cwd: root, paths: [], yes: true },
       { adapters: () => [] }
     );
     expect(result).toMatchObject({ ok: false });
     if (!result.ok) {
-      expect(result.error).toContain("protected by rope.toml: delegates.other");
+      expect(result.error).toContain(
+        "protected by ropes.toml: delegates.other"
+      );
     }
-    expect(await Bun.file(path.join(root, "rope.toml")).text()).toBe(TEXT);
+    expect(await Bun.file(path.join(root, "ropes.toml")).text()).toBe(TEXT);
   });
 });
 
 test("legacy migration discovery never offers to retire a protected config outside the selected paths", async () => {
-  await withRepo({ ...BASE, "rope.toml": TEXT }, {}, async ({ root }) => {
+  await withRepo({ ...BASE, "ropes.toml": TEXT }, {}, async ({ root }) => {
     const adapter = managedAdapter({
       enabledBy: "markdown.enabled",
       files: [

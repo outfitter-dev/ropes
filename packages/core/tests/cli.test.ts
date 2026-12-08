@@ -93,7 +93,7 @@ test("init shows the change and writes nothing", async () => {
     const report = await runEntry(cli, ["init", "--json"], root);
     expect(report.exitCode).toBe(0);
     expect(FixReportSchema.parse(JSON.parse(report.stdout)).dryRun).toBe(true);
-    expect(await Bun.file(path.join(root, "rope.toml")).exists()).toBe(false);
+    expect(await Bun.file(path.join(root, "ropes.toml")).exists()).toBe(false);
   } finally {
     await rm(root, { force: true, recursive: true });
   }

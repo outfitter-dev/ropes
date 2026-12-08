@@ -48,7 +48,7 @@ const resolveRuleFile = async (
 
 /**
  * Runs a deterministic syntax-tree codemod in `dry-run`, `apply`, or `audit`
- * mode over repository-scoped paths, respecting `exclude` globs from `rope.toml`.
+ * mode over repository-scoped paths, respecting `exclude` globs from `ropes.toml`.
  */
 export const runCodemod = async (
   request: CodemodRequest,

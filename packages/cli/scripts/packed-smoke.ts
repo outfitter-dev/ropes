@@ -116,10 +116,10 @@ export const smoke = async (
     path.join(consumer, "README.md"),
     "# Packed consumer\n\nText.\n"
   );
-  const config = path.join(consumer, "rope.toml");
+  const config = path.join(consumer, "ropes.toml");
   const managed = path.join(consumer, ".ropes");
   const preview = await run([executable, "init", "--json"], consumer);
-  assert.ok(preview.includes(".ropes/configs/"));
+  assert.ok(preview.includes(".ropes/generated/"));
   assert.equal(await Bun.file(config).exists(), false);
   const index = Bun.file(path.join(consumer, ".git/index"));
   const before = await index.bytes();
@@ -140,7 +140,7 @@ export const smoke = async (
   const presets = await run([executable, "preset", "--json"], consumer, {
     exitCode: 1,
   });
-  assert.ok(presets.includes(".ropes/configs/presets/rumdl.toml"));
+  assert.ok(presets.includes(".ropes/generated/presets/rumdl.toml"));
   await Bun.write(
     path.join(consumer, "explain.ts"),
     `
@@ -184,7 +184,7 @@ console.log(wire);
     );
   }
   const configSchema = await run([executable, "schema", "config"], consumer);
-  if (!configSchema.includes('"title": "rope.toml"')) {
+  if (!configSchema.includes('"title": "ropes.toml"')) {
     throw new Error("Packed rope did not emit the Ropes config schema");
   }
   const rule = await run(
@@ -206,11 +206,11 @@ console.log(wire);
   );
   const adoption = RulesAdoptReportSchema.parse(JSON.parse(rulesPreview));
   assert.deepEqual(adoption.adopted, ["config"]);
-  assert.deepEqual(adoption.changed, ["rope.toml"]);
+  assert.deepEqual(adoption.changed, ["ropes.toml"]);
   assert.ok(adoption.diff.includes('+packs = ["config"]'));
   assert.equal(adoption.written, false);
   assert.equal(
-    await Bun.file(path.join(consumer, "rope.toml")).text(),
+    await Bun.file(path.join(consumer, "ropes.toml")).text(),
     "pilot = 0\n"
   );
   await proveConsumer(consumer);

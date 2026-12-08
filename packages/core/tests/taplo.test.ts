@@ -10,7 +10,8 @@ import {
 } from "../src/adapters/taplo/adapter.ts";
 import { checkOne, fixOne } from "./one-file.ts";
 
-const SCHEMA = new URL("../schemas/rope.schema.json", import.meta.url).pathname;
+const SCHEMA = new URL("../schemas/ropes.schema.json", import.meta.url)
+  .pathname;
 
 const installed = Bun.which("taplo") !== null;
 /** A real-engine test. It says so when the engine is not there to run it. */
@@ -87,10 +88,10 @@ withEngine("TOML that does not parse is a finding at its place", async () => {
 
 withEngine("a config the schema refuses is a schema finding", async () => {
   const files = {
-    ".taplo.toml": `[[rule]]\ninclude = ["rope.toml"]\n\n[rule.schema]\npath = ${JSON.stringify(SCHEMA)}\n`,
-    "rope.toml": "pilot = 0\nnope = 1\n",
+    ".taplo.toml": `[[rule]]\ninclude = ["ropes.toml"]\n\n[rule.schema]\npath = ${JSON.stringify(SCHEMA)}\n`,
+    "ropes.toml": "pilot = 0\nnope = 1\n",
   };
-  const outcome = await checked(files, "rope.toml");
+  const outcome = await checked(files, "ropes.toml");
   expect(outcome.status).toBe("findings");
   expect(new Set(outcome.findings.map((finding) => finding.rule))).toEqual(
     new Set(["schema"])

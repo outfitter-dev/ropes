@@ -38,7 +38,7 @@ test("links are independently enabled and their override provenance is visible",
       overrides: [{ markdown: { links: false }, paths: ["vendor/**"] }],
       pilot: 0,
     },
-    { file: "rope.toml", prefix: "" }
+    { file: "ropes.toml", prefix: "" }
   );
   expect(parsed.ok).toBe(true);
   if (!parsed.ok) {
@@ -52,7 +52,7 @@ test("links are independently enabled and their override provenance is visible",
   ).toEqual({
     key: "markdown.links",
     source: {
-      file: "rope.toml",
+      file: "ropes.toml",
       key: "overrides.0.markdown.links",
       kind: "file",
     },

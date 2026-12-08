@@ -1,8 +1,8 @@
 # Presets
 
-Use `rope preset` to inspect preset files in a configured repository, or `rope preset list <name>` to inspect one preset. `rope preset add <name>` writes a selected active preset, and `rope preset update [name]` refreshes stale or missing files. Each operation accepts at most one preset name, and `add`, `adopt`, and `eject` require one. Add `--dry-run` to preview these writes. `rope preset adopt <name>` and `rope preset eject <name>` preview moving authored settings into `rope.toml` or back into the tool’s root config. Apply either move with `--yes`. A repository with no policy starts with `rope init`. Legacy Cinch policy and managed paths stop the run with exit 2. Complete the manual cutover before using these commands. See [the cutover guide](config-migration.md).
+Use `rope preset` to inspect preset files in a configured repository, or `rope preset list <name>` to inspect one preset. `rope preset add <name>` writes a selected active preset, and `rope preset update [name]` refreshes stale or missing files. Each operation accepts at most one preset name, and `add`, `adopt`, and `eject` require one. Add `--dry-run` to preview these writes. `rope preset adopt <name>` and `rope preset eject <name>` preview moving authored settings into `ropes.toml` or back into the tool’s root config. Apply either move with `--yes`. A repository with no policy starts with `rope init`. Legacy Cinch policy and managed paths stop the run with exit 2. Complete the manual cutover before using these commands. See [the cutover guide](config-migration.md).
 
-A preset is a shared config that Ropes ships and keeps in a repository under `.ropes/configs/presets/`. The Markdown preset also has a generated layer at `.ropes/configs/rumdl.toml`, filled from `[tools.rumdl]` in `rope.toml`, and a root `.rumdl.toml` that extends it. TypeScript root configs extend their presets directly. All of these files are committed, so the native tools can read them without Ropes installed. Put repository policy in `rope.toml` and leave managed copies to `rope doctor --fix`.
+A preset is a shared config that Ropes ships and keeps in a repository under `.ropes/generated/presets/`. The Markdown preset also has a generated layer at `.ropes/generated/rumdl.toml`, filled from `[tools.rumdl]` in `ropes.toml`, and a root `.rumdl.toml` that extends it. TypeScript root configs extend their presets directly. All of these files are committed, so the native tools can read them without Ropes installed. Put repository policy in `ropes.toml` and leave managed copies to `rope doctor --fix`.
 
 The first preset is `markdown`. See [markdown-standard.md](markdown-standard.md) for what it sets.
 
@@ -12,7 +12,7 @@ The first preset is `markdown`. See [markdown-standard.md](markdown-standard.md)
 rope init
 ```
 
-This is a dry run. It prints what Ropes would write and writes nothing. With no Ropes config it proposes a starting `rope.toml`. It then proposes every preset that is switched on. A config that is already there is never rewritten.
+This is a dry run. It prints what Ropes would write and writes nothing. With no Ropes config it proposes a starting `ropes.toml`. It then proposes every preset that is switched on. A config that is already there is never rewritten.
 
 ```sh
 rope init --yes
@@ -39,8 +39,8 @@ rope preset
 
 ```text
 markdown
-  current  .ropes/configs/presets/rumdl.toml
-  stale    .ropes/configs/rumdl.toml
+  current  .ropes/generated/presets/rumdl.toml
+  stale    .ropes/generated/rumdl.toml
   current  .rumdl.toml
 ```
 
@@ -81,7 +81,7 @@ rope preset adopt markdown --yes
 rope preset eject markdown --yes
 ```
 
-`adopt` moves what `.rumdl.toml` states into `[tools.rumdl]`, regenerates `.ropes/configs/rumdl.toml` from it, and leaves `.rumdl.toml` as the one `extends` line Ropes keeps. `eject` is the way back: the table leaves the Ropes config and becomes a `.rumdl.toml` the repository owns, which still extends the generated file.
+`adopt` moves what `.rumdl.toml` states into `[tools.rumdl]`, regenerates `.ropes/generated/rumdl.toml` from it, and leaves `.rumdl.toml` as the one `extends` line Ropes keeps. `eject` is the way back: the table leaves the Ropes config and becomes a `.rumdl.toml` the repository owns, which still extends the generated file.
 
 Both show the diff of every file and write nothing until `--yes` is given. `--dry-run` wins over `--yes`. After writing, the command checks that the setup is clean, and exits 1 when it is not. A second run finds nothing to move.
 
@@ -90,7 +90,7 @@ The settings move one layer up or down under the same layers as before, so the t
 - Comments move with their settings. Where they cannot, the settings are written afresh and the comments that were lost are listed.
 - A setting in `.rumdl.toml` that only repeats the layer below is left out, and the output names it.
 - `adopt` stops, writes nothing and exits 1 when a setting is stated in both places with different values, or when the Ropes config already has a table for the same rule. It names the keys to settle by hand.
-- `adopt` needs `.rumdl.toml` to extend the generated config already, and the preset under `.ropes/configs/presets/` to be the one this Ropes ships. When either is not so, run `rope doctor --fix` first.
+- `adopt` needs `.rumdl.toml` to extend the generated config already, and the preset under `.ropes/generated/presets/` to be the one this Ropes ships. When either is not so, run `rope doctor --fix` first.
 - `eject` will not overwrite a `.rumdl.toml` the repository wrote. It will not create one beside a `rumdl.toml`, a `.config/rumdl.toml` or a `[tool.rumdl]` table in `pyproject.toml` either, because rumdl would stop reading that file. It stops on a table that sets `extends`.
 - Neither command writes a file that is a link to somewhere outside the repository. That exits 2.
 - When the files were written and Ropes could not check them afterwards, the command exits 2. When it checked them and they are not clean, it exits 1.

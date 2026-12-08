@@ -70,7 +70,7 @@ export interface RulesListing {
 export const listRules = async (
   request: ReadRequest,
   deps: CommandDeps,
-  defaultFile = "rope.toml"
+  defaultFile = "ropes.toml"
 ): Promise<Operation<RulesListing>> => {
   const prepared = await prepare({ ...request, paths: [] }, deps);
   if (!prepared.ok) {
@@ -86,7 +86,7 @@ export const listRules = async (
   const notes = await unreached(request, deps, {
     adapters,
     file,
-    includeDisabled: defaultFile === "rope.toml",
+    includeDisabled: defaultFile === "ropes.toml",
     names: packs
       .filter((pack) => pack.named !== undefined && pack.off === undefined)
       .map((pack) => pack.name),
@@ -104,7 +104,7 @@ export const listRules = async (
         packs: packs.map((pack) =>
           withStates(
             pack,
-            defaultFile === "rope.toml"
+            defaultFile === "ropes.toml"
               ? enabledInScope(pack, plan, enabled, kept)
               : enabled
           )
@@ -129,7 +129,7 @@ export const rules =
         exitCode: EXIT_CODE.incomplete,
       };
     }
-    const ran = await listRules(request, deps, "rope.toml");
+    const ran = await listRules(request, deps, "ropes.toml");
     if (!ran.ok) {
       return { error: `rope: ${ran.error}`, exitCode: EXIT_CODE.incomplete };
     }

@@ -8,8 +8,8 @@ Setup paths must be regular files and directories. Doctor rejects an active setu
 
 ## What it checks
 
-- Every preset Ropes keeps is present and matches what this Ropes ships. For Markdown, that includes the copy of [the Markdown standard](markdown-standard.md) at `.ropes/configs/presets/rumdl.toml`.
-- Every generated config matches the Ropes config. For Markdown, `.ropes/configs/rumdl.toml` is written from `[tools.rumdl]`. Changing that table leaves the file stale until `rope doctor --fix` runs.
+- Every preset Ropes keeps is present and matches what this Ropes ships. For Markdown, that includes the copy of [the Markdown standard](markdown-standard.md) at `.ropes/generated/presets/rumdl.toml`.
+- Every generated config matches the Ropes config. For Markdown, `.ropes/generated/rumdl.toml` is written from `[tools.rumdl]`. Changing that table leaves the file stale until `rope doctor --fix` runs.
 - Each tool's own root config builds on what Ropes keeps for it, while that preset is on: the `extends` line in `.rumdl.toml`, the `extends` key in `tsconfig.json`, and the preset import in `oxlint.config.ts` and `oxfmt.config.ts`.
 - `.editorconfig` matches the `[editor]` table of the Ropes config, when the config has one. See [editor settings](editor-settings.md).
 - The tools the workspace's plan needs are installed, at the versions `mise.toml` pins. See [tool versions](tool-versions.md).
@@ -17,7 +17,7 @@ Setup paths must be regular files and directories. Doctor rejects an active setu
 A preset the config switches off is no part of the setup, whether or not `exclude` covers its files. A kept file that `exclude` covers while its preset is on stops the run with exit code 2, naming the file and the setting: Ropes cannot keep a file the config tells it to leave alone, and saying nothing would read as a pass.
 
 ```text
-.ropes/configs/rumdl.toml
+.ropes/generated/rumdl.toml
   1:1  error  ropes/managed-file  This file differs from what rope keeps here. Run `rope doctor --fix`.  [rumdl-preset]  (fixable)
 
 Tools

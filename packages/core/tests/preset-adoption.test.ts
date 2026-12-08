@@ -71,18 +71,18 @@ test("the files an adapter keeps are planned before the files that read them", (
   const keeper = describeFake({
     extensions: [],
     id: "fake-keeper",
-    owns: [".tool.toml", ".ropes/configs/tool.toml"],
+    owns: [".tool.toml", ".ropes/generated/tool.toml"],
   });
   const plan = resolvePlan({
     config: DEFAULT_CONFIG,
     descriptors: [markdown, keeper],
     packages: [],
-    paths: ["z.md", ".tool.toml", ".github/a.md", ".ropes/configs/tool.toml"],
+    paths: ["z.md", ".tool.toml", ".github/a.md", ".ropes/generated/tool.toml"],
     root: "/repo",
     selection: { kind: "workspace" },
   });
   expect(plan.paths.map((entry) => entry.path)).toEqual([
-    ".ropes/configs/tool.toml",
+    ".ropes/generated/tool.toml",
     ".tool.toml",
     ".github/a.md",
     "z.md",

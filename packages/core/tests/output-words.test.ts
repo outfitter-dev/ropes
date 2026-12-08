@@ -120,7 +120,7 @@ test("everyday public output uses Ropes recovery advice and preserves retired fi
   const entry = new URL("../../cli/src/cli.ts", import.meta.url);
   try {
     await Bun.write(
-      path.join(root, "rope.toml"),
+      path.join(root, "ropes.toml"),
       `pilot = 0
 [markdown]
 enabled = false

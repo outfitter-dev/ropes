@@ -39,16 +39,16 @@
   },
   "packages/core/src/commands/migrate.ts": {
     "lines": [
-      "  error: `Manual migration required. Move the policy from cinch.toml or [cinch] in outfitter.toml to rope.toml. Preserve unrelated tables in outfitter.toml. Remove the retired policy inputs and .outfitter/configs before running rope. Regenerate managed files under .ropes/configs and update root tool references. Guide: ${CONFIG_MIGRATION_GUIDE}`,"
+      "  error: `Manual migration required. Move the policy from rope.toml, cinch.toml, or [cinch] in outfitter.toml to ropes.toml. Preserve unrelated tables in outfitter.toml. Remove the retired policy inputs, .ropes/configs, and .outfitter/configs before running rope. Regenerate managed files under .ropes/generated and update root tool references. Guide: ${CONFIG_MIGRATION_GUIDE}`,"
     ],
     "reason": "Manual migration guidance names the retired policy inputs."
   },
   "packages/core/src/config/legacy.ts": {
     "lines": [
       "  let file = path.join(root, \"cinch.toml\");",
-      "          \"Move its policy to rope.toml and remove cinch.toml before running rope.\",",
+      "          \"Move its policy to ropes.toml and remove cinch.toml before running rope.\",",
       "    return typeof shared === \"object\" && shared !== null && \"cinch\" in shared",
-      "            \"Move the [cinch] policy to rope.toml and remove that table. Keep unrelated shared tables in outfitter.toml.\","
+      "            \"Move the [cinch] policy to ropes.toml and remove that table. Keep unrelated shared tables in outfitter.toml.\","
     ],
     "reason": "Detects retired policy inputs and explains how to move them."
   },

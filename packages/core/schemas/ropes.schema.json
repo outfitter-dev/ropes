@@ -681,5 +681,5 @@
   "required": ["pilot"],
   "additionalProperties": false,
   "description": "The pilot config of Ropes. Unstable: it will change without notice.",
-  "title": "rope.toml"
+  "title": "ropes.toml"
 }

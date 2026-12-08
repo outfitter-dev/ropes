@@ -28,7 +28,7 @@ const sources = await Promise.all(files.toSorted().map(read));
 
 // Import-boundary assertions (layer direction, pure-layer I/O bans, node:util
 // confinement, adapter folder isolation, and core/cli package isolation) are
-// enforced by `[tools.oxlint]` in `rope.toml` and verified by
+// enforced by `[tools.oxlint]` in `ropes.toml` and verified by
 // `boundaries-oxlint.test.ts`. The three checks below remain tests because they
 // inspect dynamic directory layout and non-import comments/string literals.
 

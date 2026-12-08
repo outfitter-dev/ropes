@@ -46,7 +46,7 @@ test("init offers lint, format and the type check to a TypeScript repository, an
   await inRepo({ ...SOURCE, "tsconfig.json": TSCONFIG }, async (root) => {
     const preview = await runEntry(cli, ["init", "--json"], root);
     const report = FixReportSchema.parse(JSON.parse(preview.stdout));
-    expect(report.changed).toContain("rope.toml");
+    expect(report.changed).toContain("ropes.toml");
     expect(report.changed).toContain("oxlint.config.ts");
     expect(report.changed).toContain("oxfmt.config.ts");
     expect(report.changed).not.toContain("tsconfig.json");
@@ -67,14 +67,14 @@ test("init writes nothing while the presets it offers lack their packages, and s
   await inRepo({ ...SOURCE, "tsconfig.json": TSCONFIG }, async (root) => {
     const held = await runEntry(cli, ["init", "--yes"], root);
     expect(held.exitCode).toBe(1);
-    expect(held.stdout).toContain("+++ b/rope.toml");
+    expect(held.stdout).toContain("+++ b/ropes.toml");
     expect(held.stdout).toContain("Add ultracite 8.1.1 as a dev dependency.");
     expect(held.stdout).toContain("Add oxlint as a dev dependency.");
     expect(held.stdout).toContain("Add oxfmt as a dev dependency.");
     expect(held.stdout).toContain(
       "Nothing was written, because this setup would not end clean."
     );
-    expect(await Bun.file(path.join(root, "rope.toml")).exists()).toBe(false);
+    expect(await Bun.file(path.join(root, "ropes.toml")).exists()).toBe(false);
     expect(await Bun.file(path.join(root, "oxlint.config.ts")).exists()).toBe(
       false
     );
@@ -94,7 +94,7 @@ test("init keeps the repository's own tool configs and switches the checks on", 
     const report = FixReportSchema.parse(JSON.parse(applied.stdout));
     expect(report.changed).not.toContain("oxlint.config.ts");
     expect(report.changed).not.toContain("oxfmt.config.ts");
-    const config = await Bun.file(path.join(root, "rope.toml")).text();
+    const config = await Bun.file(path.join(root, "ropes.toml")).text();
     expect(config).toContain(
       "# .oxlintrc.json is here, so Ropes runs lint with it as it stands."
     );
@@ -111,7 +111,7 @@ test("init treats a config that only mentions the preset in a comment as the rep
   const own = {
     ...SOURCE,
     "oxlint.config.ts":
-      "// Not built on ./.ropes/configs/presets/oxlint.ts yet.\nexport default {};\n",
+      "// Not built on ./.ropes/generated/presets/oxlint.ts yet.\nexport default {};\n",
     "tsconfig.json": TSCONFIG,
   };
   await inRepo(own, async (root) => {
@@ -149,7 +149,7 @@ test("init leaves a compiler config alone when its link to the preset is comment
     ".oxfmtrc.json": "{}\n",
     ".oxlintrc.json": "{}\n",
     "tsconfig.json":
-      '{\n  // "extends": "./.ropes/configs/presets/tsconfig.json",\n  "compilerOptions": { "strict": true, "noEmit": true }\n}\n',
+      '{\n  // "extends": "./.ropes/generated/presets/tsconfig.json",\n  "compilerOptions": { "strict": true, "noEmit": true }\n}\n',
   };
   await inRepo(own, async (root) => {
     const applied = await runEntry(cli, ["init", "--yes", "--json"], root);
@@ -159,7 +159,7 @@ test("init leaves a compiler config alone when its link to the preset is comment
     expect(await Bun.file(path.join(root, "tsconfig.json")).text()).toBe(
       own["tsconfig.json"]
     );
-    const config = await Bun.file(path.join(root, "rope.toml")).text();
+    const config = await Bun.file(path.join(root, "ropes.toml")).text();
     expect(config).toContain("[typescript]\nenabled = true\n");
     expect(config).not.toContain("[typescript]\nenabled = true\npreset");
   });
@@ -170,7 +170,7 @@ test("init does not take over a formatter config the preset's check does not rea
     ...SOURCE,
     ".oxlintrc.json": "{}\n",
     "oxfmt.config.mts":
-      'import preset from "./.ropes/configs/presets/oxfmt.ts";\n\nexport default { ...preset };\n',
+      'import preset from "./.ropes/generated/presets/oxfmt.ts";\n\nexport default { ...preset };\n',
     "tsconfig.json": TSCONFIG,
   };
   await inRepo(own, async (root) => {

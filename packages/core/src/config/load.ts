@@ -6,7 +6,7 @@ import { legacyConfig } from "./legacy.ts";
 import { parseConfigTable } from "./parse.ts";
 
 /** The supported Ropes policy file. */
-export const ROPES_FILE = "rope.toml";
+export const ROPES_FILE = "ropes.toml";
 
 type Read =
   | { readonly kind: "absent" }

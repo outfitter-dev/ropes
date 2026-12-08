@@ -55,7 +55,7 @@ test("a first record takes every blocking finding, sorted", () => {
       finding("quiet", {
         enforcement: {
           level: "advisory",
-          source: { file: "rope.toml", key: "fake/quiet", kind: "file" },
+          source: { file: "ropes.toml", key: "fake/quiet", kind: "file" },
         },
       }),
     ]),
@@ -133,7 +133,7 @@ test("a rule the config holds at advisory keeps its record", () => {
   const quiet = finding("a", {
     enforcement: {
       level: "advisory",
-      source: { file: "rope.toml", key: "fake/a", kind: "file" },
+      source: { file: "ropes.toml", key: "fake/a", kind: "file" },
     },
   });
   const current = record({ "a.md": { "fake/a": 2 } });

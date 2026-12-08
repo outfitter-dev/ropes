@@ -1,6 +1,6 @@
 # Terminology guard
 
-`rope check` runs the declarative `[terminology]` core adapter configured in `rope.toml` to scan planned paths and text for the retired product name. The repository check runs it as part of `bun run rope check`.
+`rope check` runs the declarative `[terminology]` core adapter configured in `ropes.toml` to scan planned paths and text for the retired product name. The repository check runs it as part of `bun run rope check`.
 
 Historical references and compatibility fixtures are recorded in three registries under `scripts/`:
 

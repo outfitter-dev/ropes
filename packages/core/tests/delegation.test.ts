@@ -12,7 +12,7 @@ import { describeFake, fakeAdapter } from "./fake-adapter.ts";
 import { BASE, CONFIG, withRepo } from "./repo-bench.ts";
 
 const config = (table: unknown): RopesConfig => {
-  const parsed = parseConfigTable(table, { file: "rope.toml", prefix: "" });
+  const parsed = parseConfigTable(table, { file: "ropes.toml", prefix: "" });
   if (!parsed.ok) {
     throw new Error(JSON.stringify(parsed.error));
   }
@@ -65,7 +65,7 @@ test("delegation removes only the domain and paths handed over", () => {
   ).toEqual([
     {
       domains: ["lint"],
-      source: { file: "rope.toml", key: "delegates.other", kind: "file" },
+      source: { file: "ropes.toml", key: "delegates.other", kind: "file" },
       tool: "other",
     },
   ]);
@@ -83,9 +83,9 @@ test("a paths-only table delegates all domains, including a type absent from inc
   expect(plan.paths[0]?.skipped).toBeUndefined();
   expect(plan.paths[0]?.steps).toEqual([]);
   expect(plan.paths[0]?.delegated?.[0]?.domains).toContain("format");
-  const text = renderPlan(plan, { configFile: "rope.toml", tools: [] });
+  const text = renderPlan(plan, { configFile: "ropes.toml", tools: [] });
   expect(text).toContain("delegated to actionlint, not run by Ropes");
-  expect(text).toContain("rope.toml: delegates.actionlint");
+  expect(text).toContain("ropes.toml: delegates.actionlint");
 });
 
 test("a formatter's content domain and format domain both respect delegation", () => {
@@ -108,7 +108,7 @@ test("human and versioned results retain external ownership without a passed ste
   await withRepo(
     {
       ...BASE,
-      "rope.toml": `${CONFIG}\n[delegates.other]\npaths = ["a.md"]\n`,
+      "ropes.toml": `${CONFIG}\n[delegates.other]\npaths = ["a.md"]\n`,
     },
     {},
     async ({ adapter, run }) => {
@@ -143,7 +143,7 @@ for (const bad of [
     expect(
       parseConfigTable(
         { delegates: { other: bad }, pilot: 0 },
-        { file: "rope.toml", prefix: "" }
+        { file: "ropes.toml", prefix: "" }
       ).ok
     ).toBe(false);
   });
@@ -151,7 +151,7 @@ for (const bad of [
 
 test("an enabled override conflicts with delegation even outside a partial selection", async () => {
   const text = `${CONFIG}\n[delegates.other]\ndomains = ["markdown"]\npaths = ["docs/**"]\n[[overrides]]\npaths = ["docs/**"]\n[overrides.markdown]\nenabled = true\n`;
-  await withRepo({ ...BASE, "rope.toml": text }, {}, async ({ run }) => {
+  await withRepo({ ...BASE, "ropes.toml": text }, {}, async ({ run }) => {
     const checked = await run("check", ["a.md"]);
     expect(checked.exitCode).toBe(2);
     expect(checked.error).toContain("overrides.0.markdown.enabled");

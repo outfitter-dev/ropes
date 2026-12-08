@@ -31,20 +31,20 @@ const withFiles = async <T>(
 const VALID =
   'pilot = 0\ninclude = ["docs/**/*.md"]\nexclude = ["docs/vendor/**"]\n[[overrides]]\npaths = ["docs/legacy/**"]\n[overrides.markdown]\nenabled = false\n';
 
-test("rope.toml reads the pilot schema and names its source", async () => {
-  await withFiles({ "rope.toml": VALID }, async (root) => {
-    expect(await configFileIn(root)).toBe("rope.toml");
+test("ropes.toml reads the pilot schema and names its source", async () => {
+  await withFiles({ "ropes.toml": VALID }, async (root) => {
+    expect(await configFileIn(root)).toBe("ropes.toml");
     const loaded = await loadConfig(root);
     expect(loaded).toMatchObject({
       ok: true,
       value: {
         exclude: {
-          source: { file: "rope.toml", key: "exclude", kind: "file" },
+          source: { file: "ropes.toml", key: "exclude", kind: "file" },
           value: ["docs/vendor/**"],
         },
-        file: "rope.toml",
+        file: "ropes.toml",
         include: {
-          source: { file: "rope.toml", key: "include", kind: "file" },
+          source: { file: "ropes.toml", key: "include", kind: "file" },
           value: ["docs/**/*.md"],
         },
         overrides: [
@@ -54,7 +54,7 @@ test("rope.toml reads the pilot schema and names its source", async () => {
               {
                 key: "markdown.enabled",
                 source: {
-                  file: "rope.toml",
+                  file: "ropes.toml",
                   key: "overrides.0.markdown.enabled",
                   kind: "file",
                 },
@@ -69,21 +69,24 @@ test("rope.toml reads the pilot schema and names its source", async () => {
 });
 
 test.each([
-  { files: { "cinch.toml": VALID, "rope.toml": VALID }, retired: "cinch.toml" },
   {
-    files: { "outfitter.toml": "[cinch]\npilot = 0\n", "rope.toml": VALID },
+    files: { "cinch.toml": VALID, "ropes.toml": VALID },
+    retired: "cinch.toml",
+  },
+  {
+    files: { "outfitter.toml": "[cinch]\npilot = 0\n", "ropes.toml": VALID },
     retired: "outfitter.toml",
   },
   {
     files: {
       "cinch.toml": VALID,
       "outfitter.toml": "[cinch]\npilot = 0\n",
-      "rope.toml": VALID,
+      "ropes.toml": VALID,
     },
     retired: "cinch.toml",
   },
 ])(
-  "retired $retired is refused even beside rope.toml",
+  "retired $retired is refused even beside ropes.toml",
   async ({ files, retired }) => {
     await withFiles(files, async (root) => {
       expect(await loadConfig(root)).toMatchObject({
@@ -102,24 +105,24 @@ test.each([
   { kind: "missing-version", text: "include = []\n" },
   { kind: "unknown-version", text: "pilot = 1\n" },
   { kind: "invalid", text: "pilot = 0\nunknown = true\n" },
-])("an invalid rope.toml reports $kind", async ({ text, kind }) => {
-  await withFiles({ "rope.toml": text }, async (root) => {
-    expect(await configFileIn(root)).toBe("rope.toml");
+])("an invalid ropes.toml reports $kind", async ({ text, kind }) => {
+  await withFiles({ "ropes.toml": text }, async (root) => {
+    expect(await configFileIn(root)).toBe("ropes.toml");
     expect(await loadConfig(root)).toMatchObject({
-      error: { file: "rope.toml", kind },
+      error: { file: "ropes.toml", kind },
       ok: false,
     });
   });
 });
 
-test("a shared file with no cinch table leaves rope.toml in charge", async () => {
+test("a shared file with no cinch table leaves ropes.toml in charge", async () => {
   await withFiles(
-    { "outfitter.toml": "[ropes]\npilot = 0\n", "rope.toml": VALID },
+    { "outfitter.toml": "[ropes]\npilot = 0\n", "ropes.toml": VALID },
     async (root) => {
-      expect(await configFileIn(root)).toBe("rope.toml");
+      expect(await configFileIn(root)).toBe("ropes.toml");
       expect(await loadConfig(root)).toMatchObject({
         ok: true,
-        value: { file: "rope.toml" },
+        value: { file: "ropes.toml" },
       });
     }
   );
@@ -129,10 +132,10 @@ test.each([
   { file: "cinch.toml", kind: "legacy" },
   { file: "outfitter.toml", kind: "unreadable" },
 ])(
-  "malformed retired or shared $file remains an error beside rope.toml",
+  "malformed retired or shared $file remains an error beside ropes.toml",
   async ({ file, kind }) => {
     await withFiles(
-      { [file]: "pilot = = 0\n", "rope.toml": VALID },
+      { [file]: "pilot = = 0\n", "ropes.toml": VALID },
       async (root) => {
         expect(await loadConfig(root)).toMatchObject({
           error: { file: path.join(root, file), kind },
@@ -143,9 +146,9 @@ test.each([
   }
 );
 
-test("a nested rope.toml sets the root when started farther below it", async () => {
+test("a nested ropes.toml sets the root when started farther below it", async () => {
   await withFiles(
-    { "packages/app/rope.toml": VALID, "rope.toml": VALID },
+    { "packages/app/ropes.toml": VALID, "ropes.toml": VALID },
     async (root) => {
       await mkdir(path.join(root, ".git"));
       await mkdir(path.join(root, "packages/app/src"));
@@ -154,7 +157,7 @@ test("a nested rope.toml sets the root when started farther below it", async () 
       ).toMatchObject({
         ok: true,
         value: {
-          configFile: "rope.toml",
+          configFile: "ropes.toml",
           root: path.join(root, "packages/app"),
           startedIn: "src",
           vcsRoot: root,
@@ -164,9 +167,12 @@ test("a nested rope.toml sets the root when started farther below it", async () 
   );
 });
 
-test("rope.toml above a linked checkout is outside its boundary", async () => {
+test("ropes.toml above a linked checkout is outside its boundary", async () => {
   await withFiles(
-    { "linked/.git": "gitdir: ../.git/worktrees/linked\n", "rope.toml": VALID },
+    {
+      "linked/.git": "gitdir: ../.git/worktrees/linked\n",
+      "ropes.toml": VALID,
+    },
     async (root) => {
       expect(await discoverRoot(path.join(root, "linked"))).toMatchObject({
         ok: true,

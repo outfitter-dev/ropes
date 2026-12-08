@@ -19,7 +19,7 @@ test("a preview reports a link to a file a package's dependency lacks, as a chec
     return;
   }
   await withFixture(async ({ main }) => {
-    await Bun.write(path.join(main.root, "rope.toml"), CONFIG);
+    await Bun.write(path.join(main.root, "ropes.toml"), CONFIG);
     await Bun.write(path.join(main.root, ".gitignore"), "node_modules\n");
     await Bun.write(
       path.join(main.root, "packages/app/node_modules/widget/package.json"),
@@ -53,7 +53,7 @@ test("a preview reports the same link when the dependency is itself a link", asy
     return;
   }
   await withFixture(async ({ main }) => {
-    await Bun.write(path.join(main.root, "rope.toml"), CONFIG);
+    await Bun.write(path.join(main.root, "ropes.toml"), CONFIG);
     await Bun.write(path.join(main.root, ".gitignore"), "node_modules\n");
     await Bun.write(
       path.join(main.root, "packages/widget/package.json"),

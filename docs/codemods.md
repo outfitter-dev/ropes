@@ -20,4 +20,4 @@ rope codemod --rule .ropes/codemods/rename-api.yml --apply [path...] --json
 rope codemod --rule .ropes/codemods/rename-api.yml --audit [path...] --json
 ```
 
-All three modes respect `exclude` globs in `rope.toml`, verify target files are regular files inside the repository without extra hard links before writing, and never perform LLM-driven semantic rewrites.
+All three modes respect `exclude` globs in `ropes.toml`, verify target files are regular files inside the repository without extra hard links before writing, and never perform LLM-driven semantic rewrites.

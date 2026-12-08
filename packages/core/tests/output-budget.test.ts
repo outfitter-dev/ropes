@@ -160,7 +160,7 @@ test("CheckSummarySchema distinguishes blocking, advisory, incomplete, delegated
           {
             domains: ["lint"],
             source: {
-              file: "rope.toml",
+              file: "ropes.toml",
               key: "delegates.external",
               kind: "file",
             },
@@ -230,7 +230,7 @@ test("default text check collapses delegated paths and caps repetitive findings 
       delegated: [
         {
           domains: ["lint"],
-          source: { file: "rope.toml", key: "delegates.ext", kind: "file" },
+          source: { file: "ropes.toml", key: "delegates.ext", kind: "file" },
           tool: "ext",
         },
       ],
@@ -283,7 +283,7 @@ test("default text check collapses delegated paths and caps repetitive findings 
 
 test("default text explain groups identical workspace profiles and keeps explicit/verbose detail", () => {
   const plan = sharedPlan(5);
-  const grouped = renderPlan(plan, { configFile: "rope.toml", tools: [] });
+  const grouped = renderPlan(plan, { configFile: "ropes.toml", tools: [] });
   expect(grouped).toContain(
     "5 files (e.g. src/f0.ts, src/f1.ts, src/f2.ts, ...)"
   );
@@ -291,7 +291,7 @@ test("default text explain groups identical workspace profiles and keeps explici
 
   const verbose = renderPlan(
     plan,
-    { configFile: "rope.toml", tools: [] },
+    { configFile: "ropes.toml", tools: [] },
     { verbose: true }
   );
   expect(verbose).toContain("src/f4.ts");
@@ -302,7 +302,7 @@ test("default text explain groups identical workspace profiles and keeps explici
       ...plan,
       selection: { kind: "paths", paths: ["src/f0.ts", "src/f1.ts"] },
     },
-    { configFile: "rope.toml", tools: [] }
+    { configFile: "ropes.toml", tools: [] }
   );
   expect(explicit).not.toContain("Grouped by policy profile");
 });

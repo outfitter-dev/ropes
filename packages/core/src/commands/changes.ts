@@ -121,7 +121,7 @@ const WORKSPACE_CONFIG_FILES = new Set([
   "package.json",
   "pnpm-lock.yaml",
   "pyproject.toml",
-  "rope.toml",
+  "ropes.toml",
   "yarn.lock",
 ]);
 

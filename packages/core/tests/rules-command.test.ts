@@ -14,7 +14,7 @@ const config = (
   rules: string,
   packs = 'packs = ["config"]\n'
 ): Promise<number> =>
-  put("rope.toml", `pilot = 0\n\n[rules]\n${packs}${rules}`);
+  put("ropes.toml", `pilot = 0\n\n[rules]\n${packs}${rules}`);
 
 const run = async (request: Partial<CommandRequest> = {}) => {
   const response = await commands.rules?.({
@@ -79,17 +79,17 @@ test("a name the config turns off is off, pack or rule", async () => {
 });
 
 test("with rules not switched on, the packs are still listed", async () => {
-  await put("rope.toml", 'pilot = 0\n\n[rules]\npacks = ["config"]\n');
+  await put("ropes.toml", 'pilot = 0\n\n[rules]\npacks = ["config"]\n');
   await put("tsconfig.json", "{}\n");
   const listed = await report();
   expect(listed.enabled).toBe(false);
   expect(await state()).toBe("not-enabled");
   const shown = await run({ json: false });
   expect(shown.output).toStartWith(
-    "Rules are not switched on here, so none of these run. Set `enabled = true` under `[rules]` in rope.toml to run them."
+    "Rules are not switched on here, so none of these run. Set `enabled = true` under `[rules]` in ropes.toml to run them."
   );
   expect(shown.output).toContain(
-    "config  would run, since tsconfig.json is here (rope.toml: rules.packs)"
+    "config  would run, since tsconfig.json is here (ropes.toml: rules.packs)"
   );
 });
 
@@ -108,7 +108,7 @@ test("a pack name nothing has is refused", async () => {
   const refused = await run();
   expect(refused.exitCode).toBe(2);
   expect(refused.error).toBe(
-    'rope: rope.toml: rules.packs: Ropes ships no rule pack named "nope".'
+    'rope: ropes.toml: rules.packs: Ropes ships no rule pack named "nope".'
   );
 });
 
@@ -128,20 +128,20 @@ test("the text names the local rule folders", async () => {
   const shown = await run({ json: false });
   expect(shown.exitCode).toBe(0);
   expect(shown.output).toContain(
-    "Local rules\n  rules  (rope.toml: rules.local)"
+    "Local rules\n  rules  (ropes.toml: rules.local)"
   );
 });
 
 test("local folders show before rules are on alongside unrelated shared tables", async () => {
-  await put("rope.toml", 'pilot = 0\n[rules]\nlocal = ["rules"]\n');
+  await put("ropes.toml", 'pilot = 0\n[rules]\nlocal = ["rules"]\n');
   await put("outfitter.toml", '[other]\nname = "sample"\n');
   await put("tsconfig.json", "{}\n");
   const shown = await run({ json: false });
   expect(shown.output).toStartWith(
-    "Rules are not switched on here, so none of these run. Set `enabled = true` under `[rules]` in rope.toml to run them."
+    "Rules are not switched on here, so none of these run. Set `enabled = true` under `[rules]` in ropes.toml to run them."
   );
   expect(shown.output).toContain(
-    "Local rules\n  rules  (rope.toml: rules.local)"
+    "Local rules\n  rules  (ropes.toml: rules.local)"
   );
 });
 
@@ -160,19 +160,19 @@ test("a named pack whose files the config leaves out is noted", async () => {
   await config("enabled = true\n");
   expect(await report().then((one) => one.notes)).toEqual([]);
   await put(
-    "rope.toml",
+    "ropes.toml",
     'pilot = 0\ninclude = ["**/*.md"]\n\n[rules]\nenabled = true\npacks = ["config"]\n'
   );
   const note =
-    'config will not run yet: rope.toml leaves out the files it reads, such as tsconfig.json. Add "**/tsconfig.json" to `include` to run it.';
+    'config will not run yet: ropes.toml leaves out the files it reads, such as tsconfig.json. Add "**/tsconfig.json" to `include` to run it.';
   expect(await report().then((one) => one.notes)).toEqual([note]);
   const shown = await run({ json: false });
   expect(shown.output).toEndWith(`\n\n${note}`);
   await put(
-    "rope.toml",
+    "ropes.toml",
     'pilot = 0\ninclude = ["**/*.json"]\n\n[rules]\nenabled = true\npacks = ["config"]\n'
   );
   expect(await report().then((one) => one.notes)).toEqual([]);
-  await put("rope.toml", "pilot = 0\n\n[rules]\nenabled = true\n");
+  await put("ropes.toml", "pilot = 0\n\n[rules]\nenabled = true\n");
   expect(await report().then((one) => one.notes)).toEqual([]);
 });

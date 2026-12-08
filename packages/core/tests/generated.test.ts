@@ -19,7 +19,7 @@ const FILES = {
   ].join("\n"),
   "docs/a.md": "# A\n",
   "out/o.md": "# O\n",
-  "rope.toml": "pilot = 0\n",
+  "ropes.toml": "pilot = 0\n",
   "skills/kept.md": "# Kept\n",
   "skills/s.md": "# S\n",
 };
@@ -109,7 +109,7 @@ test("a checkout above the workspace does not mark its files", async () => {
   await Bun.write(path.join(root, ".gitattributes"), "** linguist-generated\n");
   const inner = path.join(root, "inner");
   await mkdir(path.join(inner, ".jj"), { recursive: true });
-  await Bun.write(path.join(inner, "rope.toml"), "pilot = 0\n");
+  await Bun.write(path.join(inner, "ropes.toml"), "pilot = 0\n");
   await Bun.write(path.join(inner, "a.md"), "# A\n");
   const explained = await run("explain", { cwd: inner, paths: ["a.md"] });
   const plan = decodePlan(

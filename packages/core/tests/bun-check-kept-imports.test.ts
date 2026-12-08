@@ -10,7 +10,7 @@ const OWN = JSON.stringify({
   compilerOptions: { module: "Preserve", noEmit: true, strict: true },
 });
 
-const KEPT = { from: "tool.config.ts", to: ".ropes/configs/presets/tool.ts" };
+const KEPT = { from: "tool.config.ts", to: ".ropes/generated/presets/tool.ts" };
 
 const onPath = Bun.which("bun") !== null;
 
@@ -19,7 +19,7 @@ const check = async (config: string) => {
   try {
     await Promise.all(
       Object.entries({
-        ".ropes/configs/presets/tool.ts": "export default { a: 1 };\n",
+        ".ropes/generated/presets/tool.ts": "export default { a: 1 };\n",
         "other.ts": "export default { b: 2 };\n",
         "tool.config.ts": config,
         "tsconfig.json": OWN,
@@ -40,7 +40,7 @@ test("the import Ropes requires is not an error where the options forbid its spe
     return;
   }
   const { plain, told } = await check(
-    'import preset from "./.ropes/configs/presets/tool.ts";\n\nexport default { ...preset };\n'
+    'import preset from "./.ropes/generated/presets/tool.ts";\n\nexport default { ...preset };\n'
   );
   expect(plain[0]?.findings.map((finding) => finding.rule)).toEqual(["TS5097"]);
   expect(told).toEqual([
@@ -54,7 +54,7 @@ test("the same error on another import, and any other error, stays", async () =>
     return;
   }
   const { told } = await check(
-    'import preset from "./.ropes/configs/presets/tool.ts";\nimport other from "./other.ts";\n\nexport const wrong: number = "one";\nexport default { ...preset, ...other };\n'
+    'import preset from "./.ropes/generated/presets/tool.ts";\nimport other from "./other.ts";\n\nexport const wrong: number = "one";\nexport default { ...preset, ...other };\n'
   );
   expect(told[0]?.status).toBe("findings");
   expect(
@@ -71,14 +71,14 @@ test("a second import on the line of the required one keeps its error", async ()
     return;
   }
   const { told } = await check(
-    'import preset from "./.ropes/configs/presets/tool.ts"; import other from "./other.ts";\n\nexport default { ...preset, ...other };\n'
+    'import preset from "./.ropes/generated/presets/tool.ts"; import other from "./other.ts";\n\nexport default { ...preset, ...other };\n'
   );
   expect(
     told[0]?.findings.map((finding) => [
       finding.rule,
       finding.range.start.column,
     ])
-  ).toEqual([["TS5097", 74]]);
+  ).toEqual([["TS5097", 76]]);
 });
 
 test("a path that only starts like the required one keeps its error", async () => {
@@ -87,7 +87,7 @@ test("a path that only starts like the required one keeps its error", async () =
     return;
   }
   const { told } = await check(
-    `import other from "./.ropes/configs/presets/tool.ts'/../../../../other.ts";\n\nexport default { ...other };\n`
+    `import other from "./.ropes/generated/presets/tool.ts'/../../../../other.ts";\n\nexport default { ...other };\n`
   );
   expect(told[0]?.findings.map((finding) => finding.rule)).toEqual(["TS5097"]);
 });
@@ -98,7 +98,7 @@ test("the required import is found after a line break only the compiler counts",
     return;
   }
   const { told } = await check(
-    'const s = 1;\u2028import preset from "./.ropes/configs/presets/tool.ts";\n\nexport default { ...preset, s };\n'
+    'const s = 1;\u2028import preset from "./.ropes/generated/presets/tool.ts";\n\nexport default { ...preset, s };\n'
   );
   expect(told).toEqual([
     { findings: [], path: "tool.config.ts", status: "passed" },

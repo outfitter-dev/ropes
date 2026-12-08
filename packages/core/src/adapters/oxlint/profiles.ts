@@ -39,7 +39,7 @@ export type ExpandedProfileTable =
 /**
  * Expands `[tools.oxlint].profiles` (e.g. `profiles = ["ts-libraries"]`) into
  * concrete Oxlint `plugins` and `rules`, stripping `profiles` before emitting
- * `.ropes/configs/oxlint.ts`. Explicit user rules override profile defaults.
+ * `.ropes/generated/oxlint.ts`. Explicit user rules override profile defaults.
  */
 export const expandOxlintProfiles = (
   table: ToolTable | undefined

@@ -26,7 +26,7 @@ const writer = () =>
 for (const kind of ["symlink", "hardlink"]) {
   test(`explicit selection preserves the target of a protected config ${kind}`, async () => {
     await withRepo(
-      { ...BASE, "authored.md": OWN, "rope.toml": policy(".editorconfig") },
+      { ...BASE, "authored.md": OWN, "ropes.toml": policy(".editorconfig") },
       {},
       async ({ root }) => {
         const source = path.join(root, "authored.md");
@@ -61,7 +61,7 @@ test("directory-expanded aliases of a protected config remain read-only", async 
       ...BASE,
       ".editorconfig": OWN,
       "docs/keep.md": "# Keep\n",
-      "rope.toml": policy(".editorconfig"),
+      "ropes.toml": policy(".editorconfig"),
     },
     {},
     async ({ root }) => {
@@ -86,7 +86,7 @@ test("directory-expanded aliases of a protected config remain read-only", async 
 
 test("a managed setup writer cannot reach a protected config through an alias", async () => {
   await withRepo(
-    { ...BASE, ".editorconfig": OWN, "rope.toml": policy(".editorconfig") },
+    { ...BASE, ".editorconfig": OWN, "ropes.toml": policy(".editorconfig") },
     {},
     async ({ root }) => {
       await symlink(".editorconfig", path.join(root, "managed.md"));
@@ -114,7 +114,7 @@ const move = () =>
   Promise.resolve({
     files: [
       { path: "move.json", text: "replaced\n" },
-      { path: "rope.toml", text: "replaced\n" },
+      { path: "ropes.toml", text: "replaced\n" },
     ],
     notes: [],
     ok: true,
@@ -124,7 +124,7 @@ for (const action of ["adopt", "eject"]) {
   test(`preset ${action} guards physical aliases before a multi-file write`, async () => {
     const text = policy("protected.json");
     await withRepo(
-      { ...BASE, "protected.json": OWN, "rope.toml": text },
+      { ...BASE, "protected.json": OWN, "ropes.toml": text },
       {},
       async ({ root }) => {
         await symlink("protected.json", path.join(root, "move.json"));
@@ -142,13 +142,13 @@ for (const action of ["adopt", "eject"]) {
         expect(result.ok).toBe(false);
         if (!result.ok) {
           expect(result.error).toContain(
-            "protected by rope.toml: delegates.other"
+            "protected by ropes.toml: delegates.other"
           );
         }
         expect(await Bun.file(path.join(root, "protected.json")).text()).toBe(
           OWN
         );
-        expect(await Bun.file(path.join(root, "rope.toml")).text()).toBe(text);
+        expect(await Bun.file(path.join(root, "ropes.toml")).text()).toBe(text);
       }
     );
   });
@@ -156,23 +156,25 @@ for (const action of ["adopt", "eject"]) {
 
 test("rules adoption protects a policy reached through a config alias without changing the authored snapshot", async () => {
   const text = policy(".other.toml");
-  await withRepo({ ...BASE, "rope.toml": text }, {}, async ({ root }) => {
-    await symlink("rope.toml", path.join(root, ".other.toml"));
+  await withRepo({ ...BASE, "ropes.toml": text }, {}, async ({ root }) => {
+    await symlink("ropes.toml", path.join(root, ".other.toml"));
     const result = await adoptRules(
       { cwd: root, paths: [], yes: true },
       { adapters: () => [] }
     );
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toContain("protected by rope.toml: delegates.other");
+      expect(result.error).toContain(
+        "protected by ropes.toml: delegates.other"
+      );
     }
-    expect(await Bun.file(path.join(root, "rope.toml")).text()).toBe(text);
+    expect(await Bun.file(path.join(root, "ropes.toml")).text()).toBe(text);
   });
 });
 
 test("retirement discovery preserves an alias of a protected config", async () => {
   await withRepo(
-    { ...BASE, "protected.md": OWN, "rope.toml": policy("protected.md") },
+    { ...BASE, "protected.md": OWN, "ropes.toml": policy("protected.md") },
     {},
     async ({ root }) => {
       await symlink("protected.md", path.join(root, "old.md"));
