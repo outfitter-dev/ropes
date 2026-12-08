@@ -26,6 +26,8 @@ Read README.md, the [design tenets](docs/tenets.md), the [product direction](htt
 
 Use Bun and strict TypeScript: no `any`, no `as` casts, parse external input at the boundary. Add an abstraction only when a second caller exists. Keep files small: under 200 lines is healthy, and a file past 250 gets split along a seam it already has. Tests are offline and credential-free by default. A test that needs a real engine skips with a visible reason when the engine is absent, and CI runs it against the pinned version.
 
+Treat an unexplained suppression directive as a failure mode: fix the code, explain a genuine narrow exception (including negative-test directives), or graduate recurring suppressions to the preset, plugin, or policy level instead of adding another inline disable. Do not add repo-local workaround scripts for checks Ropes owns; build the capability into Ropes and retire the workaround once equivalent coverage is demonstrated. Keep `[delegates.*]` for external tools that intentionally stay outside Ropes' adapters (see [docs/delegation.md](docs/delegation.md)).
+
 Run `./scripts/bootstrap.sh` in a fresh checkout, then `bun run check`. Author the Ropes plugin under `.skillset/plugins/ropes/`; preview `bun run skillset:build`, regenerate with `bun run skillset:build --yes`, and include generated files and Skillset locks with source changes. Do not hard-wrap Markdown prose. Work on a branch named for its Linear issue and keep the pull request in draft until CI passes. Use Conventional Commits.
 
 Stacks and worktrees go through [Climb](https://github.com/outfitter-dev/climb). `climb.yaml` points its checks phase at `bun run check`, so `climb commit` runs the same gate as CI.

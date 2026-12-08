@@ -122,6 +122,12 @@ To claim that a policy change alters coverage or an edit repairs a finding, hold
 
 Repeated exceptions, confusing findings, failed repairs, and competing fixes are evidence about the convention. Improve its scope, reason, examples, or implementation. Review a useful prior before promoting it into a maintained example.
 
+An unexplained suppression is a failure mode: every narrow exception and expected-error test directive states its reason. When the same reason recurs across files, treat it as evidence that the rule, its scope, the preset, or the API should change rather than scattering inline disables or chasing a flat suppression count.
+
+### Eat our own conventions, keep delegation honest
+
+A repo-local workaround script inside Ropes that duplicates a check Ropes itself owns is a product smell. Build the missing capability into Ropes at the smallest native layer that fits, and retire the workaround once the replacement proves equivalent coverage against deliberately invalid inputs. Keep explicit delegation for external tools that stay outside Ropes' adapter surface; see [delegation](delegation.md).
+
 ## Applying the Tenets
 
 A proposal fits when it uses the shared plan, keeps conventions explainable, reduces repeated authoring, preserves engine meaning, respects repository policy, and helps the next contributor act on trustworthy evidence. Specifications settle exact behaviour and identify experiments; technical docs describe what is available.
