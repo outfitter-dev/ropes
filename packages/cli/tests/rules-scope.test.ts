@@ -35,7 +35,6 @@ enabled = true
 `
     );
     for (const folder of ["ready", "waiting"]) {
-      // eslint-disable-next-line no-await-in-loop -- create both rollout scopes
       await Bun.write(path.join(root, folder, "tsconfig.json"), "{}\n");
     }
     await fixtureGit(root, "add", ".");

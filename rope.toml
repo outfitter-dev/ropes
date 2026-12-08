@@ -2,15 +2,6 @@
 # The pilot format is unstable and will change without notice.
 pilot = 0
 
-include = [
-  "**/*.md",
-  "**/*.toml",
-  "**/*.ts",
-  "**/*.json",
-  "**/*.yml",
-  "**/*.yaml",
-]
-
 [markdown]
 enabled = true
 links = true
@@ -43,6 +34,125 @@ trim_trailing_whitespace = false
 enabled = true
 preset = true
 
+[deadcode]
+enabled = true
+
+[rigging]
+enabled = true
+
+[terminology]
+enabled = true
+
+[[terminology.rules]]
+id = "retired-cinch"
+term = "cinch"
+replacement = "ropes"
+match_paths = true
+allow_files = [
+  "scripts/terminology-docs.json",
+  "scripts/terminology-runtime.json",
+  "scripts/terminology-tests.json",
+]
+
+[tools.oxlint.rules]
+# Ropes is a filesystem/subprocess orchestrator with intentional sequential
+# directory walks and bounded batch loops; disable the rule repo-wide instead
+# of repeating dozens of local suppressions.
+"no-await-in-loop" = "off"
+
+[[tools.oxlint.overrides]]
+files = ["packages/core/src/**/*.ts"]
+
+[tools.oxlint.overrides.rules]
+"no-restricted-imports" = [
+  "error",
+  { paths = [
+    { name = "node:util", message = "Only CLI argument parsing may import node:util." },
+    { name = "@ropes/cli", message = "Core must not depend on @ropes/cli." },
+  ], patterns = [
+    { group = [
+      "@ropes/cli/*",
+    ], message = "Core must not depend on @ropes/cli subpaths." },
+  ] },
+]
+"ropes/layer-boundaries" = [
+  "error",
+  { root = "packages/core/src", layers = { adapters = [
+    "adapters",
+    "contracts",
+  ], commands = [
+    "adapters",
+    "commands",
+    "config",
+    "contracts",
+    "policy",
+    "render",
+    "runner",
+  ], config = [
+    "config",
+    "contracts",
+  ], contracts = [
+    "contracts",
+  ], policy = [
+    "adapters",
+    "contracts",
+    "policy",
+  ], render = [
+    "contracts",
+    "render",
+  ], runner = [
+    "adapters",
+    "contracts",
+    "runner",
+  ] }, isolated = [
+    { dir = "adapters", allowFrom = [
+      "adapters/registry.ts",
+    ] },
+  ] },
+]
+"ropes/no-deep-relative-imports" = [
+  "error",
+  { maxParentDepth = 4, packageRoot = "packages/core" },
+]
+
+[[tools.oxlint.overrides]]
+files = [
+  "packages/core/src/contracts/**/*.ts",
+  "packages/core/src/policy/**/*.ts",
+  "packages/core/src/render/**/*.ts",
+]
+
+[tools.oxlint.overrides.rules]
+"no-restricted-imports" = [
+  "error",
+  { paths = [
+    { name = "node:util", message = "Only CLI argument parsing may import node:util." },
+    { name = "@ropes/cli", message = "Core must not depend on @ropes/cli." },
+    { name = "node:fs", message = "Pure layers must not perform filesystem I/O." },
+    { name = "node:fs/promises", message = "Pure layers must not perform filesystem I/O." },
+    { name = "node:child_process", message = "Pure layers must not spawn subprocesses." },
+    { name = "node:process", message = "Pure layers must not depend on node:process." },
+    { name = "bun", message = "Pure layers must not import Bun runtime I/O." },
+  ], patterns = [
+    { group = [
+      "@ropes/cli/*",
+    ], message = "Core must not depend on @ropes/cli subpaths." },
+  ] },
+]
+"no-restricted-globals" = [
+  "error",
+  { name = "Bun", message = "Pure layers must not call the Bun global." },
+]
+
+[[tools.oxlint.overrides]]
+files = ["packages/cli/src/**/*.ts"]
+
+[tools.oxlint.overrides.rules]
+"ropes/no-deep-relative-imports" = [
+  "error",
+  { maxParentDepth = 2, packageRoot = "packages/cli" },
+]
+
 [format]
 enabled = true
 preset = true
@@ -55,6 +165,16 @@ preset = true
 [rules]
 enabled = true
 packs = ["config"]
+
+# Prebuilt JS bundle emitted by packages/oxlint-plugin/scripts/build.ts.
+[[overrides]]
+paths = ["packages/core/presets/oxlint-plugin.mjs"]
+
+[overrides.lint]
+enabled = false
+
+[overrides.format]
+enabled = false
 
 # The compiler options Ropes ships are the base, so they extend nothing.
 [[overrides]]

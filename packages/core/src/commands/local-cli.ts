@@ -53,7 +53,6 @@ const selection = async (from: string, name: string) => {
   let directory = await realpath(from);
   let selected: { directory: string; pin: string } | undefined;
   for (;;) {
-    // eslint-disable-next-line no-await-in-loop -- each ancestor depends on the previous one
     const pin = selected === undefined ? await pinIn(directory, name) : null;
     selected ??= pin === null ? undefined : { directory, pin };
     if (directory === found.value.vcsRoot) {

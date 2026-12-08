@@ -55,7 +55,6 @@ test.each([
       const policy = await readFile(path.join(root, "rope.toml"));
       const index = await readFile(path.join(root, ".git/index"));
       for (const flags of [[], ["--fix", "--dry-run"], ["--fix"]]) {
-        // eslint-disable-next-line no-await-in-loop -- each mode must refuse the same initial state
         const result = await runEntry(
           cli,
           ["doctor", ...flags, "--json"],
@@ -64,7 +63,6 @@ test.each([
         expect(result.exitCode).toBe(2);
         expect(result.stderr).toContain("symbolic link");
         expect(result.stderr).toContain(file);
-        // eslint-disable-next-line no-await-in-loop -- check each mode leaves the link untouched
         expect(await readlink(fullPath)).toBe(target);
       }
       expect(await readFile(path.join(root, "rope.toml"))).toEqual(policy);

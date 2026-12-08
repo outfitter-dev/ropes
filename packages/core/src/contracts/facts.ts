@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 export const FactValueSchema = z.union([z.string(), z.number(), z.boolean()]);
-export type FactValue = z.infer<typeof FactValueSchema>;
 
 /**
  * One value of a shared fact, and the setting that states it. The name is

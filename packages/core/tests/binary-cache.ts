@@ -98,7 +98,6 @@ export const qualifyStandaloneCache = async (input: {
     const home = trial.home ?? defaultHome;
     const expected = trial.incomplete === true ? 2 : 0;
     const env = { HOME: home, XDG_CACHE_HOME: trial.cache };
-    // eslint-disable-next-line no-await-in-loop -- compare each command against the same initial checkout
     const result = await run(
       [binary, "check", "overview.md", "--json"],
       trial.cwd ?? docs,
@@ -108,20 +107,15 @@ export const qualifyStandaloneCache = async (input: {
     if (trial.incomplete === true) {
       expect(result.stdout).toContain("incomplete");
     } else {
-      // eslint-disable-next-line no-await-in-loop -- this case must use its own cache
       const installed = await helpers(trial.kept ?? path.join(home, ".cache"));
       expect(installed).toHaveLength(1);
     }
-    // eslint-disable-next-line no-await-in-loop -- verify the current trial before the next runs
     const tree = await readdir(root, { recursive: true });
     expect(tree.toSorted()).toEqual(baselineTree.toSorted());
-    // eslint-disable-next-line no-await-in-loop -- check the exact bytes instead of assuming Git updated nothing
     expect(new Uint8Array(await index.arrayBuffer())).toEqual(baselineIndex);
-    // eslint-disable-next-line no-await-in-loop -- check the separately stored nested index too
     expect(new Uint8Array(await nestedIndex.arrayBuffer())).toEqual(
       baselineNestedIndex
     );
-    // eslint-disable-next-line no-await-in-loop -- prove tracked contents and modes too
     const files = await snapshot();
     expect(files).toEqual(baselineFiles);
   }

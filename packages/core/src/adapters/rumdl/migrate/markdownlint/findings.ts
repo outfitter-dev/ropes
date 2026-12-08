@@ -158,7 +158,6 @@ const read = async (
   const findings: Occurrence[] = [];
   for (let from = 0; from < paths.length; from += CHUNK) {
     // One start at a time: the runner is not known to be safe side by side.
-    // eslint-disable-next-line no-await-in-loop
     const one = await start(command, root, paths.slice(from, from + CHUNK));
     if (!one.ok) {
       return unread(one.reason);

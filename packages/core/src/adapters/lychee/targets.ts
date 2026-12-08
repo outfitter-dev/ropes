@@ -11,7 +11,6 @@ const physical = async (file: string): Promise<string> => {
   let current = file;
   for (;;) {
     try {
-      // eslint-disable-next-line no-await-in-loop -- each parent depends on the previous path
       return await realpath(current);
     } catch {
       const parent = path.dirname(current);

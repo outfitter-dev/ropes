@@ -30,7 +30,6 @@ try {
     path.join(scratch, file)
   );
   for (const archive of archives) {
-    // eslint-disable-next-line no-await-in-loop -- compare two sequential packs of the same source
     await run(
       [
         process.execPath,

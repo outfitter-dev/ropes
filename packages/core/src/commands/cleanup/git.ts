@@ -140,7 +140,6 @@ export const materialize = async (
   await mkdir(path.join(destination, ".git"), { recursive: true });
   let next = 0;
   const copyNext = async () => {
-    /* eslint-disable no-await-in-loop -- each bounded worker reads one file at a time */
     for (;;) {
       const entry = entries[next];
       next += 1;
@@ -154,7 +153,6 @@ export const materialize = async (
         await gitBytes(cwd, "cat-file", "blob", entry.object)
       );
     }
-    /* eslint-enable no-await-in-loop */
   };
   const copied = await Promise.allSettled(
     Array.from({ length: Math.min(8, entries.length) }, copyNext)

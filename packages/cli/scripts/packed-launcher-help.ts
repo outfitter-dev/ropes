@@ -33,7 +33,6 @@ export const proveLauncherHelp = async (
     unconfigured
   );
   for (const option of ["--help", "-h"]) {
-    // eslint-disable-next-line no-await-in-loop -- each entry is checked independently
     const help = await run(
       [process.execPath, executable, option],
       unconfigured
@@ -69,7 +68,6 @@ export const proveLauncherHelp = async (
       stderr: "pipe",
       stdout: "pipe",
     });
-    // eslint-disable-next-line no-await-in-loop -- verify both setup failures separately
     const [stderr, code] = await Promise.all([
       new Response(child.stderr).text(),
       child.exited,

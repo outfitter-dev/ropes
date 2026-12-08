@@ -56,7 +56,6 @@ export const proveDelegation = async (
     '{"private":true}'
   );
   for (const cwd of [consumer, nested]) {
-    // eslint-disable-next-line no-await-in-loop -- exercise each entry directory separately
     const version = await invoke(cwd, ["--version"]);
     assert.equal(version.trim(), expected);
   }

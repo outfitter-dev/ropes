@@ -36,7 +36,6 @@ const cacheFolder = async (
       "stand-in",
       Bun.hash(executable).toString(16)
     );
-    // eslint-disable-next-line no-await-in-loop -- try the configured cache before the fallback
     const [safeCache, safeHelper] = await Promise.all([
       outsideCheckout(cache),
       outsideCheckout(target),

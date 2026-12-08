@@ -74,7 +74,6 @@ export const protectedTableProblem = async (
     let connected = false;
     try {
       // This boundary operation reads config text without starting engines.
-      // eslint-disable-next-line no-await-in-loop
       const answers = await Promise.all(
         roots.map(
           (file) =>

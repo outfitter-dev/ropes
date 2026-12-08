@@ -13,7 +13,6 @@ export const setupLinkProblem = async (plan: Plan): Promise<string | null> => {
     for (const part of file.path.split("/")) {
       current = path.join(current, part);
       try {
-        // eslint-disable-next-line no-await-in-loop -- inspect each parent before its child
         const found = await lstat(current);
         if (found.isSymbolicLink()) {
           const link = path.relative(plan.root, current);

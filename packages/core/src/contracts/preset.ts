@@ -18,7 +18,6 @@ export const PresetStateSchema = z.enum([
   "off",
   "unknown",
 ]);
-export type PresetState = z.infer<typeof PresetStateSchema>;
 
 export const PresetFileSchema = z
   .object({

@@ -7,7 +7,6 @@ export const TerminologyAllowanceSchema = z
     reason: z.string().min(1),
   })
   .readonly();
-export type TerminologyAllowance = z.infer<typeof TerminologyAllowanceSchema>;
 
 export const TerminologyRuleSchema = z
   .strictObject({

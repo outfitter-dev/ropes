@@ -116,7 +116,6 @@ export const discoveryLimit = async (
     }
   }
   for (const directory of directories) {
-    // eslint-disable-next-line no-await-in-loop -- directory reads do not execute authored config
     const names = await directoryNames(directory);
     for (const name of names) {
       const isConfig = CONFIG.test(name) || compatibilityConfigs.includes(name);
@@ -127,7 +126,6 @@ export const discoveryLimit = async (
         continue;
       }
       const file = path.join(directory, name);
-      // eslint-disable-next-line no-await-in-loop -- inspect static data before native discovery
       const limit = await limitForFile(file, name, isConfig);
       if (limit !== undefined) {
         return limit;

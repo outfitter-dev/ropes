@@ -89,7 +89,6 @@ test("a deadline on a tool rule is advisory before it and blocking after", async
 test("a name that is no shipped rule and no tool's rule is a config error", async () => {
   // `rumdl-preset` keeps the Ropes setup and has no rules of its own.
   for (const name of ["nope/R1", "fake", "fake/", "/R1", "rumdl-preset/*"]) {
-    // oxlint-disable-next-line no-await-in-loop -- each run has its own repository
     const ran = await check(`"${name}" = "advisory"`, []);
     expect(ran.exitCode).toBe(2);
     expect(ran.error).toContain(`names unknown rule "${name}"`);
@@ -102,7 +101,6 @@ test("a tool's level never reaches a file it could not parse or a report Ropes m
   expect(ran.exitCode).toBe(1);
   expect(ran.output).toContain("4 findings, 1 advisory");
   for (const rule of held) {
-    // oxlint-disable-next-line no-await-in-loop -- each run has its own repository
     const named = await check(`"fake/${rule}" = "advisory"`, [rule]);
     expect(named.exitCode).toBe(2);
     expect(named.error).toContain(`names unknown rule "fake/${rule}"`);

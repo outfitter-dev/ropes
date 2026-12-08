@@ -62,7 +62,6 @@ test("preview snapshots use the plan's accepted newer version and strictness", a
         stdout: "pipe",
       });
       // The real write precedes its preview; strictness is checked last.
-      // eslint-disable-next-line no-await-in-loop -- preserve that command order
       const [code, stdout] = await Promise.all([
         child.exited,
         new Response(child.stdout).text(),
