@@ -56,16 +56,32 @@ const rehearse = async (
   try {
     const bin = path.join(root, "bin");
     await mkdir(bin);
-    await Promise.all(
-      ["curl", "npm", "date", "sleep"].map(async (name) => {
+    await Promise.all([
+      ...["curl", "npm"].map(async (name) => {
         const wrapper = path.join(bin, name);
         await Bun.write(
           wrapper,
           `#!${shell}\nexec "${process.execPath}" "${fixture}" "${name}" "$@"\n`
         );
         await chmod(wrapper, 0o755);
-      })
-    );
+      }),
+      (async () => {
+        const dateWrapper = path.join(bin, "date");
+        await Bun.write(
+          dateWrapper,
+          `#!${shell}\ncat "$RELEASE_FIXTURE/clock"\nprintf '\\n'\n`
+        );
+        await chmod(dateWrapper, 0o755);
+      })(),
+      (async () => {
+        const sleepWrapper = path.join(bin, "sleep");
+        await Bun.write(
+          sleepWrapper,
+          `#!${shell}\nn=$(cat "$RELEASE_FIXTURE/clock")\nprintf '%s' "$((n + 60))" > "$RELEASE_FIXTURE/clock"\n`
+        );
+        await chmod(sleepWrapper, 0o755);
+      })(),
+    ]);
     await Bun.write(path.join(root, "clock"), "0");
     await Bun.write(path.join(root, "events"), "");
     await Promise.all(
@@ -79,21 +95,25 @@ const rehearse = async (
       )
     );
     const summary = path.join(root, "summary");
+    const env: Record<string, string | undefined> = {
+      ...process.env,
+      ARCHIVE_DELAY: String(options.archiveDelay ?? 0),
+      DIST_TAG: "canary",
+      GITHUB_STEP_SUMMARY: summary,
+      METADATA_DELAY: String(options.metadataDelay ?? 0),
+      NO_COLOR: "1",
+      PATH: `${bin}:${process.env.PATH ?? ""}`,
+      RELEASE_FIXTURE: root,
+      RUNNER_TEMP: root,
+      VERSION: "0.1.0-canary.4",
+      WRONG_BYTES: String(options.wrongBytes ?? false),
+      WRONG_TAG: String(options.wrongTag ?? false),
+    };
+    delete env.FORCE_COLOR;
+    delete env.CLICOLOR_FORCE;
     const child = Bun.spawn(["bash", "-c", script], {
       cwd: root,
-      env: {
-        ...process.env,
-        ARCHIVE_DELAY: String(options.archiveDelay ?? 0),
-        DIST_TAG: "canary",
-        GITHUB_STEP_SUMMARY: summary,
-        METADATA_DELAY: String(options.metadataDelay ?? 0),
-        PATH: `${bin}:${process.env.PATH ?? ""}`,
-        RELEASE_FIXTURE: root,
-        RUNNER_TEMP: root,
-        VERSION: "0.1.0-canary.4",
-        WRONG_BYTES: String(options.wrongBytes ?? false),
-        WRONG_TAG: String(options.wrongTag ?? false),
-      },
+      env,
       stderr: "pipe",
       stdout: "pipe",
     });

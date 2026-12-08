@@ -212,6 +212,35 @@ withEngine(
 );
 
 withEngine(
+  "a malformed nested tsconfig does not hide findings in files using a valid root tsconfig",
+  async () => {
+    await inRepo(
+      {
+        "legacy/b.ts": "export const b = 1;\n",
+        "legacy/tsconfig.json": '{ "compilerOptions": ',
+        "src/a.ts": "export const a: number = 'oops';\n",
+        "tsconfig.json": '{"compilerOptions":{"strict":true,"noEmit":true}}\n',
+      },
+      async (root) => {
+        const outcomes = await bunCheckAdapter().check({
+          package: ".",
+          paths: ["src/a.ts", "legacy/b.ts"],
+          root,
+        });
+        expect(outcomes[0]).toMatchObject({
+          path: "src/a.ts",
+          status: "findings",
+        });
+        expect(outcomes[1]).toMatchObject({
+          path: "legacy/b.ts",
+          status: "incomplete",
+        });
+      }
+    );
+  }
+);
+
+withEngine(
   "a file that is not there yet is left to the adapter that keeps it",
   async () => {
     await inRepo({}, async (root) => {

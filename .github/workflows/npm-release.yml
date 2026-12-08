@@ -36,6 +36,8 @@ jobs:
           version: 2026.11.10
       - run: bun install --frozen-lockfile
       - run: bun run check
+      - name: Run release and binary qualification tests
+        run: bun run test:qualification
       - name: Verify and retain the tarballs
         run: |
           ROPES_PACKED_OUTPUT="$RUNNER_TEMP/ropes-candidate" bun run check:packed
