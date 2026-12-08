@@ -15,9 +15,25 @@ export const RecordedSchema = z
   .readonly();
 export type Recorded = z.infer<typeof RecordedSchema>;
 
+/** Version of the separate numeric ceilings section inside `.ropes/baseline.json`. */
+export const CEILINGS_VERSION = 1;
+
+/** Per-file numeric ceilings, separate from v0 finding-count entries. */
+export const CeilingsRecordSchema = z
+  .object({
+    "max-lines": z
+      .record(z.string().min(1), z.number().int().min(1))
+      .readonly()
+      .optional(),
+    version: z.literal(CEILINGS_VERSION),
+  })
+  .readonly();
+export type CeilingsRecord = z.infer<typeof CeilingsRecordSchema>;
+
 /** The file as it is written: counts by root-relative path, then by rule. */
 export const BaselineFileSchema = z
   .object({
+    ceilings: CeilingsRecordSchema.optional(),
     entries: z.record(z.string().min(1), RecordedSchema).readonly(),
     version: z.literal(BASELINE_VERSION),
   })
@@ -56,5 +72,6 @@ export type BaselineSummary = z.infer<typeof BaselineSummarySchema>;
 
 /** The record as the resolver takes it. */
 export interface Baseline extends BaselineSource {
+  readonly ceilings?: CeilingsRecord;
   readonly entries: ReadonlyMap<string, Recorded>;
 }

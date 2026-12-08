@@ -126,6 +126,33 @@ const workspaceStatus = async (
   };
 };
 
+const refreshAfterBaseline = async (
+  setup: Prepared,
+  first: FixReport,
+  also: readonly string[],
+  shouldRefresh: boolean
+): Promise<Operation<FixReport>> => {
+  if (!shouldRefresh) {
+    return { ok: true, value: first };
+  }
+  const refreshed = await writePlan(setup, {
+    also,
+    dryRun: false,
+    mode: "doctor",
+  });
+  if (!refreshed.ok) {
+    return refreshed;
+  }
+  return {
+    ok: true,
+    value: {
+      ...refreshed.value,
+      changed: [...new Set([...first.changed, ...refreshed.value.changed])],
+      diff: `${first.diff}${refreshed.value.diff}`,
+    },
+  };
+};
+
 /**
  * `rope doctor` checks the Ropes setup: the files Ropes keeps, and the
  * tools the plan needs. It also names the rule packs that apply here and are
@@ -184,15 +211,27 @@ const inspectDoctor = async (
     },
     deps
   );
+  // If baseline upkeep lowered ceilings in `.ropes/baseline.json`, re-project
+  // managed tool configs in the same run so overrides reflect the new limits.
+  const synced = await refreshAfterBaseline(
+    setup,
+    ran.value,
+    old?.files ?? [],
+    fixing && baseline?.written === true && request.dryRun !== true
+  );
+  if (!synced.ok) {
+    return { error: synced.error, ok: false };
+  }
+  const finalRan = synced.value;
   const moved = baseline !== undefined && baseline.diff !== "";
   // A repository that states rules are off has made its choice.
   const report: DoctorReport = {
-    ...ran.value,
+    ...finalRan,
     ...(baseline === undefined ? {} : { baseline }),
     ...(moved
       ? {
-          changed: [...ran.value.changed, baseline.file],
-          diff: `${ran.value.diff}${baseline.diff}`,
+          changed: [...finalRan.changed, baseline.file],
+          diff: `${finalRan.diff}${baseline.diff}`,
         }
       : {}),
     fix: fixing,

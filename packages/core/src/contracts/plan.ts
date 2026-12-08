@@ -253,6 +253,28 @@ export const EvaluationSchema = z
   .readonly();
 export type Evaluation = z.infer<typeof EvaluationSchema>;
 
+/** Active `max-lines` threshold and per-file numeric ceilings projected into lint config. */
+export const MaxLinesPolicySchema = z
+  .object({
+    ceilings: z
+      .array(
+        z
+          .object({
+            limit: z.number().int().min(1),
+            path: z.string().min(1),
+            source: ProvenanceSchema,
+          })
+          .readonly()
+      )
+      .readonly(),
+    max: z.number().int().min(1),
+    skipBlankLines: z.boolean(),
+    skipComments: z.boolean(),
+    source: ProvenanceSchema,
+  })
+  .readonly();
+export type MaxLinesPolicy = z.infer<typeof MaxLinesPolicySchema>;
+
 /** What `explain` prints and what `check` and `fix` execute. */
 export const PlanSchema = z
   .object({
@@ -268,6 +290,8 @@ export const PlanSchema = z
     facts: SharedFactsSchema.optional(),
     /** The folders of its own rules the repository names, when it does. */
     localRules: LocalRulesSchema.optional(),
+    /** Active `max-lines` threshold and per-file ceilings when configured. */
+    maxLines: MaxLinesPolicySchema.optional(),
     paths: z.array(PlannedPathSchema).readonly(),
     root: z.string().min(1),
     /** Present when policy asks for an adapter that ships rule packs. */

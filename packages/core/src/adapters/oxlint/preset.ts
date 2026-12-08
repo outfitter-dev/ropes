@@ -1,15 +1,22 @@
 import path from "node:path";
 
+import { BASELINE_FILE } from "../../contracts/baseline.ts";
 import type { ToolTable } from "../../contracts/config.ts";
 import type { Adapter } from "../adapter.ts";
 import type { NeedsEngine } from "../engine.ts";
 import { ROPES_MANAGED_DIR } from "../managed.ts";
+import type { Wanted } from "../managed.ts";
 import { renderModuleGenerated } from "../module-generated.ts";
 import { moduleRelocates } from "../module-relocate.ts";
 import { PRESET_BASE } from "../preset-base.ts";
 import { importsModule, moduleRoot } from "../root-module.ts";
 import { shippedText } from "../shipped-text.ts";
 import { shippedPreset } from "../shipped.ts";
+import {
+  mergeMaxLinesCeilings,
+  parseMaxLinesRule,
+  readBaselineMaxLines,
+} from "./max-lines.ts";
 
 /** The copy of the preset as this Ropes ships it. */
 export const PRESET_PATH = `${ROPES_MANAGED_DIR}/presets/oxlint.ts`;
@@ -89,8 +96,20 @@ const isTypeAwareOff = (table: ToolTable | undefined): boolean =>
   isRecord(table.options) &&
   table.options.typeAware === false;
 
-const renderOxlintGenerated = (table: ToolTable | undefined) => {
+const renderOxlintGenerated = async (
+  root: string,
+  table: ToolTable | undefined
+): Promise<Wanted> => {
   const needsPlugin = usesRopesPlugin(table);
+  const flatMaxLines = parseMaxLinesRule(table);
+  let ceilings: Readonly<Record<string, number>> | undefined;
+  if (flatMaxLines !== null) {
+    const read = await readBaselineMaxLines(root);
+    if (!read.ok) {
+      return { message: read.message, ok: false };
+    }
+    ceilings = read.value;
+  }
   return renderModuleGenerated({
     ...(needsPlugin
       ? {
@@ -104,7 +123,7 @@ const renderOxlintGenerated = (table: ToolTable | undefined) => {
     mode: "extends",
     pkg: "oxlint",
     presetImport: PRESET_IMPORT,
-    table,
+    table: mergeMaxLinesCeilings(table, ceilings),
     tableName: OXLINT_TABLE,
   });
 };
@@ -142,6 +161,7 @@ export const oxlintPreset = (
 ): Adapter => {
   const hasTable = table !== undefined && Object.keys(table).length > 0;
   const needsPlugin = usesRopesPlugin(table);
+  const flatMaxLines = parseMaxLinesRule(table);
   const engine: NeedsEngine = {
     ...TYPE_AWARE,
     unless: {
@@ -170,9 +190,19 @@ export const oxlintPreset = (
         }
       : {}),
     generated: {
+      ...(flatMaxLines === null ? {} : { beside: [BASELINE_FILE] }),
       path: GENERATED_PATH,
-      want: () => Promise.resolve(renderOxlintGenerated(table)),
+      want: (root) => renderOxlintGenerated(root, table),
     },
+    ...(flatMaxLines === null
+      ? {}
+      : {
+          maxLines: {
+            max: flatMaxLines.max,
+            skipBlankLines: flatMaxLines.skipBlankLines,
+            skipComments: flatMaxLines.skipComments,
+          },
+        }),
     id: "oxlint-preset",
     offers: {
       own: [ROOT_PATH, ".oxlintrc.json"],
@@ -196,8 +226,7 @@ export const oxlintPreset = (
       pkg: "oxlint",
       presetImport: PRESET_IMPORT,
       presetPath: PRESET_PATH,
-      renderGenerated: (_root, merged) =>
-        Promise.resolve(renderOxlintGenerated(merged)),
+      renderGenerated: (root, merged) => renderOxlintGenerated(root, merged),
       rootPath: ROOT_PATH,
       table,
       tableName: OXLINT_TABLE,

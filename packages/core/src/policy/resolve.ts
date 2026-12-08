@@ -1,7 +1,9 @@
 import type { Baseline } from "../contracts/baseline.ts";
+import { BASELINE_FILE } from "../contracts/baseline.ts";
 import { SCHEMA_VERSION } from "../contracts/plan.ts";
 import type {
   Evaluation,
+  MaxLinesPolicy,
   Plan,
   PlannedPath,
   Selection,
@@ -50,15 +52,32 @@ const generatedPath = (path: string, inPackage: string): PlannedPath => ({
   steps: [],
 });
 
+const isMaxLinesRuleKey = (rule: string): boolean =>
+  rule === "max-lines" ||
+  rule.endsWith("/max-lines") ||
+  rule.endsWith("(max-lines)");
+
 /** The record applies where a step runs. A file left out has no findings. */
 const recordedFor = (
   planned: PlannedPath,
   baseline: Baseline | undefined
 ): PlannedPath => {
   const recorded = baseline?.entries.get(planned.path);
-  return recorded === undefined || planned.steps.length === 0
+  if (recorded === undefined || planned.steps.length === 0) {
+    return planned;
+  }
+  const hasCeiling =
+    baseline?.ceilings?.["max-lines"] !== undefined &&
+    Object.hasOwn(baseline.ceilings["max-lines"], planned.path);
+  if (!hasCeiling) {
+    return { ...planned, baseline: recorded };
+  }
+  const filtered = Object.fromEntries(
+    Object.entries(recorded).filter(([rule]) => !isMaxLinesRuleKey(rule))
+  );
+  return Object.keys(filtered).length === 0
     ? planned
-    : { ...planned, baseline: recorded };
+    : { ...planned, baseline: filtered };
 };
 
 /**
@@ -131,6 +150,45 @@ export const resolvePlan = (given: ResolveInput): Plan => {
   );
   const facts = sharedFacts(input.config, input.descriptors, batches, planned);
   const local = localRules(input.config, input.descriptors);
+  const activeBatchAdapters = new Set(batches.map((batch) => batch.adapter));
+  const maxLinesOwner = input.descriptors.find(
+    (descriptor) =>
+      descriptor.maxLines !== undefined &&
+      activeBatchAdapters.has(descriptor.id)
+  );
+  const maxLines: MaxLinesPolicy | undefined =
+    maxLinesOwner?.maxLines === undefined
+      ? undefined
+      : {
+          ceilings: Object.entries(
+            given.baseline?.ceilings?.["max-lines"] ?? {}
+          )
+            .filter(([, limit]) => limit > (maxLinesOwner.maxLines?.max ?? 0))
+            .toSorted(([a], [b]) => a.localeCompare(b))
+            .map(([file, limit]) => ({
+              limit,
+              path: file,
+              source: {
+                file: BASELINE_FILE,
+                key: `ceilings.max-lines.${file}`,
+                kind: "file" as const,
+              },
+            })),
+          max: maxLinesOwner.maxLines.max,
+          skipBlankLines: maxLinesOwner.maxLines.skipBlankLines,
+          skipComments: maxLinesOwner.maxLines.skipComments,
+          source:
+            input.config.file === null
+              ? { kind: "default" }
+              : {
+                  file: input.config.file,
+                  key:
+                    maxLinesOwner.table === undefined
+                      ? "tools"
+                      : `tools.${maxLinesOwner.table}.rules.max-lines`,
+                  kind: "file",
+                },
+        };
   const deadlines = resolveDeadlines(
     given.config,
     given.evaluation,
@@ -150,6 +208,7 @@ export const resolvePlan = (given: ResolveInput): Plan => {
     batches,
     ...(facts === undefined ? {} : { facts }),
     ...(local === undefined ? {} : { localRules: local }),
+    ...(maxLines === undefined ? {} : { maxLines }),
     ...deadlines,
     root: input.root,
     ...(rules.length === 0 ? {} : { rules }),

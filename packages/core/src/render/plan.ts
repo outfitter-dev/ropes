@@ -1,5 +1,6 @@
 import type { ToolStatus } from "../contracts/doctor.ts";
 import type {
+  MaxLinesPolicy,
   Plan,
   PlanBatch,
   PlannedPath,
@@ -206,6 +207,21 @@ const pathBlocksFor = (
   };
 };
 
+const maxLinesBlock = (policy: MaxLinesPolicy): string => {
+  const flags = [
+    ...(policy.skipBlankLines ? ["skipBlankLines"] : []),
+    ...(policy.skipComments ? ["skipComments"] : []),
+  ];
+  const opts = flags.length === 0 ? "" : ` (${flags.join(", ")})`;
+  return [
+    `Max lines: ${policy.max}${opts} (${origin(policy.source)})`,
+    ...policy.ceilings.map(
+      (entry) =>
+        `  ceiling ${entry.path}: ${entry.limit} (${origin(entry.source)})`
+    ),
+  ].join("\n");
+};
+
 /** The plan as text for a person. `check` and `fix` run exactly these steps. */
 export const renderPlan = (
   plan: Plan,
@@ -226,6 +242,7 @@ export const renderPlan = (
     ...blocks,
     ...scopedSteps(plan.batches),
     ...(plan.facts === undefined ? [] : [factsBlock(plan.facts)]),
+    ...(plan.maxLines === undefined ? [] : [maxLinesBlock(plan.maxLines)]),
     ...(plan.rules === undefined ? [] : [rulesBlock(plan.rules, true, "rope")]),
     ...(plan.localRules === undefined
       ? []

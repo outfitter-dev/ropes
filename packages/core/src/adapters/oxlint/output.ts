@@ -46,19 +46,31 @@ export type ParsedRun =
     }
   | { readonly ok: false; readonly message: string };
 
+const MAX_LINES_GUIDANCE =
+  "Split along an existing seam instead of creating thin wrappers.";
+
+const enrichMessage = (rule: string, message: string): string =>
+  (rule === "eslint(max-lines)" || rule === "max-lines") &&
+  !message.includes("existing seam")
+    ? `${message} ${MAX_LINES_GUIDANCE}`
+    : message;
+
 const toFinding = (
   diagnostic: z.infer<typeof DiagnosticSchema>,
   source: string
-): Finding => ({
-  // The report does not say which diagnostics a fix would clear.
-  fixable: false,
-  message: diagnostic.message,
-  path: diagnostic.filename,
-  range: { start: diagnostic.labels?.[0]?.span ?? { column: 1, line: 1 } },
-  rule: diagnostic.code ?? PARSE_RULE,
-  severity: diagnostic.severity === "error" ? "error" : "warning",
-  source,
-});
+): Finding => {
+  const rule = diagnostic.code ?? PARSE_RULE;
+  return {
+    // The report does not say which diagnostics a fix would clear.
+    fixable: false,
+    message: enrichMessage(rule, diagnostic.message),
+    path: diagnostic.filename,
+    range: { start: diagnostic.labels?.[0]?.span ?? { column: 1, line: 1 } },
+    rule,
+    severity: diagnostic.severity === "error" ? "error" : "warning",
+    source,
+  };
+};
 
 const jsonIn = (stdout: string): unknown => {
   // A note can come before the report, such as the one for no files.

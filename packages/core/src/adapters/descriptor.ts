@@ -88,6 +88,12 @@ export interface AdapterDescriptor {
    * into a file it keeps. Adapters that generate no config leave it out.
    */
   readonly table?: string;
+  /** Active flat `max-lines` threshold configured through this preset's tool table. */
+  readonly maxLines?: {
+    readonly max: number;
+    readonly skipBlankLines: boolean;
+    readonly skipComments: boolean;
+  };
   /**
    * The part each kept file plays in the chain a tool reads its config
    * through, by root-relative path. `explain` names it.
