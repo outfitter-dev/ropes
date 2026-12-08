@@ -2,7 +2,10 @@ import { expect, test } from "bun:test";
 import { mkdir, symlink } from "node:fs/promises";
 import path from "node:path";
 
-import { recoverTaplo } from "../src/adapters/taplo/wasm.ts";
+import {
+  recoverTaplo,
+  TAPLO_WASM_TIMEOUT_MS,
+} from "../src/adapters/taplo/wasm.ts";
 import { check, fakeTaplo, inRepo } from "./taplo-fixture.ts";
 
 const ROPE = new URL("../../cli/src/cli.ts", import.meta.url);
@@ -90,10 +93,13 @@ test("Taplo WebAssembly stops waiting for an unresponsive schema", async () => {
         path.join(root, ".taplo.toml"),
         `[schema]\nurl = "${server.url.href}schema.json"\n`
       );
-      expect(await recoverTaplo(root, "a.toml", "native Taplo panic")).toEqual({
+      expect(TAPLO_WASM_TIMEOUT_MS).toBe(10_000);
+      expect(
+        await recoverTaplo(root, "a.toml", "native Taplo panic", 2000)
+      ).toEqual({
         findings: [],
         reason:
-          "native Taplo panic\nTaplo WebAssembly: did not finish within 10 seconds",
+          "native Taplo panic\nTaplo WebAssembly: did not finish within 2 seconds",
         status: "incomplete",
       });
       expect(requests).toBe(1);

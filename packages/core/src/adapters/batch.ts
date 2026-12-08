@@ -68,6 +68,15 @@ const apart = async (
   return outcomes;
 };
 
+export interface ChunkOptions {
+  /**
+   * Returns false when an all-incomplete chunk is already known to be a
+   * chunk-wide failure (such as an unparseable tool config) that retrying
+   * file by file cannot isolate.
+   */
+  readonly retryApart?: (outcomes: readonly FileOutcome[]) => boolean;
+}
+
 /**
  * Runs an engine on a step, with one start for every 200 files. When a start
  * of several files could not run at all, each of its files is run by itself,
@@ -75,7 +84,8 @@ const apart = async (
  */
 export const inChunks = async (
   input: StepInput,
-  start: (part: StepInput) => Promise<FileOutcome[]>
+  start: (part: StepInput) => Promise<FileOutcome[]>,
+  options?: ChunkOptions
 ): Promise<FileOutcome[]> => {
   const outcomes: FileOutcome[] = [];
   for (const paths of chunkPaths(input.paths)) {
@@ -85,7 +95,8 @@ export const inChunks = async (
     const together = await start(part);
     const failed =
       paths.length > 1 &&
-      together.every((outcome) => outcome.status === "incomplete");
+      together.every((outcome) => outcome.status === "incomplete") &&
+      (options?.retryApart?.(together) ?? true);
     // eslint-disable-next-line no-await-in-loop
     outcomes.push(...(failed ? await apart(part, start) : together));
   }

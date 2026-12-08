@@ -14,13 +14,21 @@ export const exec = async (
   signal?: AbortSignal
 ): Promise<Exit> => {
   const searchPath = await enginePath();
+  const childEnv: Record<string, string | undefined> = {
+    ...Bun.env,
+    NO_COLOR: "1",
+    ...env,
+    ...(searchPath === undefined ? {} : { PATH: searchPath }),
+  };
+  if (env?.FORCE_COLOR === undefined) {
+    delete childEnv.FORCE_COLOR;
+  }
+  if (env?.CLICOLOR_FORCE === undefined) {
+    delete childEnv.CLICOLOR_FORCE;
+  }
   const child = Bun.spawn([...command], {
     ...(cwd === undefined ? {} : { cwd }),
-    env: {
-      ...Bun.env,
-      ...env,
-      ...(searchPath === undefined ? {} : { PATH: searchPath }),
-    },
+    env: childEnv,
     ...(signal === undefined ? {} : { signal }),
     stderr: "pipe",
     stdin: "ignore",

@@ -15,6 +15,7 @@ import { configProblem, parseOutput } from "./output.ts";
 const WASM_WORKER = "--internal-taplo-wasm";
 const WASM_CLI = "@taplo/cli/dist/cli.js";
 const TIMEOUT_SECONDS = 10;
+export const TAPLO_WASM_TIMEOUT_MS = TIMEOUT_SECONDS * 1000;
 export const WASM_VERSION = "0.9.0";
 const RECOVERED = `Checked with Taplo WebAssembly ${WASM_VERSION} after native Taplo panicked`;
 
@@ -92,10 +93,33 @@ const collection =
 const knownFinding =
   /^ERROR taplo:lint_files: invalid file error=(?:syntax errors found|semantic errors found|schema validation failed) path=/mu;
 
+const checkExitAndStderr = (
+  exitCode: number,
+  stderr: string
+): string | undefined => {
+  const config = configProblem(stderr);
+  if (config !== undefined) {
+    return `could not use its own config: ${config}`;
+  }
+  const selection = collection.exec(stderr)?.groups?.excluded;
+  if (selection === undefined) {
+    return "did not confirm that it read the selected file";
+  }
+  if (selection === "1") {
+    return "did not read the file. Its config excluded it";
+  }
+  if (exitCode !== 0 && (exitCode !== 1 || !knownFinding.test(stderr))) {
+    const detail = stderr.split("\n").find((line) => /^\s*ERROR\s/u.test(line));
+    return detail?.trim() ?? `unexpected exit ${exitCode}`;
+  }
+  return /^\s*WARN .*$/mu.exec(stderr)?.[0]?.trim();
+};
+
 export const recoverTaplo = async (
   root: string,
   relative: string,
-  cause: string
+  cause: string,
+  timeoutMs = TAPLO_WASM_TIMEOUT_MS
 ): Promise<StepOutcome> => {
   const incomplete = (message: string): StepOutcome => ({
     findings: [],
@@ -109,8 +133,8 @@ export const recoverTaplo = async (
     .replaceAll(/[\\*?[\]{}()!+@|]/gu, "\\$&");
 
   // The WebAssembly HTTP client can wait indefinitely for a schema response.
-  const deadline = AbortSignal.timeout(TIMEOUT_SECONDS * 1000);
-  const timedOut = `did not finish within ${TIMEOUT_SECONDS} seconds`;
+  const deadline = AbortSignal.timeout(timeoutMs);
+  const timedOut = `did not finish within ${timeoutMs / 1000} seconds`;
   try {
     const configArgs = await nativeConfigArgs(root);
     const command = STANDALONE
@@ -132,26 +156,9 @@ export const recoverTaplo = async (
       deadline
     );
     deadline.throwIfAborted();
-    const config = configProblem(stderr);
-    if (config !== undefined) {
-      return incomplete(`could not use its own config: ${config}`);
-    }
-    const selection = collection.exec(stderr)?.groups?.excluded;
-    if (selection === undefined) {
-      return incomplete("did not confirm that it read the selected file");
-    }
-    if (selection === "1") {
-      return incomplete("did not read the file. Its config excluded it");
-    }
-    if (exitCode !== 0 && (exitCode !== 1 || !knownFinding.test(stderr))) {
-      const detail = stderr
-        .split("\n")
-        .find((line) => /^\s*ERROR\s/u.test(line));
-      return incomplete(detail?.trim() ?? `unexpected exit ${exitCode}`);
-    }
-    const warning = /^\s*WARN .*$/mu.exec(stderr)?.[0];
-    if (warning !== undefined) {
-      return incomplete(warning.trim());
+    const problem = checkExitAndStderr(exitCode, stderr);
+    if (problem !== undefined) {
+      return incomplete(problem);
     }
     const parsed = parseOutput(stderr, { path: relative, source: "taplo" });
     if (!parsed.ok) {
