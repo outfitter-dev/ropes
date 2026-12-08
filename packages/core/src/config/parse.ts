@@ -30,6 +30,7 @@ const OverrideSchema = z.strictObject({
   paths: Globs.min(1).describe(
     "Root-relative globs. The settings beside them apply to matching files."
   ),
+  rigging: overrideSwitch("deterministic check-placement checks run"),
   rules: RuleSwitchSchema.optional(),
   toml: TomlSchema.optional(),
   typescript: overrideSwitch("the matching files are type checked"),
@@ -61,6 +62,7 @@ export const ConfigFileSchema = z.strictObject({
   pilot: z
     .literal(PILOT_VERSION)
     .describe("The version of this unstable format. It must be stated."),
+  rigging: OPT_IN.rigging.optional(),
   rules: OPT_IN.rules.optional(),
   toml: TomlSchema.optional(),
   tools: z
@@ -102,6 +104,7 @@ const SETTING_TABLES = [
   "toml",
   "format",
   "lint",
+  "rigging",
   "rules",
   "typescript",
 ] as const;

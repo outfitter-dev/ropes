@@ -19,7 +19,7 @@ Git HEAD and the index must be readable. Track the pin and lockfile:
 export const HELP = `rope ${manifest.version}
 
 Usage: rope <explain|check|fix> [path...] [--changes[=<selector>]] [--json] [--strict]
-       rope check [path...] [--changes[=<selector>]] [--summary] [--verbose] [--json] [--strict]
+       rope check [path...] [--changes[=<selector>]] [--rigging] [--summary] [--verbose] [--json] [--strict]
        rope <explain|check> [path...] --at <UTC instant>
        rope compare [path...] [--json] [--strict] [--allow-code <name>...]
        rope doctor [--fix [--dry-run]] [--json] [--strict]
@@ -27,7 +27,7 @@ Usage: rope <explain|check|fix> [path...] [--changes[=<selector>]] [--json] [--s
        rope rules baseline [--yes] [--accept-new] [--json]
        rope init [--yes] [--dry-run] [--json] [--strict]
        rope fix [path...] --dry-run
-       rope explain [path...] [--rule <id>] [--trace] [--verbose] [--json]
+       rope explain [path...] [--changes[=<selector>]] [--rigging] [--rule <id>] [--trace] [--verbose] [--json]
        rope preset [list|update] [name] [--dry-run] [--json]
        rope preset <add|adopt|eject> <name> [--yes] [--dry-run] [--json]
        rope schema [command] [--json]

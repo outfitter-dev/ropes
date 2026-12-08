@@ -184,6 +184,7 @@ const main = async (argv: readonly string[]): Promise<number> => {
     ...(values.changes === undefined ? {} : { changes: values.changes }),
     cwd: process.cwd(),
     paths,
+    ...(values.rigging === true ? { rigging: true } : {}),
     strict: values.strict === true || process.env.CI === "true",
   };
   return await dispatch(verb, request, values, json);

@@ -118,6 +118,7 @@ export const invocation = (argv: readonly string[]) =>
       json: { type: "boolean" },
       migration: { type: "string" },
       parent: { type: "string" },
+      rigging: { type: "boolean" },
       rule: { type: "string" },
       strict: { type: "boolean" },
       summary: { type: "boolean" },
@@ -129,6 +130,27 @@ export const invocation = (argv: readonly string[]) =>
   });
 
 type Values = ReturnType<typeof invocation>["values"];
+
+const misplacedScope = (verb: string, values: Values): string | undefined => {
+  if (
+    values.changes !== undefined &&
+    !["explain", "check", "fix"].includes(verb)
+  ) {
+    return "--changes is only for explain, check, and fix.";
+  }
+  if (values.changes !== undefined && values.migration !== undefined) {
+    return "--changes cannot be combined with --migration.";
+  }
+  if (values.rigging === true && !["explain", "check"].includes(verb)) {
+    return "--rigging is only for explain and check.";
+  }
+  if (values.rigging === true && values.migration !== undefined) {
+    return "--rigging cannot be combined with --migration.";
+  }
+  return values.verbose === true && !["check", "explain"].includes(verb)
+    ? "--verbose is only for check and explain."
+    : undefined;
+};
 
 /** An option that belongs to one verb and was given to another. */
 const misplaced = (verb: string, values: Values): string | undefined => {
@@ -150,18 +172,7 @@ const misplaced = (verb: string, values: Values): string | undefined => {
   if (values.summary === true && values.migration !== undefined) {
     return "--summary cannot be combined with --migration.";
   }
-  if (
-    values.changes !== undefined &&
-    !["explain", "check", "fix"].includes(verb)
-  ) {
-    return "--changes is only for explain, check, and fix.";
-  }
-  if (values.changes !== undefined && values.migration !== undefined) {
-    return "--changes cannot be combined with --migration.";
-  }
-  return values.verbose === true && !["check", "explain"].includes(verb)
-    ? "--verbose is only for check and explain."
-    : undefined;
+  return misplacedScope(verb, values);
 };
 
 export const incompatibleOption = (

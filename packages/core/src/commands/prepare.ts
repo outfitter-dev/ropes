@@ -142,16 +142,32 @@ export const prepare = async (
   if (!pins.ok) {
     return { error: pins.message, ok: false };
   }
+  const effectiveConfig: RopesConfig =
+    request.rigging === true
+      ? {
+          ...config.value,
+          settings: [
+            ...config.value.settings.filter(
+              (entry) => entry.key !== "rigging.enabled"
+            ),
+            {
+              key: "rigging.enabled",
+              source: { kind: "default" },
+              value: true,
+            },
+          ],
+        }
+      : config.value;
   const settled = await settle(
     deps.adapters(
       pins.pins,
-      config.value.tools,
-      config.value.editor,
-      config.value.rulesLocal?.value,
-      config.value.install
+      effectiveConfig.tools,
+      effectiveConfig.editor,
+      effectiveConfig.rulesLocal?.value,
+      effectiveConfig.install
     ),
     root.root,
-    config.value
+    effectiveConfig
   );
   if (!settled.ok) {
     return settled;
@@ -159,7 +175,7 @@ export const prepare = async (
   const { adapters } = settled;
   const owned = adapters.flatMap((adapter) => adapter.descriptor.owns ?? []);
   const descriptors = adapters.map(({ descriptor }) => descriptor);
-  const unknown = unknownName(config.value, descriptors);
+  const unknown = unknownName(effectiveConfig, descriptors);
   if (unknown !== undefined) {
     return { error: unknown, ok: false };
   }
@@ -170,7 +186,7 @@ export const prepare = async (
   const { candidateProgram, changed, named, present } = gathered.value;
   let { all, selection } = gathered.value;
   let diffFocus: PathPlanInput["diffFocus"];
-  const protectedPaths = await protectedPathsAt(root.root, config.value, [
+  const protectedPaths = await protectedPathsAt(root.root, effectiveConfig, [
     ...all,
     ...owned,
   ]);
@@ -191,7 +207,7 @@ export const prepare = async (
   ): Plan =>
     resolvePlan({
       baseline: baseline.value,
-      config: config.value,
+      config: effectiveConfig,
       ...(focus === undefined ? {} : { diffFocus: focus }),
       ...(ignored === undefined ? {} : { ignored }),
       descriptors: adapters.map(({ descriptor }) =>
@@ -229,7 +245,7 @@ export const prepare = async (
   }
   const unread = await protectedTableProblem(
     root.root,
-    config.value,
+    effectiveConfig,
     adapters,
     resolve
   );
@@ -286,7 +302,7 @@ export const prepare = async (
   );
   return await validatePreparedDelegation({
     adapters,
-    config: config.value,
+    config: effectiveConfig,
     plan,
     present,
     protectedPaths,

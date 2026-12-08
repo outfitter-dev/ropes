@@ -28,7 +28,28 @@ export const runCheck = async (
     plan.selection.kind === "workspace"
       ? idleOf(prepared.value).map(describeIdle)
       : [];
-  const extra = [...selectionNotices(plan.selection), ...idle];
+  const descriptorById = new Map(
+    adapters.map((adapter) => [adapter.descriptor.id, adapter.descriptor])
+  );
+  const partialScopeNotices =
+    plan.selection.kind === "paths"
+      ? plan.batches.flatMap((batch) => {
+          const template = descriptorById.get(
+            batch.adapter
+          )?.partialScopeNotice;
+          if (template === undefined) {
+            return [];
+          }
+          const count = batch.paths.length;
+          const files = `${count} ${count === 1 ? "file" : "files"}`;
+          return [template.replaceAll("{files}", files)];
+        })
+      : [];
+  const extra = [
+    ...selectionNotices(plan.selection),
+    ...partialScopeNotices,
+    ...idle,
+  ];
   return {
     ok: true,
     value:
