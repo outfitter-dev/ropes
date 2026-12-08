@@ -7,6 +7,7 @@ import manifest from "../package.json" with { type: "json" };
 import { taploAdapter } from "../src/adapters/taplo/adapter.ts";
 import { DEFAULT_CONFIG } from "../src/contracts/config.ts";
 import { parsePlan } from "../src/contracts/parse.ts";
+import { encodePlan } from "../src/contracts/wire.ts";
 import { explain } from "../src/index.ts";
 import { resolvePlan } from "../src/policy/resolve.ts";
 import { renderPlan } from "../src/render/plan.ts";
@@ -48,7 +49,7 @@ test("strict explain declares bundled recovery beside the native Taplo pin", asy
   expect(
     plan.batches.find(({ adapter }) => adapter === "taplo")?.recovery
   ).toEqual(native?.recovery);
-  const serialized = JSON.stringify(plan);
+  const serialized = JSON.stringify(encodePlan(plan));
   const parsed = parsePlan(JSON.parse(serialized));
   expect(parsed.ok).toBe(true);
   if (parsed.ok) {
@@ -107,7 +108,7 @@ test("plans without recovery metadata retain their existing schema", () => {
   });
   expect(plan.paths[0]?.steps[0]?.recovery).toBeUndefined();
   expect(plan.batches[0]?.recovery).toBeUndefined();
-  const parsed = parsePlan(plan);
+  const parsed = parsePlan(encodePlan(plan));
   expect(parsed.ok).toBe(true);
   if (parsed.ok) {
     expect(parsed.value).toEqual(plan);

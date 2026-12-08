@@ -8,15 +8,17 @@ import { DoctorReportSchema } from "../contracts/doctor.ts";
 import { FailureSchema } from "../contracts/failure.ts";
 import { FixReportSchema } from "../contracts/fix.ts";
 import { InitReportSchema } from "../contracts/init.ts";
-import { PlanSchema, SCHEMA_VERSION } from "../contracts/plan.ts";
+import { SCHEMA_VERSION } from "../contracts/plan.ts";
 import { PresetReportSchema } from "../contracts/preset.ts";
 import { RelocateReportSchema } from "../contracts/relocate.ts";
-import { EXIT_CODE, ResultSchema } from "../contracts/result.ts";
+import { EXIT_CODE } from "../contracts/result.ts";
 import {
   RulesAdoptReportSchema,
   RulesBaselineReportSchema,
   RulesReportSchema,
 } from "../contracts/rules-report.ts";
+import { CheckSummarySchema } from "../contracts/summary.ts";
+import { WirePlanSchema, WireResultSchema } from "../contracts/wire.ts";
 import type { Command } from "./command.ts";
 
 /**
@@ -24,11 +26,12 @@ import type { Command } from "./command.ts";
  * them prints on stderr when it could not run.
  */
 export const OUTPUT_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
-  check: ResultSchema,
+  check: WireResultSchema,
   "check migration": CleanupReportSchema,
+  "check summary": CheckSummarySchema,
   compare: CompareReportSchema,
   doctor: DoctorReportSchema,
-  explain: PlanSchema,
+  explain: WirePlanSchema,
   "explain migration": CleanupReportSchema,
   failure: FailureSchema,
   fix: FixReportSchema,

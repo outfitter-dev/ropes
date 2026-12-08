@@ -3,7 +3,10 @@ import { link, unlink } from "node:fs/promises";
 import path from "node:path";
 
 import { FixReportSchema } from "../../core/src/contracts/fix.ts";
-import { ResultSchema } from "../../core/src/contracts/result.ts";
+import {
+  decodeResult,
+  WireResultSchema,
+} from "../../core/src/contracts/wire.ts";
 import {
   fixtureGit,
   runEntry,
@@ -77,7 +80,9 @@ fix: '"ES2022"'
     expect(adoption.exitCode).toBe(0);
     const check = await run("check");
     expect(check.exitCode).toBe(1);
-    const observed = ResultSchema.parse(JSON.parse(check.stdout));
+    const observed = decodeResult(
+      WireResultSchema.parse(JSON.parse(check.stdout))
+    );
     const findings = observed.steps.flatMap((step) => step.findings);
     expect(findings.find((finding) => finding.rule === RULE)?.fixable).toBe(
       true

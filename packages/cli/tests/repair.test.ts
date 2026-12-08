@@ -4,6 +4,7 @@ import { devNull, tmpdir } from "node:os";
 import path from "node:path";
 
 import { parseResult, readRepairs } from "@ropes/core";
+import { renderJson } from "@ropes/core/render";
 
 import {
   fixtureGit,
@@ -81,7 +82,7 @@ test("a fresh offline reader recovers the failed attempt and verified repair", a
       expect(
         original.steps.flatMap((step) => step.findings.map(({ rule }) => rule))
       ).toContain("local/private-import");
-      await Bun.write(baseline, JSON.stringify(original));
+      await Bun.write(baseline, renderJson(original));
       const hook = async (id: string, directory = records) => {
         const child = Bun.spawn([process.execPath, HOOK.pathname], {
           cwd: main.root,

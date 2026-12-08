@@ -14,7 +14,7 @@ import type { CommandRequest } from "../src/commands/command.ts";
 import { createCommands } from "../src/commands/registry.ts";
 import { DoctorReportSchema } from "../src/contracts/doctor.ts";
 import { PresetReportSchema } from "../src/contracts/preset.ts";
-import { ResultSchema } from "../src/contracts/result.ts";
+import { decodeResult, WireResultSchema } from "../src/contracts/wire.ts";
 import { installTools } from "./tool-packages.ts";
 
 const commands = createCommands({ adapters: adaptersFor });
@@ -55,11 +55,12 @@ const install = (version: string, under: string = root): Promise<number> =>
 /** The findings `check` reports on the kept lint preset. */
 const found = async (): Promise<{ rule: string; fixable: boolean }[]> => {
   const checked = await run("check");
-  return ResultSchema.parse(JSON.parse(checked.output ?? "null")).steps.flatMap(
-    (step) =>
-      step.path === KEPT
-        ? step.findings.map(({ fixable, rule }) => ({ fixable, rule }))
-        : []
+  return decodeResult(
+    WireResultSchema.parse(JSON.parse(checked.output ?? "null"))
+  ).steps.flatMap((step) =>
+    step.path === KEPT
+      ? step.findings.map(({ fixable, rule }) => ({ fixable, rule }))
+      : []
   );
 };
 

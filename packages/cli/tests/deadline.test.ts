@@ -70,12 +70,19 @@ test("a scheduled rule changes verdict at midnight UTC on unchanged source", asy
       ok: false,
     });
     expect(
-      json(await run(["explain", ADVISORY, "--at", BEFORE, "--json"]))
-    ).toEqual(plan);
+      parsePlan(
+        json(await run(["explain", ADVISORY, "--at", BEFORE, "--json"]))
+      )
+    ).toEqual({ ok: true, value: plan });
     expect(
-      json(await main.rope(["explain", ADVISORY, "--at", BEFORE, "--json"]))
-    ).toEqual(plan);
-    expect(json(await checkAt(BEFORE))).toEqual(observed.value);
+      parsePlan(
+        json(await main.rope(["explain", ADVISORY, "--at", BEFORE, "--json"]))
+      )
+    ).toEqual({ ok: true, value: plan });
+    expect(parseResult(json(await checkAt(BEFORE)))).toEqual({
+      ok: true,
+      value: observed.value,
+    });
     const text = await run(["check", ADVISORY, "--at", BEFORE]);
     expect(text.stdout).toContain(`Simulated evaluation at ${BEFORE}`);
     expect(text.stdout).toContain(`Next enforcement transition: ${DEADLINE}`);

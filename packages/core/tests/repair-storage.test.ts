@@ -38,7 +38,7 @@ const inputFor = (result: Result): RepairInput => ({
   tools: [],
 });
 
-test.each([2, 3, 4, 5, 6])(
+test.each([2, 3, 4, 5, 6, 7])(
   "the offline reader preserves version %i observations verbatim",
   async (version) => {
     const directory = await mkdtemp(path.join(tmpdir(), "ropes-archive-"));
@@ -110,6 +110,7 @@ test.each([
   [6, 5],
   [5, 6],
   [6, 7],
+  [7, 8],
 ])(
   "the offline reader rejects archived result v%i with plan v%i",
   (version, planVersion) => {

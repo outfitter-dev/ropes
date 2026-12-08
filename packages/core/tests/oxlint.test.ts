@@ -10,8 +10,8 @@ import {
 } from "../src/adapters/oxlint/adapter.ts";
 import { adaptersFor } from "../src/adapters/registry.ts";
 import { createCommands } from "../src/commands/registry.ts";
-import { PlanSchema } from "../src/contracts/plan.ts";
 import type { PlannedPath } from "../src/contracts/plan.ts";
+import { decodePlan, WirePlanSchema } from "../src/contracts/wire.ts";
 import { checkOne, fixOne } from "./one-file.ts";
 
 const installed = whichLocal("oxlint") !== null;
@@ -219,7 +219,9 @@ test("a TypeScript file gets a lint step only when the config switches lint on",
       async (root) => {
         await mkdir(path.join(root, ".git"));
         const ran = await explain?.({ cwd: root, json: true, paths: ["a.ts"] });
-        const plan = PlanSchema.parse(JSON.parse(ran?.output ?? "null"));
+        const plan = decodePlan(
+          WirePlanSchema.parse(JSON.parse(ran?.output ?? "null"))
+        );
         return plan.paths.flatMap((entry) =>
           entry.steps.map((step) => step.adapter)
         );
@@ -309,7 +311,9 @@ test("a kept preset gets a lint step that only reads", async () => {
   await inRepo({ "a.ts": "", "rope.toml": config }, async (root) => {
     await mkdir(path.join(root, ".git"));
     const ran = await explain?.({ cwd: root, json: true, paths: [] });
-    const plan = PlanSchema.parse(JSON.parse(ran?.output ?? "null"));
+    const plan = decodePlan(
+      WirePlanSchema.parse(JSON.parse(ran?.output ?? "null"))
+    );
     const lint = (pick: (entry: PlannedPath) => boolean) =>
       plan.paths
         .filter(pick)

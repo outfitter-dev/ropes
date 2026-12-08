@@ -145,11 +145,15 @@ export const smoke = async (
     path.join(consumer, "explain.ts"),
     `
 import { explain, parsePlan } from "@ropes/core";
+import { renderPlanJson } from "@ropes/core/render";
 const result = await explain({ cwd: process.cwd(), paths: ["README.md"] });
 if (!result.ok) throw new Error(result.error);
-const parsed = parsePlan(result.value.plan);
-if (!parsed.ok) throw new Error(JSON.stringify(parsed.error));
-console.log(JSON.stringify(parsed.value));
+const wire = renderPlanJson(result.value.plan);
+const fromWire = parsePlan(JSON.parse(wire));
+if (!fromWire.ok) throw new Error(JSON.stringify(fromWire.error));
+const fromDomain = parsePlan(result.value.plan);
+if (!fromDomain.ok) throw new Error(JSON.stringify(fromDomain.error));
+console.log(wire);
 `
   );
   await Bun.write(

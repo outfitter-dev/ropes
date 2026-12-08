@@ -2,6 +2,8 @@ import { expect } from "bun:test";
 import { chmod, rm } from "node:fs/promises";
 import path from "node:path";
 
+import { parsePlan } from "@ropes/core";
+
 import {
   CONFIG,
   json,
@@ -111,12 +113,15 @@ proof(
       main.root
     );
     expect(planned.exitCode).toBe(0);
-    expect(json(planned)).toMatchObject({
-      paths: [
-        { path: "README.md", steps: [{ adapter: "rumdl" }] },
-        { path: "ignored/notes.md", skipped: { reason: "excluded" } },
-        { path: "legacy/old.md", steps: [] },
-      ],
+    expect(parsePlan(json(planned))).toMatchObject({
+      ok: true,
+      value: {
+        paths: [
+          { path: "README.md", steps: [{ adapter: "rumdl" }] },
+          { path: "ignored/notes.md", skipped: { reason: "excluded" } },
+          { path: "legacy/old.md", steps: [] },
+        ],
+      },
     });
     const doctor = await main.rope(["doctor"]);
     expect(doctor.exitCode).toBe(0);

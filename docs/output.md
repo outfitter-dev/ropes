@@ -4,15 +4,15 @@ Run `rope schema` to list the available schemas. `rope schema explain`, `rope sc
 
 Commands print plain text for people or one structured document with `--json`. `policy snapshot` always prints its JSON artifact. Output can be piped without a terminal.
 
-The current shared output version is 7. Ropes-owned finding IDs are `ropes/managed-file`, `ropes/preset-dependency`, `ropes/fix-conflict`, `ropes/unused-disable`, and `ropes/unknown-disable`. Plans identify Ropes’ built-in setup steps with `tool: "ropes"`.
+The current shared output version is 8. Ropes-owned finding IDs are `ropes/managed-file`, `ropes/preset-dependency`, `ropes/fix-conflict`, `ropes/unused-disable`, and `ropes/unknown-disable`. Plans identify Ropes’ built-in setup steps with `tool: "ropes"`.
 
 `parsePlan` and `parseResult` reject older versions, including version 6, version 5 and version 4 plans and results and version 3 results with `cinch/` finding IDs. Rerun the command to produce current qualification evidence. The offline repair reader preserves version 6, version 5, version 4, version 3 and version 2 observations and their original IDs verbatim. New repair submissions require current results. Repair records and policy snapshots retain their own version 1 envelopes. Cleanup reports use envelope version 1 and require the current output version for nested plans and results. Rerun cleanup to replace an older report before qualification.
 
-Version 7 ships with Ropes 0.2.0 and covers the comparison verdict, finding and rule reports, check baseline fields, `rules baseline` report, and doctor baseline block added since 0.1.0. Consumers upgrading from output version 6 must rerun commands and validate the new reports before qualifying results.
+Version 8 also rejects version 7 plans and results in `parsePlan` / `parseResult` while preserving version 7 observations verbatim in the offline repair reader. Version 8 normalizes `plan.paths` via `policies`, `stepProfiles`, and `profiles` lookup tables and summarizes clean passed batch steps in `passed` (by `plan.batches` index) while preserving 100% lossless per-file completion evidence and `parseResult` / `parsePlan` compatibility. `rope check --summary --json` adds an opt-in, separately versioned summary contract (`schemaVersion: 1`, `rope schema check summary`, `parseSummary`) for bounded agent and log consumption. Consumers upgrading from output version 7 (including Forge qualification tracked in [FOR-116](https://linear.app/outfitter/issue/FOR-116)) must decode normalized schema 8 reports via `parseResult` / `parsePlan` (or `decodeResult` / `decodePlan`) and rerun commands before qualifying results.
 
 ## Text
 
-The default. It has no color, no cursor movement and no prompt, so it reads the same in a terminal, a pipe and a log. Its wording may change in any release. Scripts should read the JSON.
+The default. It has no color, no cursor movement and no prompt, so it reads the same in a terminal, a pipe and a log. Clean `rope check` runs collapse delegated paths into a grouped summary line and cap repetitive findings per rule with explicit omission counts; repo-wide `rope explain` groups files sharing identical policy and step profiles. Pass `--verbose` (or explicit paths to `explain`) for per-path detail. Text wording may change in any release; scripts should read `--json`.
 
 ## `--json`
 
@@ -33,7 +33,7 @@ A command that could not run at all prints nothing on stdout. Its reason goes to
 ```json
 {
   "error": { "message": "no-such-file.md does not exist." },
-  "schemaVersion": 7
+  "schemaVersion": 8
 }
 ```
 

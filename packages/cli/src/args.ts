@@ -88,7 +88,9 @@ export const invocation = (argv: readonly string[]) =>
       parent: { type: "string" },
       rule: { type: "string" },
       strict: { type: "boolean" },
+      summary: { type: "boolean" },
       trace: { type: "boolean" },
+      verbose: { type: "boolean" },
       version: { short: "v", type: "boolean" },
       yes: { short: "y", type: "boolean" },
     },
@@ -104,8 +106,20 @@ const misplaced = (verb: string, values: Values): string | undefined => {
   if (values["allow-code"] !== undefined && verb !== "compare") {
     return "--allow-code is only for compare.";
   }
-  return values.fix === true && verb !== "doctor"
-    ? "--fix is only for doctor."
+  if (values.fix === true && verb !== "doctor") {
+    return "--fix is only for doctor.";
+  }
+  if (values.summary === true && verb !== "check") {
+    return "--summary is only for check.";
+  }
+  if (values.summary === true && values.verbose === true) {
+    return "--summary cannot be combined with --verbose.";
+  }
+  if (values.summary === true && values.migration !== undefined) {
+    return "--summary cannot be combined with --migration.";
+  }
+  return values.verbose === true && !["check", "explain"].includes(verb)
+    ? "--verbose is only for check and explain."
     : undefined;
 };
 

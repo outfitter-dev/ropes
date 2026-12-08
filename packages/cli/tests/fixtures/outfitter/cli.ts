@@ -2,6 +2,7 @@
 import { parseArgs } from "node:util";
 
 import { check, explain, exitCodeOf, fix } from "@ropes/core";
+import { renderFixJson, renderJson, renderPlanJson } from "@ropes/core/render";
 
 import manifest from "./package.json" with { type: "json" };
 
@@ -30,20 +31,20 @@ if (values.version === true) {
   if (!ran.ok) {
     throw new Error(ran.error);
   }
-  console.log(JSON.stringify(ran.value.plan));
+  console.log(renderPlanJson(ran.value.plan));
 } else if (verb === "check") {
   const ran = await check(request);
   if (!ran.ok) {
     throw new Error(ran.error);
   }
-  console.log(JSON.stringify(ran.value));
+  console.log(renderJson(ran.value));
   process.exitCode = exitCodeOf(ran.value);
 } else if (verb === "fix") {
   const ran = await fix({ ...request, dryRun: values["dry-run"] === true });
   if (!ran.ok) {
     throw new Error(ran.error);
   }
-  console.log(JSON.stringify(ran.value));
+  console.log(renderFixJson(ran.value));
   process.exitCode = exitCodeOf(ran.value.result);
 } else {
   throw new Error(

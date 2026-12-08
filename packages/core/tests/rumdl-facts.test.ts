@@ -6,7 +6,7 @@ import path from "node:path";
 import { adaptersFor } from "../src/adapters/registry.ts";
 import { factsIn, parseResolved } from "../src/adapters/rumdl/facts.ts";
 import { createCommands } from "../src/commands/registry.ts";
-import { ResultSchema } from "../src/contracts/result.ts";
+import { decodeResult, WireResultSchema } from "../src/contracts/wire.ts";
 
 const PRINTED = `[global]
 disable = ["MD013"]     [from .ropes/configs/presets/rumdl.toml]
@@ -89,7 +89,9 @@ const drift = async (authored: string | null): Promise<string[]> => {
       await Bun.write(path.join(root, ".rumdl.toml"), authored);
     }
     const ran = await commands.check?.(request);
-    const result = ResultSchema.parse(JSON.parse(ran?.output ?? ""));
+    const result = decodeResult(
+      WireResultSchema.parse(JSON.parse(ran?.output ?? ""))
+    );
     return result.steps
       .flatMap((step) => step.findings)
       .filter((finding) => finding.rule.startsWith("shared-fact/"))

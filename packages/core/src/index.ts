@@ -45,8 +45,24 @@ export {
   parseFinding,
   parsePlan,
   parseResult,
+  parseSummary,
 } from "./contracts/parse.ts";
 export type { Plan } from "./contracts/plan.ts";
+export {
+  CheckSummarySchema,
+  SUMMARY_SCHEMA_VERSION,
+  summarizeResult,
+} from "./contracts/summary.ts";
+export type { CheckSummary } from "./contracts/summary.ts";
+export {
+  decodePlan,
+  decodeResult,
+  encodePlan,
+  encodeResult,
+  WirePlanSchema,
+  WireResultSchema,
+} from "./contracts/wire.ts";
+export type { WirePlan, WireResult } from "./contracts/wire.ts";
 export type {
   PolicyPreview,
   PolicySnapshot,

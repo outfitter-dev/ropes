@@ -9,6 +9,7 @@ import {
   parseResult,
   saveRepair,
 } from "@ropes/core";
+import { renderJson } from "@ropes/core/render";
 
 import { RATIONALE } from "./trace-fixture.ts";
 
@@ -132,5 +133,5 @@ try {
 } catch (error) {
   console.error(`Repair evidence was not saved: ${String(error)}`);
 }
-console.log(JSON.stringify(result));
+console.log(renderJson(result));
 process.exitCode = exitCodeOf(result);

@@ -11,6 +11,7 @@ import type { RopesConfig } from "../src/contracts/config.ts";
 import { DEFAULT_CONFIG } from "../src/contracts/config.ts";
 import { parsePlan } from "../src/contracts/parse.ts";
 import type { Provenance } from "../src/contracts/plan.ts";
+import { encodePlan } from "../src/contracts/wire.ts";
 import { unknownOff, unknownPacks } from "../src/policy/packs.ts";
 import { resolvePlan } from "../src/policy/resolve.ts";
 import { rulesBlock } from "../src/render/rules.ts";
@@ -84,7 +85,7 @@ test("a pack runs only where the repository has a file it is about", () => {
     { name: "typescript" },
   ]);
   expect(plan.rules?.[1]?.found).toBeUndefined();
-  expect(parsePlan(structuredClone(plan)).ok).toBe(true);
+  expect(parsePlan(structuredClone(encodePlan(plan))).ok).toBe(true);
 });
 
 test("a file Ropes keeps makes no pack relevant", () => {
