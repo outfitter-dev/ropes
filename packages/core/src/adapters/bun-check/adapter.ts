@@ -2,8 +2,13 @@ import type { Adapter, AdapterDescriptor, StepInput } from "../adapter.ts";
 import { allIncomplete } from "../batch.ts";
 import { probeOnPath } from "../on-path.ts";
 import { heldTo } from "../pins.ts";
+import { missingCodegenReason } from "./codegen.ts";
 import { withoutKeptImports } from "./kept-imports.ts";
 import type { KeptImport } from "./kept-imports.ts";
+import {
+  replacedTscRules,
+  replacesTsc,
+} from "./migrate/typescript-compiler/index.ts";
 import { checkBatch } from "./run.ts";
 
 const ID = "bun-check";
@@ -20,6 +25,8 @@ export interface BunCheckOptions {
   readonly version?: string | undefined;
   /** The executable to look up on `PATH`. */
   readonly command?: string;
+  /** Root-relative compiler config filename (for codegen and compare checks). */
+  readonly configFile?: string;
   /** Root configs that must import a file Ropes keeps by its full name. */
   readonly keptImports?: readonly KeptImport[];
   /** Project config filenames that invalidate whole-workspace type checking. */
@@ -50,6 +57,15 @@ export const bunCheckAdapter = (options: BunCheckOptions = {}): Adapter => {
     writes: false,
   };
   const run = async (input: StepInput) => {
+    if (options.configFile !== undefined) {
+      const missingCodegen = await missingCodegenReason(
+        input.root,
+        options.configFile
+      );
+      if (missingCodegen !== null) {
+        return allIncomplete(input, missingCodegen);
+      }
+    }
     const binary = Bun.which(command);
     return binary === null
       ? allIncomplete(input, `${command} is not on PATH`)
@@ -64,5 +80,11 @@ export const bunCheckAdapter = (options: BunCheckOptions = {}): Adapter => {
     descriptor,
     fix: run,
     probe: () => probeOnPath(command),
+    ...(options.configFile === undefined
+      ? {}
+      : {
+          replacedRules: replacedTscRules(options.configFile),
+          replaces: replacesTsc(options.configFile),
+        }),
   };
 };

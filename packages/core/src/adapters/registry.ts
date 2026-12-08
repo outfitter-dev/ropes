@@ -104,6 +104,7 @@ export const adaptersFor = (
   riggingInspectAdapter(),
   compilerApiAdapter(pins.bun, "tsconfig.json"),
   bunCheckAdapter({
+    configFile: "tsconfig.json",
     keptImports: [...lintImports(), ...formatImports()],
     programInputs: ["tsconfig.json", "tsconfig.*.json", "*.json", "*.jsonc"],
     version: pins.bun,
