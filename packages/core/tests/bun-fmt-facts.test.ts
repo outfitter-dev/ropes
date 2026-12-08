@@ -209,7 +209,7 @@ if ! /bin/mkdir "$0.active" 2>/dev/null; then exit 70; fi
 trap '/bin/rmdir "$0.active"' EXIT
 /bin/sleep 0.01
 printf '.' >> "$0.calls"
-if [ "$3" = "--doctor" ]; then
+if [ "$4" = "--doctor" ]; then
   printf '%s' "$#" > "$0.doctor-argc"
   printf '{"config":{"bunfig":null,"path":".prettierrc.json"}}'
 else
@@ -227,7 +227,7 @@ fi
       if (observed.ok) {
         expect(observed.facts.map((fact) => fact.path)).toEqual(paths);
       }
-      expect(await Bun.file(`${command}.doctor-argc`).text()).toBe("6");
+      expect(await Bun.file(`${command}.doctor-argc`).text()).toBe("7");
       expect(await Bun.file(`${command}.calls`).text()).toBe("..");
     });
   }

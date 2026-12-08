@@ -3,6 +3,7 @@ import path from "node:path";
 import type { FileOutcome, StepInput } from "../adapter.ts";
 import { allIncomplete, inChunks } from "../batch.ts";
 import { exec } from "../exec.ts";
+import { bunConfigFlag } from "./bunfig.ts";
 import { linesOf, parseOutput, writeFailures } from "./output.ts";
 
 const NAME = "bun fmt";
@@ -16,10 +17,15 @@ const lastLine = (text: string): string => text.trim().split("\n").at(-1) ?? "";
  * with `!` as files to leave out, and then takes the whole folder. It
  * prints the names without the `./`.
  */
-const run = (binary: string, input: StepInput, flags: readonly string[]) =>
-  exec(
+const run = async (
+  binary: string,
+  input: StepInput,
+  flags: readonly string[]
+) =>
+  await exec(
     [
       binary,
+      await bunConfigFlag(input.root),
       "fmt",
       "--no-script",
       ...flags,
