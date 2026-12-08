@@ -45,7 +45,8 @@
                 "rules",
                 "deadcode",
                 "editor",
-                "install"
+                "install",
+                "terminology"
               ]
             }
           },
@@ -355,6 +356,16 @@
             },
             "additionalProperties": false
           },
+          "terminology": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "description": "Whether retired terminology is checked.",
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          },
           "toml": {
             "type": "object",
             "properties": {
@@ -449,6 +460,96 @@
           }
         }
       },
+      "additionalProperties": false
+    },
+    "terminology": {
+      "description": "Declarative retired terminology rules checked across all planned text files and tracked paths.",
+      "readOnly": true,
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "exclude_files": {
+          "readOnly": true,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "rules": {
+          "readOnly": true,
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "readOnly": true,
+            "type": "object",
+            "properties": {
+              "allow": {
+                "readOnly": true,
+                "type": "array",
+                "items": {
+                  "readOnly": true,
+                  "type": "object",
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "lines": {
+                      "readOnly": true,
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "reason": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": ["file", "lines", "reason"],
+                  "additionalProperties": false
+                }
+              },
+              "allow_files": {
+                "readOnly": true,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "case_sensitive": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "match_paths": {
+                "type": "boolean"
+              },
+              "pattern": {
+                "type": "string",
+                "minLength": 1
+              },
+              "replacement": {
+                "type": "string",
+                "minLength": 1
+              },
+              "term": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["rules"],
       "additionalProperties": false
     },
     "toml": {

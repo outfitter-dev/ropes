@@ -1,6 +1,7 @@
 import type { ToolTables } from "../contracts/config.ts";
 import type { EditorSettings } from "../contracts/editor.ts";
 import type { InstallSettings } from "../contracts/install.ts";
+import type { TerminologySettings } from "../contracts/terminology.ts";
 import type { Adapter } from "./adapter.ts";
 import { rulesAdapter } from "./ast-grep/adapter.ts";
 import { bunCheckAdapter } from "./bun-check/adapter.ts";
@@ -28,6 +29,7 @@ import { riggingInspectAdapter } from "./rigging-inspect/adapter.ts";
 import { rumdlAdapter } from "./rumdl/adapter.ts";
 import { RUMDL_TABLE, rumdlPresetAdapter } from "./rumdl/preset.ts";
 import { taploAdapter } from "./taplo/adapter.ts";
+import { terminologyAdapter } from "./terminology-text/adapter.ts";
 import { tsconfigPreset } from "./tsconfig/preset.ts";
 
 export { startTaploWorker as startBundledEngine } from "./taplo/wasm.ts";
@@ -57,10 +59,12 @@ export const adaptersFor = (
   tables: ToolTables = {},
   editor?: EditorSettings,
   localRules?: readonly string[],
-  install?: InstallSettings
+  install?: InstallSettings,
+  terminology?: TerminologySettings
 ): readonly Adapter[] => [
   editorFileAdapter(editor),
   editorTextAdapter(editor),
+  terminologyAdapter(terminology),
   bunInstallAdapter(install),
   rumdlPresetAdapter({ table: tables[RUMDL_TABLE] }),
   oxlintPreset(HAS_SOURCE, tables[OXLINT_TABLE]),

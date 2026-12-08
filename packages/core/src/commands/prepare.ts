@@ -10,6 +10,7 @@ import type { InstallSettings } from "../contracts/install.ts";
 import type { Plan, Selection } from "../contracts/plan.ts";
 import type { RepoRoot } from "../contracts/root.ts";
 import type { PackageTarget } from "../contracts/targets.ts";
+import type { TerminologySettings } from "../contracts/terminology.ts";
 import type { PathPlanInput } from "../policy/plan-path.ts";
 import { resolvePlan } from "../policy/resolve.ts";
 import { readBaseline } from "./baseline.ts";
@@ -34,7 +35,8 @@ export interface CommandDeps {
     tables?: ToolTables,
     editor?: EditorSettings,
     localRules?: readonly string[],
-    install?: InstallSettings
+    install?: InstallSettings,
+    terminology?: TerminologySettings
   ) => readonly Adapter[];
 }
 
@@ -164,7 +166,8 @@ export const prepare = async (
       effectiveConfig.tools,
       effectiveConfig.editor,
       effectiveConfig.rulesLocal?.value,
-      effectiveConfig.install
+      effectiveConfig.install,
+      effectiveConfig.terminology
     ),
     root.root,
     effectiveConfig

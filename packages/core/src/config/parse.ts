@@ -12,6 +12,7 @@ import { ENFORCEMENT_PREFIX } from "../contracts/enforcement.ts";
 import type { EnforcementSetting } from "../contracts/enforcement.ts";
 import { InstallSchema } from "../contracts/install.ts";
 import type { PolicyValue, Provenance } from "../contracts/plan.ts";
+import { TerminologySettingsSchema } from "../contracts/terminology.ts";
 import { DelegatesSchema } from "./delegates.ts";
 import {
   Globs,
@@ -32,6 +33,7 @@ const OverrideSchema = z.strictObject({
   ),
   rigging: overrideSwitch("deterministic check-placement checks run"),
   rules: RuleSwitchSchema.optional(),
+  terminology: overrideSwitch("retired terminology is checked"),
   toml: TomlSchema.optional(),
   typescript: overrideSwitch("the matching files are type checked"),
 });
@@ -64,6 +66,9 @@ export const ConfigFileSchema = z.strictObject({
     .describe("The version of this unstable format. It must be stated."),
   rigging: OPT_IN.rigging.optional(),
   rules: OPT_IN.rules.optional(),
+  terminology: TerminologySettingsSchema.optional().describe(
+    "Declarative retired terminology rules checked across all planned text files and tracked paths."
+  ),
   toml: TomlSchema.optional(),
   tools: z
     .record(z.string().min(1), z.record(z.string(), z.unknown()))
@@ -168,6 +173,20 @@ const build = (
             value: table.editor.check,
           },
         ]),
+    ...(table.terminology === undefined
+      ? []
+      : [
+          {
+            key: "terminology.enabled",
+            source: from(
+              origin,
+              table.terminology.enabled === undefined
+                ? "terminology"
+                : "terminology.enabled"
+            ),
+            value: table.terminology.enabled ?? true,
+          },
+        ]),
     ...enforcementSettings(enforcement, origin, ""),
   ];
   const overrides: ConfigOverride[] = (table.overrides ?? []).map(
@@ -178,6 +197,15 @@ const build = (
         paths: override.paths,
         settings: [
           ...settingsOf({ ...override, rules: switches }, origin, prefix),
+          ...(override.terminology?.enabled === undefined
+            ? []
+            : [
+                {
+                  key: "terminology.enabled",
+                  source: from(origin, `${prefix}terminology.enabled`),
+                  value: override.terminology.enabled,
+                },
+              ]),
           ...enforcementSettings(levels, origin, prefix),
         ],
       };
@@ -222,6 +250,9 @@ const build = (
       ? {}
       : { rulesPacks: { source: from(origin, "rules.packs"), value: packs } }),
     settings: overDefaults(base),
+    ...(table.terminology === undefined
+      ? {}
+      : { terminology: table.terminology }),
     tools: table.tools ?? {},
   };
 };
