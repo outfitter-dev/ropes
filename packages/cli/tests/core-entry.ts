@@ -1,4 +1,5 @@
 import { check, exitCodeOf, explain, fix } from "@ropes/core";
+import { renderJson, renderPlanJson } from "@ropes/core/render";
 
 const [verb, file] = process.argv.slice(2);
 const request = { cwd: process.cwd(), paths: file === undefined ? [] : [file] };
@@ -8,7 +9,7 @@ if (verb === "explain") {
   if (!ran.ok) {
     throw new Error(ran.error);
   }
-  console.log(JSON.stringify(ran.value.plan));
+  console.log(renderPlanJson(ran.value.plan));
 } else if (verb === "fix") {
   const ran = await fix({ ...request, dryRun: true });
   if (!ran.ok) {
@@ -21,6 +22,6 @@ if (verb === "explain") {
   if (!ran.ok) {
     throw new Error(ran.error);
   }
-  console.log(JSON.stringify(ran.value));
+  console.log(renderJson(ran.value));
   process.exitCode = exitCodeOf(ran.value);
 }

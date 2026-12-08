@@ -13,7 +13,8 @@ export const showExplanation = async (
   request: ReadRequest,
   json: boolean,
   detailed: boolean,
-  rule?: string
+  rule?: string,
+  verbose = false
 ): Promise<number> => {
   if (rule !== undefined) {
     const result = await explainRule({ ...request, rule, trace: detailed });
@@ -42,6 +43,6 @@ export const showExplanation = async (
     return fail(ran.error, json);
   }
   const { plan } = ran.value;
-  print(json ? renderPlanJson(plan) : renderPlan(plan, ran.value));
+  print(json ? renderPlanJson(plan) : renderPlan(plan, ran.value, { verbose }));
   return EXIT_CODE.clean;
 };

@@ -33,6 +33,7 @@ test("rope lists public schemas and describes real versioned output", async () =
       commands: [
         "check",
         "check migration",
+        "check summary",
         "compare",
         "doctor",
         "explain",
@@ -52,7 +53,7 @@ test("rope lists public schemas and describes real versioned output", async () =
         "rules list",
       ],
       files: ["config"],
-      schemaVersion: 7,
+      schemaVersion: 8,
     });
     for (const command of ["explain", "check", "fix", "init"]) {
       // eslint-disable-next-line no-await-in-loop -- verify schema and report for each command
@@ -63,9 +64,9 @@ test("rope lists public schemas and describes real versioned output", async () =
       expect(schema.exitCode).toBe(0);
       expect(report.exitCode).toBe(0);
       expect(JSON.parse(schema.stdout)).toMatchObject({
-        properties: { schemaVersion: { const: 7 } },
+        properties: { schemaVersion: { const: 8 } },
       });
-      expect(JSON.parse(report.stdout)).toMatchObject({ schemaVersion: 7 });
+      expect(JSON.parse(report.stdout)).toMatchObject({ schemaVersion: 8 });
     }
 
     const publicSchemas = {

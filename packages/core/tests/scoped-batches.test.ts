@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import { DEFAULT_CONFIG } from "../src/contracts/config.ts";
 import { parsePlan } from "../src/contracts/parse.ts";
+import { encodePlan } from "../src/contracts/wire.ts";
 import { resolvePlan } from "../src/policy/resolve.ts";
 import { renderPlan } from "../src/render/plan.ts";
 import { runPlan } from "../src/runner/run.ts";
@@ -28,7 +29,7 @@ test("a package engine starts per selected package and a workspace engine starts
     fakeAdapter({ descriptor })
   );
   const plan = resolve();
-  expect(parsePlan(plan)).toEqual({ ok: true, value: plan });
+  expect(parsePlan(encodePlan(plan))).toEqual({ ok: true, value: plan });
   expect(
     plan.batches.map(({ unit, package: directory, paths }) => [
       unit,

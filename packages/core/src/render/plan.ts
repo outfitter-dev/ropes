@@ -10,9 +10,15 @@ import type {
 import type { TargetDecision } from "../contracts/targets.ts";
 import { evaluationLines } from "./evaluation.ts";
 import { factsBlock } from "./facts.ts";
+import { groupHeading, groupPlannedPaths } from "./plan-groups.ts";
 import { localRulesBlock, rulesBlock } from "./rules.ts";
 
 export type { ToolStatus } from "../contracts/doctor.ts";
+
+export interface PlanRenderOptions {
+  /** Print every file individually instead of grouping identical profiles on workspace runs. */
+  readonly verbose?: boolean;
+}
 
 /** What `explain` knows beyond the plan itself. */
 export interface PlanContext {
@@ -100,13 +106,13 @@ const REASON = {
 
 const pathBlock =
   (batches: readonly PlanBatch[]) =>
-  (planned: PlannedPath): string => {
+  (planned: PlannedPath, heading = planned.path): string => {
     if (planned.skipped) {
       const { reason, source } = planned.skipped;
-      return `${planned.path}\n  left out: ${REASON[reason]} (${origin(source)})`;
+      return `${heading}\n  left out: ${REASON[reason]} (${origin(source)})`;
     }
     return [
-      planned.path,
+      heading,
       ...(planned.layer === undefined
         ? []
         : [`  layer: ${planned.layer}, ${LAYER[planned.layer]}`]),
@@ -173,9 +179,39 @@ const summary = (plan: Plan): string => {
     : `${files} ${files === 1 ? "file" : "files"}, ${steps} ${steps === 1 ? "step" : "steps"} planned in ${starts} ${starts === 1 ? "batch" : "batches"}. Nothing was run.`;
 };
 
+const pathBlocksFor = (
+  plan: Plan,
+  options: PlanRenderOptions
+): { readonly blocks: string[]; readonly grouped: boolean } => {
+  const renderEntry = pathBlock(plan.batches);
+  const shouldGroup =
+    options.verbose !== true &&
+    plan.selection.kind === "workspace" &&
+    plan.paths.length > 1;
+  if (!shouldGroup) {
+    return {
+      blocks: plan.paths.map((entry) => renderEntry(entry)),
+      grouped: false,
+    };
+  }
+  const groups = groupPlannedPaths(plan.paths);
+  const grouped = groups.some((group) => group.paths.length > 1);
+  return {
+    blocks: groups.map((group) =>
+      renderEntry(group.representative, groupHeading(group.paths))
+    ),
+    grouped,
+  };
+};
+
 /** The plan as text for a person. `check` and `fix` run exactly these steps. */
-export const renderPlan = (plan: Plan, context: PlanContext): string =>
-  [
+export const renderPlan = (
+  plan: Plan,
+  context: PlanContext,
+  options: PlanRenderOptions = {}
+): string => {
+  const { blocks, grouped } = pathBlocksFor(plan, options);
+  return [
     [
       `Root: ${plan.root}`,
       `Config: ${context.configFile ?? "none, so the defaults apply"}`,
@@ -184,7 +220,7 @@ export const renderPlan = (plan: Plan, context: PlanContext): string =>
         : [`Recorded findings: ${plan.baseline.file}`]),
     ].join("\n"),
     ...evaluationLines(plan.evaluation),
-    ...plan.paths.map(pathBlock(plan.batches)),
+    ...blocks,
     ...scopedSteps(plan.batches),
     ...(plan.facts === undefined ? [] : [factsBlock(plan.facts)]),
     ...(plan.rules === undefined ? [] : [rulesBlock(plan.rules, true, "rope")]),
@@ -194,5 +230,11 @@ export const renderPlan = (plan: Plan, context: PlanContext): string =>
     ...(context.tools.length === 0
       ? []
       : [["Tools", ...context.tools.map(toolLine)].join("\n")]),
+    ...(grouped
+      ? [
+          "Grouped by policy profile (run with explicit paths or --verbose for per-file details).",
+        ]
+      : []),
     summary(plan),
   ].join("\n\n");
+};

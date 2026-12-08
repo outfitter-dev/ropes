@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { parseConfigTable } from "../src/config/parse.ts";
 import type { RopesConfig } from "../src/contracts/config.ts";
 import { PlanSchema } from "../src/contracts/plan.ts";
-import { ResultSchema } from "../src/contracts/result.ts";
+import { decodeResult, WireResultSchema } from "../src/contracts/wire.ts";
 import { resolvePlan } from "../src/policy/resolve.ts";
 import { renderHuman } from "../src/render/human.ts";
 import { renderPlan } from "../src/render/plan.ts";
@@ -113,7 +113,9 @@ test("human and versioned results retain external ownership without a passed ste
     {},
     async ({ adapter, run }) => {
       const checked = await run("check", ["a.md"], { json: true });
-      const result = ResultSchema.parse(JSON.parse(checked.output ?? ""));
+      const result = decodeResult(
+        WireResultSchema.parse(JSON.parse(checked.output ?? ""))
+      );
       expect(result.steps).toEqual([]);
       expect(adapter.calls).not.toContain("check");
       expect(result.plan.paths[0]?.delegated?.[0]?.tool).toBe("other");

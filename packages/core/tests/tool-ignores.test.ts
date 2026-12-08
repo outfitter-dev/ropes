@@ -6,8 +6,12 @@ import path from "node:path";
 import type { Adapter, Covered } from "../src/adapters/adapter.ts";
 import type { CommandRequest } from "../src/commands/command.ts";
 import { createCommands } from "../src/commands/registry.ts";
-import { PlanSchema } from "../src/contracts/plan.ts";
-import { ResultSchema } from "../src/contracts/result.ts";
+import {
+  decodePlan,
+  decodeResult,
+  WirePlanSchema,
+  WireResultSchema,
+} from "../src/contracts/wire.ts";
 import { fakeAdapter } from "./fake-adapter.ts";
 import type { FakeAdapter } from "./fake-adapter.ts";
 
@@ -79,7 +83,7 @@ const run = async (
 };
 
 const stepsAt = (output: string | undefined, file: string) => {
-  const plan = PlanSchema.parse(JSON.parse(output ?? ""));
+  const plan = decodePlan(WirePlanSchema.parse(JSON.parse(output ?? "")));
   return plan.paths.find((entry) => entry.path === file);
 };
 
@@ -111,7 +115,9 @@ test("check and fix run the same plan, and the file is never incomplete", async 
     const ran = await run(verb, [adapter]);
     expect(ran.exitCode).toBe(0);
     if (verb === "check") {
-      const result = ResultSchema.parse(JSON.parse(ran.output ?? ""));
+      const result = decodeResult(
+        WireResultSchema.parse(JSON.parse(ran.output ?? ""))
+      );
       expect(result.outcome).toBe("clean");
       expect(result.steps.map((step) => step.path)).toEqual(["src/a.ts"]);
     }

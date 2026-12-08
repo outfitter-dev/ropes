@@ -4,6 +4,7 @@ import type { RopesConfig } from "../src/contracts/config.ts";
 import { DEFAULT_CONFIG } from "../src/contracts/config.ts";
 import { parsePlan } from "../src/contracts/parse.ts";
 import type { PolicyValue, Provenance } from "../src/contracts/plan.ts";
+import { encodePlan } from "../src/contracts/wire.ts";
 import { resolvePlan } from "../src/policy/resolve.ts";
 import type { ResolveInput } from "../src/policy/resolve.ts";
 import { describeFake } from "./fake-adapter.ts";
@@ -187,7 +188,10 @@ test("the plan does not depend on the order or repetition of its paths", () => {
 
 test("every plan the resolver makes passes the plan contract", () => {
   const plan = resolve(["docs/guide.md", "vendor/a.md", "src/a.ts"]);
-  expect(parsePlan(structuredClone(plan))).toEqual({ ok: true, value: plan });
+  expect(parsePlan(structuredClone(encodePlan(plan)))).toEqual({
+    ok: true,
+    value: plan,
+  });
 });
 
 const keeper = describeFake({

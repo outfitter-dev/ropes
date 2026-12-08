@@ -5,8 +5,8 @@ import path from "node:path";
 
 import type { CommandRequest } from "../src/commands/command.ts";
 import { createCommands } from "../src/commands/registry.ts";
-import { PlanSchema } from "../src/contracts/plan.ts";
 import type { Skipped } from "../src/contracts/plan.ts";
+import { decodePlan, WirePlanSchema } from "../src/contracts/wire.ts";
 import { fixtureGit } from "./acceptance-repo.ts";
 import { fakeAdapter } from "./fake-adapter.ts";
 
@@ -69,7 +69,9 @@ test("explain names the mark for a generated file that is named", async () => {
   const explained = await run("explain", {
     paths: ["skills/s.md", "out/o.md", "skills/kept.md"],
   });
-  const plan = PlanSchema.parse(JSON.parse(explained.output ?? ""));
+  const plan = decodePlan(
+    WirePlanSchema.parse(JSON.parse(explained.output ?? ""))
+  );
   const skipped: Skipped = {
     reason: "generated",
     source: { file: ".gitattributes", key: "linguist-generated", kind: "file" },
@@ -95,7 +97,9 @@ test("a file an adapter keeps is planned even when it is marked", async () => {
   const adapter = fakeAdapter({ descriptor: { owns: ["docs/a.md"] } });
   const { explain } = createCommands({ adapters: () => [adapter] });
   const explained = await explain?.({ cwd: root, json: true, paths: [] });
-  const plan = PlanSchema.parse(JSON.parse(explained?.output ?? ""));
+  const plan = decodePlan(
+    WirePlanSchema.parse(JSON.parse(explained?.output ?? ""))
+  );
   expect(
     plan.paths.find((entry) => entry.path === "docs/a.md")?.skipped
   ).toBeUndefined();
@@ -108,7 +112,9 @@ test("a checkout above the workspace does not mark its files", async () => {
   await Bun.write(path.join(inner, "rope.toml"), "pilot = 0\n");
   await Bun.write(path.join(inner, "a.md"), "# A\n");
   const explained = await run("explain", { cwd: inner, paths: ["a.md"] });
-  const plan = PlanSchema.parse(JSON.parse(explained.output ?? ""));
+  const plan = decodePlan(
+    WirePlanSchema.parse(JSON.parse(explained.output ?? ""))
+  );
   expect(plan.paths.map((entry) => [entry.path, entry.skipped])).toEqual([
     ["a.md", undefined],
   ]);

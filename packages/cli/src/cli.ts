@@ -18,6 +18,7 @@ import {
   renderFixJson,
   renderHuman,
   renderJson,
+  renderSummaryJson,
 } from "@ropes/core/render";
 
 import {
@@ -52,13 +53,22 @@ const migrate = async (
 
 const checkPaths = async (
   request: ReadRequest,
-  json: boolean
+  json: boolean,
+  options: { readonly summary: boolean; readonly verbose: boolean }
 ): Promise<number> => {
   const ran = await check(request);
   if (!ran.ok) {
     return fail(ran.error, json);
   }
-  print(json ? renderJson(ran.value) : renderHuman(ran.value));
+  if (options.summary) {
+    print(json ? renderSummaryJson(ran.value) : renderHuman(ran.value));
+    return exitCodeOf(ran.value);
+  }
+  print(
+    json
+      ? renderJson(ran.value)
+      : renderHuman(ran.value, { verbose: options.verbose })
+  );
   return exitCodeOf(ran.value);
 };
 
@@ -75,11 +85,15 @@ const dispatch = async (
         request,
         json,
         values.trace === true,
-        values.rule
+        values.rule,
+        values.verbose === true
       );
     }
     case "check": {
-      return await checkPaths(request, json);
+      return await checkPaths(request, json, {
+        summary: values.summary === true,
+        verbose: values.verbose === true,
+      });
     }
     case "compare": {
       const allowCode = allowedCode(values["allow-code"]);

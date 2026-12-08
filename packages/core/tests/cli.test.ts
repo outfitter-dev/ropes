@@ -111,6 +111,7 @@ test("schema prints the JSON Schema of a command's --json output", async () => {
     commands: [
       "check",
       "check migration",
+      "check summary",
       "compare",
       "doctor",
       "explain",

@@ -8,6 +8,14 @@ import { PlanSchema, SCHEMA_VERSION } from "./plan.ts";
 import type { Plan } from "./plan.ts";
 import { ResultSchema } from "./result.ts";
 import type { Result } from "./result.ts";
+import { CheckSummarySchema, SUMMARY_SCHEMA_VERSION } from "./summary.ts";
+import type { CheckSummary } from "./summary.ts";
+import {
+  decodePlan,
+  decodeResult,
+  WirePlanSchema,
+  WireResultSchema,
+} from "./wire.ts";
 
 export type ContractError =
   /** The document names a schema version this build does not know. */
@@ -42,11 +50,44 @@ const parseVersioned = <T>(schema: z.ZodType<T>, input: unknown): Parsed<T> => {
   return parseWith(schema, input);
 };
 
-export const parsePlan = (input: unknown): Parsed<Plan> =>
-  parseVersioned(PlanSchema, input);
+const isWirePlan = (input: unknown): boolean =>
+  typeof input === "object" && input !== null && "profiles" in input;
 
-export const parseResult = (input: unknown): Parsed<Result> =>
-  parseVersioned(ResultSchema, input);
+const isWireResult = (input: unknown): boolean =>
+  typeof input === "object" &&
+  input !== null &&
+  ("passed" in input || ("plan" in input && isWirePlan(input.plan)));
+
+export const parsePlan = (input: unknown): Parsed<Plan> => {
+  if (!isWirePlan(input)) {
+    return parseVersioned(PlanSchema, input);
+  }
+  const parsed = parseVersioned(WirePlanSchema, input);
+  return parsed.ok ? { ok: true, value: decodePlan(parsed.value) } : parsed;
+};
+
+export const parseResult = (input: unknown): Parsed<Result> => {
+  if (!isWireResult(input)) {
+    return parseVersioned(ResultSchema, input);
+  }
+  const parsed = parseVersioned(WireResultSchema, input);
+  return parsed.ok ? { ok: true, value: decodeResult(parsed.value) } : parsed;
+};
+
+/** Parses the separately versioned `rope check --summary --json` output. */
+export const parseSummary = (input: unknown): Parsed<CheckSummary> => {
+  const versioned = VersionedSchema.safeParse(input);
+  if (
+    versioned.success &&
+    versioned.data.schemaVersion !== SUMMARY_SCHEMA_VERSION
+  ) {
+    return {
+      error: { found: versioned.data.schemaVersion, kind: "unknown-version" },
+      ok: false,
+    };
+  }
+  return parseWith(CheckSummarySchema, input);
+};
 
 /** A finding carries no version of its own. It is versioned by its result. */
 export const parseFinding = (input: unknown): Parsed<Finding> =>

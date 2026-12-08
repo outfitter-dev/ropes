@@ -5,6 +5,14 @@ import { exitCodeOf, outcomeOf } from "../contracts/result.ts";
 import type { Outcome, Result, StepResult } from "../contracts/result.ts";
 import { evaluationLines } from "./evaluation.ts";
 
+const MAX_FINDINGS_PER_RULE = 5;
+const MAX_TOTAL_FINDINGS = 25;
+
+export interface HumanRenderOptions {
+  /** Print per-path delegated details and all findings without grouping caps. */
+  readonly verbose?: boolean;
+}
+
 const plural = (count: number, one: string, many = `${one}s`): string =>
   `${count} ${count === 1 ? one : many}`;
 
@@ -52,33 +60,92 @@ const noticeLines = (step: StepResult): string[] => {
   return step.status === "fixed" ? [`  fixed  ${step.adapter}`] : [];
 };
 
+const groupedDelegatedLine = (result: Result): string[] => {
+  const tools = new Set<string>();
+  let paths = 0;
+  for (const entry of result.plan.paths) {
+    if ((entry.delegated?.length ?? 0) === 0) {
+      continue;
+    }
+    paths += 1;
+    for (const delegate of entry.delegated ?? []) {
+      tools.add(delegate.tool);
+    }
+  }
+  if (paths === 0) {
+    return [];
+  }
+  const names = [...tools].join(", ");
+  return [
+    `Delegated: ${plural(paths, "path")} delegated to ${names}, not run by Ropes (use --verbose for per-path details).`,
+  ];
+};
+
 /**
  * One block per path that has something to say, in the order paths first
  * appear. A finding sits under the file it names, which is not always the
  * file its step ran on.
  */
-export const pathBlocks = (result: Result): string[] => {
+export const pathBlocks = (
+  result: Result,
+  options: HumanRenderOptions = {}
+): string[] => {
+  const verbose = options.verbose === true;
   const byPath = new Map<string, string[]>();
   const add = (path: string, line: string) => {
     byPath.set(path, [...(byPath.get(path) ?? []), line]);
   };
-  for (const entry of result.plan.paths) {
-    for (const delegate of entry.delegated ?? []) {
-      add(
-        entry.path,
-        `  delegated to ${delegate.tool}, not run by Ropes (${delegate.domains.join(", ")}; ${delegate.source.file}: ${delegate.source.key})`
-      );
+  if (verbose) {
+    for (const entry of result.plan.paths) {
+      for (const delegate of entry.delegated ?? []) {
+        add(
+          entry.path,
+          `  delegated to ${delegate.tool}, not run by Ropes (${delegate.domains.join(", ")}; ${delegate.source.file}: ${delegate.source.key})`
+        );
+      }
+    }
+  }
+  const shownByRule = new Map<string, number>();
+  const omittedByRule = new Map<string, number>();
+  let totalShown = 0;
+  const allFindings = result.steps.flatMap((step) => step.findings);
+  const prioritized = [
+    ...allFindings.filter(
+      (finding) => finding.enforcement?.level !== "advisory"
+    ),
+    ...allFindings.filter(
+      (finding) => finding.enforcement?.level === "advisory"
+    ),
+  ];
+  for (const finding of prioritized) {
+    const level =
+      finding.enforcement?.level === "advisory" ? "advisory" : "blocking";
+    const key = `${finding.source}\0${finding.rule}\0${level}`;
+    const seen = shownByRule.get(key) ?? 0;
+    const underCap =
+      verbose ||
+      (seen < MAX_FINDINGS_PER_RULE && totalShown < MAX_TOTAL_FINDINGS);
+    if (underCap) {
+      add(finding.path, findingLine(finding));
+      shownByRule.set(key, seen + 1);
+      totalShown += 1;
+    } else {
+      omittedByRule.set(key, (omittedByRule.get(key) ?? 0) + 1);
     }
   }
   for (const step of result.steps) {
-    for (const finding of step.findings) {
-      add(finding.path, findingLine(finding));
-    }
     for (const notice of noticeLines(step)) {
       add(step.path, notice);
     }
   }
-  return [...byPath].map(([path, lines]) => [path, ...lines].join("\n"));
+  const blocks = [...byPath].map(([path, lines]) =>
+    [path, ...lines].join("\n")
+  );
+  const omittedLines = [...omittedByRule.entries()].map(([key, count]) => {
+    const [source, rule, level] = key.split("\0");
+    return `... ${plural(count, "more finding")} of ${rule} [${source}] (${level}) omitted (run with --verbose to show all).`;
+  });
+  return [...blocks, ...omittedLines];
 };
 
 /** One block per conflict: the two steps, the rule, and the rewrite. */
@@ -144,7 +211,10 @@ const summary = (result: Result): string => {
  * Text for a person. It takes a result and nothing else, and it derives the
  * verdict from the steps the same way the exit code does.
  */
-export const renderHuman = (result: Result): string => {
+export const renderHuman = (
+  result: Result,
+  options: HumanRenderOptions = {}
+): string => {
   const outcome = outcomeOf(result.steps);
   const advisory = result.steps.some((step) =>
     step.findings.some((finding) => finding.enforcement?.level === "advisory")
@@ -153,9 +223,13 @@ export const renderHuman = (result: Result): string => {
     outcome === "clean" && advisory
       ? "No blocking findings."
       : VERDICT[outcome];
+  const blocks = pathBlocks(result, options);
+  const delegatedLine =
+    options.verbose === true ? [] : groupedDelegatedLine(result);
   return [
     ...evaluationLines(result.plan.evaluation),
-    ...pathBlocks(result),
+    ...blocks,
+    ...delegatedLine,
     ...conflictBlocks(result),
     ...(result.notices ?? []).map((notice) => `Note: ${notice}`),
     ...baselineLines(result.baseline),

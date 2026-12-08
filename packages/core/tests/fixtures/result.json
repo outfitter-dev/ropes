@@ -1,70 +1,81 @@
 {
   "outcome": "incomplete",
   "plan": {
+    "batches": [
+      {
+        "adapter": "rumdl",
+        "package": ".",
+        "paths": ["docs/guide.md"],
+        "tool": "rumdl",
+        "versionRange": ">=0.1.0",
+        "writes": true
+      },
+      {
+        "adapter": "bun-fence",
+        "package": ".",
+        "paths": ["docs/guide.md"],
+        "tool": "bun",
+        "versionRange": "1.4.4",
+        "writes": true
+      }
+    ],
     "paths": [
       {
         "path": "docs/guide.md",
-        "policy": [
-          {
-            "key": "markdown.enabled",
-            "source": {
-              "kind": "default"
-            },
-            "value": true
+        "profile": 0
+      }
+    ],
+    "policies": [
+      [
+        {
+          "key": "markdown.enabled",
+          "source": {
+            "kind": "default"
           },
-          {
-            "key": "markdown.fences.typescript",
-            "source": {
-              "file": "rope.toml",
-              "key": "overrides.0.markdown.fences.typescript",
-              "kind": "file"
-            },
-            "value": false
-          }
-        ],
-        "steps": [
-          {
-            "adapter": "rumdl",
-            "tool": "rumdl",
-            "versionRange": ">=0.1.0",
-            "writes": true
+          "value": true
+        },
+        {
+          "key": "markdown.fences.typescript",
+          "source": {
+            "file": "rope.toml",
+            "key": "overrides.0.markdown.fences.typescript",
+            "kind": "file"
           },
-          {
-            "adapter": "bun-fence",
-            "tool": "bun",
-            "versionRange": "1.4.4",
-            "writes": true
-          }
-        ],
-        "package": "."
+          "value": false
+        }
+      ]
+    ],
+    "profiles": [
+      {
+        "package": ".",
+        "policy": 0,
+        "steps": 0
       }
     ],
     "root": "/repo",
-    "schemaVersion": 7,
+    "schemaVersion": 8,
     "selection": {
       "kind": "paths",
       "paths": ["docs/guide.md"]
     },
-    "batches": [
-      {
-        "adapter": "rumdl",
-        "tool": "rumdl",
-        "versionRange": ">=0.1.0",
-        "writes": true,
-        "package": ".",
-        "paths": ["docs/guide.md"]
-      },
-      {
-        "adapter": "bun-fence",
-        "tool": "bun",
-        "versionRange": "1.4.4",
-        "writes": true,
-        "package": ".",
-        "paths": ["docs/guide.md"]
-      }
+    "stepProfiles": [
+      [
+        {
+          "adapter": "rumdl",
+          "tool": "rumdl",
+          "versionRange": ">=0.1.0",
+          "writes": true
+        },
+        {
+          "adapter": "bun-fence",
+          "tool": "bun",
+          "versionRange": "1.4.4",
+          "writes": true
+        }
+      ]
     ]
   },
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "steps": [
     {
       "adapter": "rumdl",

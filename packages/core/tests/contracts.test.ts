@@ -11,6 +11,7 @@ import {
   parseResult,
 } from "../src/contracts/parse.ts";
 import { outcomeOf } from "../src/contracts/result.ts";
+import { encodePlan, encodeResult } from "../src/contracts/wire.ts";
 
 const fixture = (name: string): Promise<Record<string, unknown>> =>
   Bun.file(new URL(`fixtures/${name}.json`, import.meta.url)).json();
@@ -45,17 +46,19 @@ test("Ropes-owned findings use the v4 namespace", () => {
   ]);
 });
 
-test("the golden fixtures parse and come back unchanged", () => {
-  const parsed: unknown[] = [
-    parseFinding(finding),
-    parsePlan(plan),
-    parseResult(result),
-  ];
-  expect(parsed).toEqual([
-    { ok: true, value: finding },
-    { ok: true, value: plan },
-    { ok: true, value: result },
-  ]);
+test("the golden fixtures parse and round-trip through wire schema 8 unchanged", () => {
+  const parsedFinding: unknown = parseFinding(finding);
+  const parsedPlan = parsePlan(plan);
+  const parsedResult = parseResult(result);
+  expect(parsedFinding).toEqual({ ok: true, value: finding });
+  expect(parsedPlan.ok).toBe(true);
+  expect(parsedResult.ok).toBe(true);
+  if (parsedPlan.ok && parsedResult.ok) {
+    const encodedPlan: unknown = encodePlan(parsedPlan.value);
+    const encodedResult: unknown = encodeResult(parsedResult.value);
+    expect(encodedPlan).toEqual(plan);
+    expect(encodedResult).toEqual(result);
+  }
 });
 
 test("an unknown schema version is an error, never a guess", () => {
@@ -67,7 +70,7 @@ test("an unknown schema version is an error, never a guess", () => {
   }
 });
 
-test.each([2, 3, 4, 5, 6])(
+test.each([2, 3, 4, 5, 6, 7])(
   "qualification rejects archived version %i plans and results",
   (version) => {
     for (const parsed of [
@@ -125,8 +128,19 @@ test("incomplete beats findings, and findings beat clean", () => {
 });
 
 test("cleanup retains its envelope version but rejects archived nested evidence", () => {
+  const decodedPlan = parsePlan(plan);
+  const decodedResult = parseResult(result);
+  if (!decodedPlan.ok || !decodedResult.ok) {
+    throw new Error("golden fixtures failed to parse");
+  }
   const commit = "0".repeat(40);
-  const scan = { commit, configFile: null, plan, result, tree: commit };
+  const scan = {
+    commit,
+    configFile: null,
+    plan: decodedPlan.value,
+    result: decodedResult.value,
+    tree: commit,
+  };
   const report = {
     at: "2026-11-20T23:00:00.000Z",
     evidence: "observed",
@@ -152,7 +166,7 @@ test("cleanup retains its envelope version but rejects archived nested evidence"
     zero: null,
   };
   expect(parseCleanup(report).ok).toBe(true);
-  for (const version of [2, 3, 4, 5, 6]) {
+  for (const version of [2, 3, 4, 5, 6, 7]) {
     expect(
       parseCleanup({
         ...report,
@@ -160,8 +174,8 @@ test("cleanup retains its envelope version but rejects archived nested evidence"
           ...report.scans,
           candidate: {
             ...scan,
-            plan: { ...plan, schemaVersion: version },
-            result: { ...result, schemaVersion: version },
+            plan: { ...decodedPlan.value, schemaVersion: version },
+            result: { ...decodedResult.value, schemaVersion: version },
           },
         },
       })
