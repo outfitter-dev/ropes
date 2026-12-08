@@ -1,6 +1,9 @@
 import type { AdapterDescriptor } from "../adapters/adapter.ts";
 import type { RopesConfig } from "../contracts/config.ts";
-import { unknownEnforcement } from "../policy/enforcement.ts";
+import {
+  advisoryOnlyViolation,
+  unknownEnforcement,
+} from "../policy/enforcement.ts";
 import { unknownOff, unknownPacks } from "../policy/packs.ts";
 
 /** The first rule or pack the config names that no adapter here knows. */
@@ -12,6 +15,10 @@ export const unknownName = (
   const level = unknownEnforcement(config, descriptors);
   if (level !== undefined) {
     return `${config.file ?? "the config"}: rules.enforcement names unknown rule "${level}". Use a shipped rule ID, or <tool>/<rule> with the tool a finding names as its source.`;
+  }
+  const locked = advisoryOnlyViolation(config, descriptors);
+  if (locked !== undefined) {
+    return locked;
   }
   const [off] = unknownOff(config, descriptors);
   if (off !== undefined) {

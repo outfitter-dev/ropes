@@ -24,6 +24,7 @@ import {
   oxlintPreset,
 } from "./oxlint/preset.ts";
 import type { Pins } from "./pins.ts";
+import { riggingInspectAdapter } from "./rigging-inspect/adapter.ts";
 import { rumdlAdapter } from "./rumdl/adapter.ts";
 import { RUMDL_TABLE, rumdlPresetAdapter } from "./rumdl/preset.ts";
 import { taploAdapter } from "./taplo/adapter.ts";
@@ -92,6 +93,7 @@ export const adaptersFor = (
     ],
     version: pins.knip,
   }),
+  riggingInspectAdapter(),
   compilerApiAdapter(pins.bun, "tsconfig.json"),
   bunCheckAdapter({
     keptImports: [...lintImports(), ...formatImports()],

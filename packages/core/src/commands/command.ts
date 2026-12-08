@@ -13,6 +13,8 @@ export interface ReadRequest {
   readonly changes?: string;
   readonly cwd: string;
   readonly paths: readonly string[];
+  /** Enable Rigging deterministic check-placement and suppression checks for this run. */
+  readonly rigging?: boolean;
   /**
    * Hold every tool to its exact pin. Without it a tool newer than its pin
    * and inside the range its adapter was tested on runs, with a notice.

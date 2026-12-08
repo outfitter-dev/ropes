@@ -19,7 +19,7 @@ export const enforce = (
   return steps.map((step) => ({
     ...step,
     findings: step.findings.map((finding) => {
-      const { enforcement: _previous, ...native } = finding;
+      const { enforcement: previous, ...native } = finding;
       const policy = policies.get(finding.path);
       // The most exact name wins: a shipped rule ID, then the tool's own
       // rule, then every rule of the tool.
@@ -35,12 +35,15 @@ export const enforce = (
         .map((name) => policy?.find(({ key }) => key === name))
         .find((found) => found !== undefined);
       const level = EnforcementLevelSchema.safeParse(setting?.value);
-      return setting !== undefined && level.success
-        ? {
-            ...native,
-            enforcement: { level: level.data, source: setting.source },
-          }
-        : native;
+      if (setting !== undefined && level.success) {
+        return {
+          ...native,
+          enforcement: { level: level.data, source: setting.source },
+        };
+      }
+      return previous === undefined
+        ? native
+        : { ...native, enforcement: previous };
     }),
   }));
 };

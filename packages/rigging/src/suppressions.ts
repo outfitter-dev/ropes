@@ -10,6 +10,11 @@ const markdownDirective =
 const bodyOf = (comment: Comment) =>
   comment.body.replaceAll(/^\s*\*\s?/gmu, "").trim();
 
+export const isNonReasonDirective = (body: string): boolean =>
+  /^(?:(?:oxlint|eslint|rumdl|markdownlint)-(?:enable|capture|restore)(?=\s|$)|@ts-check(?=\s|:|$))/u.test(
+    body
+  );
+
 const previousReason = (
   comments: Comment[],
   index: number,
@@ -33,9 +38,7 @@ const previousReason = (
     /[\p{L}\p{N}]/u.test(body) &&
     !directive.test(body) &&
     typescriptDirectiveBody(previous, content) === null &&
-    !/^(?:(?:oxlint|eslint|rumdl|markdownlint)-(?:enable|capture|restore)(?=\s|$)|@ts-check(?=\s|:|$))/u.test(
-      body
-    )
+    !isNonReasonDirective(body)
   );
 };
 
@@ -47,7 +50,7 @@ const inlineReason = (body: string, directive: string) => {
   return /\s--\s*[^\s]/u.test(rest);
 };
 
-const markdownApplies = (body: string, directive: string) => {
+export const markdownApplies = (body: string, directive: string) => {
   if (!directive.endsWith("configure-file")) {
     return true;
   }

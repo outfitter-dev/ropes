@@ -127,6 +127,16 @@ export interface AdapterDescriptor {
       }
     >
   >;
+  /**
+   * Rule IDs emitted by this adapter that are permanently advisory-only.
+   * Any config setting them to blocking or a deadline is rejected before running.
+   */
+  readonly advisoryOnlyRules?: readonly string[];
+  /**
+   * Optional notice template emitted when this workspace-scoped adapter runs on
+   * an explicit partial path selection (`{files}` is replaced with the count).
+   */
+  readonly partialScopeNotice?: string;
   /** A declared package support target that makes these checks applicable. */
   readonly target?: TargetCondition;
   /**

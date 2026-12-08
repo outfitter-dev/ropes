@@ -67,6 +67,9 @@ export const OPT_IN = {
   lint: optInPreset("lint config").extend(
     optInSwitch("TypeScript and JavaScript are linted")
   ),
+  rigging: z.strictObject(
+    optInSwitch("deterministic check-placement and suppression checks run")
+  ),
   rules: RuleSwitchSchema.extend({
     local: z
       .array(
