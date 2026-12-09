@@ -39,6 +39,47 @@ enabled = true
 
 [rigging]
 enabled = true
+escalate_unacknowledged = true
+
+[[rigging.acknowledgments]]
+rule = "source-text-test"
+path = "packages/cli/tests/binary.test.ts"
+rationale = "Compares packaged and standalone binary execution against built artifacts."
+
+[[rigging.acknowledgments]]
+rule = "source-text-test"
+path = "packages/core/tests/boundaries.test.ts"
+rationale = "Verifies dynamic engine-folder text-mention invariants and layer layout presence."
+
+[[rigging.acknowledgments]]
+rule = "source-text-test"
+path = "packages/core/tests/cli.test.ts"
+rationale = "Verifies CLI entrypoint wiring and shipped executable contract."
+
+[[rigging.acknowledgments]]
+rule = "source-text-test"
+path = "packages/core/tests/config-schema.test.ts"
+rationale = "Verifies generated rope.schema.json matches the Zod schema contract."
+
+[[rigging.acknowledgments]]
+rule = "source-text-test"
+path = "packages/core/tests/contracts.test.ts"
+rationale = "Verifies exported core contract schema artifacts."
+
+[[rigging.acknowledgments]]
+rule = "source-text-test"
+path = "packages/core/tests/preset-package.test.ts"
+rationale = "Verifies shipped preset file contents and package export alignment."
+
+[[rigging.acknowledgments]]
+rule = "source-text-test"
+path = "packages/core/tests/kept-files.test.ts"
+rationale = "Verifies kept generated preset files match shipped templates and contract invariants."
+
+[[rigging.acknowledgments]]
+rule = "source-text-test"
+path = "tests/npm-release.test.ts"
+rationale = "Verifies npm release workflow YAML and artifact checksum contract."
 
 [terminology]
 enabled = true

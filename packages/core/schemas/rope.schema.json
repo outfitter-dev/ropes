@@ -429,10 +429,54 @@
       "description": "The version of this unstable format. It must be stated."
     },
     "rigging": {
+      "readOnly": true,
       "type": "object",
       "properties": {
+        "acknowledgments": {
+          "description": "Reviewed exceptions for legitimate `source-text-test` or `recurring-suppression-reason` findings. Stale entries that no longer match produce a finding.",
+          "readOnly": true,
+          "type": "array",
+          "items": {
+            "readOnly": true,
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Repository-relative path of the reviewed finding being acknowledged."
+              },
+              "rationale": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Human-reviewed reason this finding is intentional (for example, a shipped-stylesheet contract test)."
+              },
+              "reason": {
+                "description": "Optional suppression reason substring for `recurring-suppression-reason` acknowledgments.",
+                "type": "string",
+                "minLength": 1
+              },
+              "rule": {
+                "type": "string",
+                "enum": ["source-text-test", "recurring-suppression-reason"],
+                "description": "Advisory Rigging rule being acknowledged."
+              }
+            },
+            "required": ["path", "rationale", "rule"],
+            "additionalProperties": false
+          }
+        },
+        "clustering_threshold": {
+          "description": "Minimum occurrences of the same normalized suppression reason before reporting `recurring-suppression-reason` (default 3).",
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 9007199254740991
+        },
         "enabled": {
-          "description": "Whether deterministic check-placement and suppression checks run. Off unless set to true.",
+          "description": "When true, deterministic check-placement checks run.",
+          "type": "boolean"
+        },
+        "escalate_unacknowledged": {
+          "description": "When true, unacknowledged `source-text-test` and `recurring-suppression-reason` findings block instead of staying advisory.",
           "type": "boolean"
         }
       },

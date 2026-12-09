@@ -3,7 +3,11 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { buildAuditBrief, inspectFiles } from "../src/index.ts";
+import {
+  buildAuditBrief,
+  inspectFiles,
+  renderAuditBriefMarkdown,
+} from "../src/index.ts";
 
 test("inspectFiles reads only explicit planned files and detects Tenet 1 source-text tests and Tenet 4 suppression clusters", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "rigging-tenets-"));
@@ -68,6 +72,75 @@ test("inspectFiles reads only explicit planned files and detects Tenet 1 source-
     expect(brief.items.map((item) => item.rule)).toEqual([
       "rigging/recurring-suppression-reason",
       "rigging/source-text-test",
+    ]);
+    const markdown = renderAuditBriefMarkdown(brief);
+    expect(markdown).toContain("## Rigging Audit Brief");
+    expect(markdown).toContain("`rigging/source-text-test`");
+    expect(markdown).toContain("`rigging/recurring-suppression-reason`");
+  } finally {
+    await rm(root, { force: true, recursive: true });
+  }
+});
+
+test("source-text-test ignores scratch temp-dir fixture tests while catching repo-anchored reads", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "rigging-precision-"));
+  try {
+    await mkdir(path.join(root, "tests"), { recursive: true });
+    await Bun.write(
+      path.join(root, "tests/scratch-fixture.test.ts"),
+      [
+        'import { expect, test } from "bun:test";',
+        'import { mkdtemp } from "node:fs/promises";',
+        'import { tmpdir } from "node:os";',
+        'import path from "node:path";',
+        'test("temp fixture", async () => {',
+        '  const dir = await mkdtemp(path.join(tmpdir(), "fixture-"));',
+        '  await Bun.write(path.join(dir, "src/app.ts"), "export const x = 1;");',
+        '  const out = await Bun.file(path.join(dir, "src/app.ts")).text();',
+        '  expect(out).toContain("export");',
+        "});",
+        "",
+      ].join("\n")
+    );
+    await Bun.write(
+      path.join(root, "tests/repo-boundary.test.ts"),
+      [
+        'import { expect, test } from "bun:test";',
+        'import { readFileSync } from "node:fs";',
+        'import { join } from "node:path";',
+        'const root = join(import.meta.dirname, "../packages/ui");',
+        'test("reads repo source", () => {',
+        '  const text = readFileSync(join(root, "src/button.tsx"), "utf8");',
+        '  expect(text).toContain("button");',
+        "});",
+        "",
+      ].join("\n")
+    );
+    await Bun.write(
+      path.join(root, "tests/repo-const-scratch.test.ts"),
+      [
+        'import { expect, test } from "bun:test";',
+        'import { mkdtempSync, readFileSync } from "node:fs";',
+        'import path from "node:path";',
+        'const SOURCE = path.join(__dirname, "../src/app.ts");',
+        'test("reads source with encoding arg alongside scratch setup", () => {',
+        '  mkdtempSync("/tmp/x-");',
+        '  expect(readFileSync(SOURCE, "utf8")).toContain("export");',
+        "});",
+        "",
+      ].join("\n")
+    );
+    const report = await inspectFiles(root, [
+      "tests/scratch-fixture.test.ts",
+      "tests/repo-boundary.test.ts",
+      "tests/repo-const-scratch.test.ts",
+    ]);
+    const stt = report.findings.filter(
+      (f) => f.rule === "rigging/source-text-test"
+    );
+    expect(stt.map((f) => f.path).toSorted()).toEqual([
+      "tests/repo-boundary.test.ts",
+      "tests/repo-const-scratch.test.ts",
     ]);
   } finally {
     await rm(root, { force: true, recursive: true });

@@ -11,7 +11,7 @@ import { inspectSuppressionClusters } from "./suppression-clusters.ts";
 import { inspectSuppressions } from "./suppressions.ts";
 import type { Finding, SourceFile } from "./types.ts";
 
-export { buildAuditBrief } from "./audit-brief.ts";
+export { buildAuditBrief, renderAuditBriefMarkdown } from "./audit-brief.ts";
 export type { AuditBrief, AuditBriefItem } from "./audit-brief.ts";
 export type { Finding, SourceFile } from "./types.ts";
 

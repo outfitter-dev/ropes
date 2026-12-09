@@ -16,10 +16,10 @@ export interface AuditBrief {
 
 const promptFor = (rule: string): string => {
   if (rule === "rigging/source-text-test") {
-    return "Verify whether the source-text convention belongs in a lint rule; before retiring any test, demonstrate that the replacement catches the same invalid inputs.";
+    return "Verify whether the source-text convention belongs in a lint rule; before retiring any test, demonstrate that the replacement catches the same invalid inputs, or record a reviewed [[rigging.acknowledgments]] entry.";
   }
   if (rule === "rigging/recurring-suppression-reason") {
-    return "Review the recurring suppression cluster to decide whether the rule, its scope, or the underlying API should change.";
+    return "Review the recurring suppression cluster to decide whether the rule, its scope, or the underlying API should change, or record a reviewed [[rigging.acknowledgments]] entry.";
   }
   return "Inspect the flagged check-placement finding and record any replacement evidence before modifying existing guards.";
 };
@@ -54,4 +54,29 @@ export const buildAuditBrief = (
     schemaVersion: 1,
     totalFindings: findings.length,
   };
+};
+
+/** Renders a PR-ready Markdown summary for Tier 3 review and Forge surfacing. */
+export const renderAuditBriefMarkdown = (brief: AuditBrief): string => {
+  if (brief.items.length === 0) {
+    return "## Rigging Audit Brief\n\nNo check-placement or recurring-suppression items require review.\n";
+  }
+  const lines = [
+    "## Rigging Audit Brief",
+    "",
+    `${brief.totalFindings} ${brief.totalFindings === 1 ? "finding" : "findings"} across ${brief.items.length} ${brief.items.length === 1 ? "rule" : "rules"}:`,
+    "",
+    "| Rule | Findings | Files | Review action |",
+    "| --- | ---: | --- | --- |",
+  ];
+  for (const item of brief.items) {
+    const sample = item.paths.slice(0, 5).map((file) => `\`${file}\``);
+    const overflow =
+      item.paths.length > 5 ? ` (+${item.paths.length - 5} more)` : "";
+    lines.push(
+      `| \`${item.rule}\` | ${item.count} | ${sample.join(", ")}${overflow} | ${item.prompt} |`
+    );
+  }
+  lines.push("");
+  return lines.join("\n");
 };
