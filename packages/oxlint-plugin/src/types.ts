@@ -28,7 +28,55 @@ export interface IdentifierNode extends AstNode {
 }
 
 export interface ImportSpecifierNode extends AstNode {
+  readonly imported?: IdentifierNode;
   readonly local?: IdentifierNode;
+}
+
+export interface VariableDeclaratorNode extends AstNode {
+  readonly id?: AstNode;
+  readonly init?: AstNode | null;
+}
+
+export interface ArrayExpressionNode extends AstNode {
+  readonly elements?: readonly (AstNode | null)[];
+}
+
+export interface PropertyNode extends AstNode {
+  readonly computed?: boolean;
+  readonly key?: AstNode;
+  readonly shorthand?: boolean;
+  readonly value?: AstNode;
+}
+
+export interface SpreadElementNode extends AstNode {
+  readonly argument?: AstNode;
+}
+
+export interface ObjectExpressionNode extends AstNode {
+  readonly properties?: readonly AstNode[];
+}
+
+export interface MemberExpressionNode extends AstNode {
+  readonly computed?: boolean;
+  readonly object?: AstNode;
+  readonly property?: AstNode;
+}
+
+export interface CallExpressionNode extends AstNode {
+  readonly arguments?: readonly AstNode[];
+  readonly callee?: AstNode;
+}
+
+export interface BinaryExpressionNode extends AstNode {
+  readonly left?: AstNode;
+  readonly operator?: string;
+  readonly right?: AstNode;
+}
+
+export interface FunctionLikeNode extends AstNode {
+  readonly body?: AstNode;
+  readonly id?: IdentifierNode | null;
+  readonly params?: readonly AstNode[];
 }
 
 export interface ExportSpecifierNode extends AstNode {
@@ -72,14 +120,25 @@ export interface TSImportEqualsDeclarationNode extends AstNode {
 }
 
 export interface VisitorObject {
+  readonly ArrowFunctionExpression?: (node: FunctionLikeNode) => void;
+  readonly "ArrowFunctionExpression:exit"?: (node: FunctionLikeNode) => void;
+  readonly BinaryExpression?: (node: BinaryExpressionNode) => void;
+  readonly BlockStatement?: (node: AstNode) => void;
+  readonly "BlockStatement:exit"?: (node: AstNode) => void;
+  readonly CallExpression?: (node: CallExpressionNode) => void;
   readonly ExportAllDeclaration?: (node: ExportAllDeclarationNode) => void;
   readonly ExportNamedDeclaration?: (node: ExportNamedDeclarationNode) => void;
+  readonly FunctionDeclaration?: (node: FunctionLikeNode) => void;
+  readonly "FunctionDeclaration:exit"?: (node: FunctionLikeNode) => void;
+  readonly FunctionExpression?: (node: FunctionLikeNode) => void;
+  readonly "FunctionExpression:exit"?: (node: FunctionLikeNode) => void;
   readonly ImportDeclaration?: (node: ImportDeclarationNode) => void;
   readonly ImportExpression?: (node: ImportExpressionNode) => void;
   readonly TSImportEqualsDeclaration?: (
     node: TSImportEqualsDeclarationNode
   ) => void;
   readonly TSImportType?: (node: TSImportTypeNode) => void;
+  readonly VariableDeclarator?: (node: VariableDeclaratorNode) => void;
 }
 
 export interface RuleContext {

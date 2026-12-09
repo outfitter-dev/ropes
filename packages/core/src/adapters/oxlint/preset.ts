@@ -123,7 +123,10 @@ const renderOxlintGenerated = async (
             'const ropesPlugin = fileURLToPath(new URL("oxlint-plugin.mjs", import.meta.url));',
           ],
           extraImports: ['import { fileURLToPath } from "node:url";'],
-          prependArrayKeys: [{ key: "jsPlugins", rawItem: "ropesPlugin" }],
+          prependArrayKeys: [
+            { key: "ignorePatterns", rawItem: JSON.stringify(PLUGIN_PATH) },
+            { key: "jsPlugins", rawItem: "ropesPlugin" },
+          ],
         }
       : {}),
     mode: "extends",
@@ -195,6 +198,7 @@ export const oxlintPreset = (
               }),
             },
           ],
+          nonSourceOwned: [PLUGIN_PATH],
         }
       : {}),
     generated: {

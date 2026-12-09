@@ -71,6 +71,12 @@ export interface AdapterDescriptor {
    */
   readonly owns?: readonly string[];
   /**
+   * Subset of `owns` that are opaque prebuilt generated artifacts (such as the
+   * bundled JS lint plugin) verified by exact setup bytes, not source files to
+   * lint or format.
+   */
+  readonly nonSourceOwned?: readonly string[];
+  /**
    * True when what this adapter writes is the Ropes setup, not the
    * repository's own content. `fix` then only checks its files, and
    * `doctor --fix` is the one verb that writes them.
