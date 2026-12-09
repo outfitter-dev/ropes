@@ -50,7 +50,6 @@ enabled = false
       "off.json",
       "doc.md",
     ]) {
-      // eslint-disable-next-line no-await-in-loop
       await Bun.write(path.join(main.root, file), "");
     }
     const explained = await runEntry(ROPE, ["explain", "--json"], main.root);

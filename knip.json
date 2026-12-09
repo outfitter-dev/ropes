@@ -1,0 +1,40 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "ignore": [".ropes/**"],
+  "ignoreBinaries": ["pinact", "actionlint", "zizmor"],
+  "ignoreDependencies": [
+    "@arethetypeswrong/cli",
+    "@ropes/rigging",
+    "@skillset/cli",
+    "markdownlint",
+    "markdownlint-cli2",
+    "publint",
+    "tsrs",
+    "typescript-4-9",
+    "typescript-5-0",
+    "ultracite"
+  ],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/*.ts",
+        "tests/**/*.ts",
+        "oxlint.config.ts",
+        "oxfmt.config.ts"
+      ]
+    },
+    "packages/core": {
+      "entry": ["src/index.ts", "src/render/index.ts", "tests/**/*.ts"]
+    },
+    "packages/cli": {
+      "entry": ["src/cli.ts", "scripts/*.ts", "tests/**/*.ts"]
+    },
+    "packages/rigging": {
+      "entry": ["src/index.ts", "src/cli.ts", "scripts/*.ts", "tests/**/*.ts"]
+    },
+    "packages/oxlint-plugin": {
+      "entry": ["src/index.ts", "scripts/*.ts", "tests/**/*.ts"]
+    }
+  }
+}

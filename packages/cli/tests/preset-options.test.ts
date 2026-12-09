@@ -50,7 +50,6 @@ test("public preset commands honor single-name scope", async () => {
     expect(all.exitCode).toBe(1);
     const before = await checkoutAt(root).files();
     for (const action of ["list", "add", "update", "adopt", "eject"]) {
-      // eslint-disable-next-line no-await-in-loop -- each public route must reject before writing
       const invalid = await run(
         action,
         "markdown",
@@ -79,7 +78,6 @@ test("public preset API rejects explicit evaluation time before any action", asy
         paths: ["markdown"],
         yes: true,
       };
-      // eslint-disable-next-line no-await-in-loop -- verify the public API guard on every action
       const ran = await preset(request);
       expect(ran).toEqual({
         error:

@@ -28,6 +28,3 @@ export const renderPresets = (
       : []),
   ].join("\n\n");
 };
-
-export const renderPresetsJson = (report: PresetReport): string =>
-  JSON.stringify(report, null, 2);

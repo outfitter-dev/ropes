@@ -55,9 +55,5 @@
   "packages/core/src/render/failure.ts": {
     "lines": ["const PREFIX = /^(?:cinch|rope): /gmu;"],
     "reason": "Normalizes the retired prefix in explicitly supplied failure text."
-  },
-  "scripts/terminology-guard.ts": {
-    "lines": ["const retired = \"cinch\";"],
-    "reason": "The retired product name the guard searches for."
   }
 }

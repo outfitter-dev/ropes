@@ -107,9 +107,7 @@ test("standalone rope matches package plans, results and doctor without writes o
   const before = await checkoutAt(root).files();
   const index = await readFile(path.join(root, ".git/index"));
   for (const verb of ["explain", "check", "doctor"]) {
-    // eslint-disable-next-line no-await-in-loop -- compare each real entry point on the same fixture
     const alone = await proof.run([verb, "--json"], root);
-    // eslint-disable-next-line no-await-in-loop -- same fixture and pinned engines
     const packaged = await runEntry(CLI, [verb, "--json"], root, proof.engines);
     expect(alone).toEqual(packaged);
     if (verb === "doctor") {

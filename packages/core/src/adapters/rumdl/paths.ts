@@ -38,4 +38,3 @@ const SOURCE = new URL("../../../presets/rumdl.toml", import.meta.url);
 export const standard = (): Promise<string> => shippedText(SOURCE);
 
 /** The line that makes the root config extend the generated one. */
-export const EXTENDS = ROPES_PATHS.extendsLine;

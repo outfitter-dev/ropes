@@ -38,7 +38,6 @@ export const BaselineFileSchema = z
     version: z.literal(BASELINE_VERSION),
   })
   .readonly();
-export type BaselineFile = z.infer<typeof BaselineFileSchema>;
 
 /** The record a plan was resolved with: which file, and its exact bytes. */
 export const BaselineSourceSchema = z

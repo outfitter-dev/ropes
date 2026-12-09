@@ -30,7 +30,6 @@ export const eachFile = async (
 ): Promise<FileOutcome[]> => {
   const outcomes: FileOutcome[] = [];
   for (const path of input.paths) {
-    // eslint-disable-next-line no-await-in-loop
     const outcome = await one({
       migrate: input.migrate === true,
       path,
@@ -62,7 +61,6 @@ const apart = async (
 ): Promise<FileOutcome[]> => {
   const outcomes: FileOutcome[] = [];
   for (const path of input.paths) {
-    // eslint-disable-next-line no-await-in-loop
     outcomes.push(...(await start({ ...input, paths: [path] })));
   }
   return outcomes;
@@ -91,13 +89,11 @@ export const inChunks = async (
   for (const paths of chunkPaths(input.paths)) {
     const part = { ...input, paths };
     // One start at a time: an engine that fixes writes the files it is given.
-    // eslint-disable-next-line no-await-in-loop
     const together = await start(part);
     const failed =
       paths.length > 1 &&
       together.every((outcome) => outcome.status === "incomplete") &&
       (options?.retryApart?.(together) ?? true);
-    // eslint-disable-next-line no-await-in-loop
     outcomes.push(...(failed ? await apart(part, start) : together));
   }
   return outcomes;

@@ -43,6 +43,7 @@ export type { InitRequest } from "./commands/ropes-init.ts";
 export type { MigrationPreview } from "./commands/migrate.ts";
 export type { DoctorRequest } from "./commands/doctor.ts";
 export type { InspectRequest, InspectResult } from "./commands/inspect.ts";
+export { InspectReportSchema } from "./contracts/inspect.ts";
 export type {
   InspectFilter,
   InspectReport,

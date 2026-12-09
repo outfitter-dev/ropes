@@ -167,7 +167,6 @@ test("rope doctor rejects content paths and dry run without repair", async () =>
       ["doctor", "--fix", "README.md"],
       ["doctor", "--dry-run"],
     ]) {
-      // eslint-disable-next-line no-await-in-loop -- each CLI shape must fail without writes
       const ran = await runEntry(CLI, args, root);
       expect(ran.exitCode).toBe(2);
     }

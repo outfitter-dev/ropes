@@ -8,6 +8,7 @@
     "tests/*.ts",
     "tests/fixtures/typed-lint/*.ts",
     "*.config.ts",
+    ".ropes/configs/*.ts",
     ".ropes/configs/presets/*.ts",
     "packages/*/presets/*.ts"
   ],

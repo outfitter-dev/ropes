@@ -220,7 +220,6 @@ test("a real linked worktree made by git resolves to itself", async () => {
       ["worktree", "add", "--quiet", linked],
     ];
     for (const args of steps) {
-      // oxlint-disable-next-line no-await-in-loop -- the git steps depend on each other
       const exit = await Bun.spawn([git, "-C", repo, ...args], {
         env,
         stderr: "ignore",

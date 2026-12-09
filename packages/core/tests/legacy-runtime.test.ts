@@ -173,7 +173,6 @@ test("informational CLI and manual migration guidance leave retired config alone
     await fixtureGit(root, "add", ".");
     await fixtureGit(root, "commit", "--quiet", "--message", "fixture");
     for (const args of [["--help"], ["--version"], ["schema", "config"]]) {
-      // eslint-disable-next-line no-await-in-loop -- inspect each informational entry point
       const informational = await runEntry(cli, args, root);
       expect(informational.exitCode).toBe(0);
     }

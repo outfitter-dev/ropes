@@ -8,7 +8,7 @@ import { noUnsanitizedGitEnvRule } from "./no-unsanitized-git-env.ts";
 import type { Plugin } from "./types.ts";
 
 /** Self-contained lexical import-boundary, hygiene, and subprocess-safety plugin shipped by Ropes. */
-export const ropesPlugin: Plugin = {
+const ropesPlugin: Plugin = {
   meta: {
     name: "ropes",
   },

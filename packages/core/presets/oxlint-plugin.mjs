@@ -1252,6 +1252,5 @@ const ropesPlugin = {
 };
 const src_default = ropesPlugin;
 export {
-  src_default as default,
-  ropesPlugin
+  src_default as default
 };

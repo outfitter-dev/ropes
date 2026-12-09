@@ -20,7 +20,6 @@ export const ComparedWhySchema = z.enum([
   "no-step",
   "unseen",
 ]);
-export type ComparedWhy = z.infer<typeof ComparedWhySchema>;
 
 export const ToolOnlySchema = z
   .object({
@@ -83,7 +82,6 @@ export const RanCodeSchema = z
     kind: z.enum(["config", "extensions"]),
   })
   .readonly();
-export type RanCode = z.infer<typeof RanCodeSchema>;
 
 /**
  * One tool Ropes replaced, and its findings beside those of the tool Ropes

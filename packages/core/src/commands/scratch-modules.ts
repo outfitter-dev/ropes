@@ -100,10 +100,8 @@ export const nest = async (root: string, base: string): Promise<string> => {
   let copy = base;
   for (const modules of await modulesAbove(root)) {
     // Each level holds the next, so they are made in order.
-    // eslint-disable-next-line no-await-in-loop
     await symlink(modules, path.join(copy, MODULES));
     copy = path.join(copy, "in");
-    // eslint-disable-next-line no-await-in-loop
     await mkdir(copy);
   }
   return copy;

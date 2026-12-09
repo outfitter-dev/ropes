@@ -43,7 +43,6 @@ export const runCleanup = async (
     const directory = temporary;
     const scans: { name: string; scan: CleanupScan }[] = [];
     for (const tree of trees) {
-      // eslint-disable-next-line no-await-in-loop -- snapshots run sequentially with bounded file reads
       const scan = await scanCleanup(
         tree,
         {
@@ -57,7 +56,6 @@ export const runCleanup = async (
         deps
       );
       scans.push({ name: tree.name, scan });
-      // eslint-disable-next-line no-await-in-loop -- release each immutable copy before the next snapshot
       await rm(path.join(directory, tree.name), {
         force: true,
         recursive: true,

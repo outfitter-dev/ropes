@@ -136,7 +136,6 @@ export const runPlan = async (
       mode === "fix" && changeAt !== undefined && writesIn(mode, batch);
     // Batches run in plan order: a later step reads what an earlier one
     // wrote, and a kept config is written before the step that reads it.
-    /* eslint-disable no-await-in-loop */
     const held = watched ? await textsOf(plan.root, batch.paths) : undefined;
     const outcomes = await runBatch(ready, batch, plan.root, options);
     if (held !== undefined && changeAt !== undefined) {
@@ -152,7 +151,6 @@ export const runPlan = async (
       undone.push(...found.steps);
       settled.push({ batch, outcomes });
     }
-    /* eslint-enable no-await-in-loop */
     for (const outcome of outcomes) {
       const step = { adapter: batch.adapter, ...outcome };
       const before = byPath.get(outcome.path);

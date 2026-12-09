@@ -111,7 +111,6 @@ test("a file the tool leaves out gets no step, and explain says so", async () =>
 test("check and fix run the same plan, and the file is never incomplete", async () => {
   for (const verb of ["check", "fix"] as const) {
     const { adapter } = formatter(without("skills/s.ts"));
-    // eslint-disable-next-line no-await-in-loop
     const ran = await run(verb, [adapter]);
     expect(ran.exitCode).toBe(0);
     if (verb === "check") {

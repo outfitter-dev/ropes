@@ -141,7 +141,6 @@ enabled = true
     const repair = await runEntry(entry, ["doctor", "--fix"], root);
     expect(repair.exitCode).toBe(0);
     for (const command of ["explain", "check", "fix", "doctor"]) {
-      // eslint-disable-next-line no-await-in-loop -- compare every public verb against the same quiet setup
       const result = await runEntry(entry, [command], root);
       expect(result.exitCode).toBe(0);
       expect(result.stdout).not.toContain("Cinch");

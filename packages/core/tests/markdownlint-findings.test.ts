@@ -86,9 +86,7 @@ test("a setup that would write, or change the output, is not run", async () => {
     tool: "markdownlint",
   });
   for (const value of ["1", '"true"']) {
-    // eslint-disable-next-line no-await-in-loop
     await write(".markdownlint-cli2.jsonc", `{ "fix": ${value} }\n`);
-    // eslint-disable-next-line no-await-in-loop
     expect(await oldFindings(root, ["a.md"])).toMatchObject({ ok: false });
   }
   expect(await oldFindings(root, [path.join(root, "a.md")])).toMatchObject({
@@ -150,9 +148,7 @@ test("a setup that drops the count, or loads code, is not run", async () => {
       "`noProgress` in .markdownlint-cli2.jsonc keeps markdownlint-cli2 from printing the count Ropes checks its reading against",
   });
   for (const key of ["customRules", "markdownItPlugins", "modulePaths"]) {
-    // eslint-disable-next-line no-await-in-loop
     await write(".markdownlint-cli2.jsonc", `{ "${key}": ["./x.cjs"] }\n`);
-    // eslint-disable-next-line no-await-in-loop
     expect(await oldFindings(root, ["a.md"])).toEqual({
       ok: false,
       reason: `\`${key}\` in .markdownlint-cli2.jsonc has markdownlint-cli2 load code from the repository, and a comparison does not run it. Pass --allow-code=extensions to \`rope compare\` to let it run`,

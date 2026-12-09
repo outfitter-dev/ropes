@@ -96,7 +96,6 @@ test("a preview input keeps its package's folder real, whichever separator names
   await withRepo(TREE, {}, async ({ root }) => {
     await ignoreModules(root);
     for (const named of [`${APP_MODULES}/dep`, "packages\\app\\node_modules"]) {
-      // eslint-disable-next-line no-await-in-loop -- one copy at a time
       await withCopy(
         { root, vcsRoot: root },
         [],

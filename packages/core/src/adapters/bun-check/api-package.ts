@@ -26,7 +26,6 @@ const nestedInput = async (
     while (directory !== root && directory !== path.dirname(directory)) {
       const candidate = path.join(directory, "node_modules/typescript");
       try {
-        // eslint-disable-next-line no-await-in-loop -- inspect each nearer installation in resolution order
         const reached = await realpath(path.join(candidate, "package.json"));
         if (reached === manifest) {
           return {

@@ -80,7 +80,6 @@ export const nativeCommand = async (
   }
   for (const directory of (Bun.env.PATH ?? "").split(path.delimiter)) {
     const candidate = Bun.which(command, { PATH: directory });
-    // eslint-disable-next-line no-await-in-loop -- preserve PATH order
     if (candidate !== null && !(await isWasmShim(candidate))) {
       return candidate;
     }

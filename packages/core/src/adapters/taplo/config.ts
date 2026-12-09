@@ -22,7 +22,6 @@ export const nativeConfigArgs = async (root: string): Promise<string[]> => {
   }
   let directory = await realpath(root);
   while (true) {
-    // eslint-disable-next-line no-await-in-loop -- stop at the nearest native config
     const entries = await readdir(directory);
     const configs = entries.filter(
       (name) => name === ".taplo.toml" || name === "taplo.toml"
@@ -35,7 +34,6 @@ export const nativeConfigArgs = async (root: string): Promise<string[]> => {
     }
     const [selected] = configs;
     if (selected !== undefined) {
-      // eslint-disable-next-line no-await-in-loop -- return after reading the selected config
       return ["--config", await readableConfig(path.join(directory, selected))];
     }
     const parent = path.dirname(directory);

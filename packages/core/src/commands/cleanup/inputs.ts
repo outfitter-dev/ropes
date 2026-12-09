@@ -110,9 +110,7 @@ export const cleanupInputs = async (request: CleanupRequest) => {
     tree: string;
   }[] = [];
   for (const [name, revision] of [...Object.entries(identities), ...history]) {
-    // eslint-disable-next-line no-await-in-loop -- keep immutable Git reads bounded across history
     const entries = await treeEntries(request.cwd, revision);
-    // eslint-disable-next-line no-await-in-loop -- each revision is read before materializing the next
     const tree = await gitText(request.cwd, "rev-parse", `${revision}^{tree}`);
     trees.push({ entries, name, revision, tree });
   }

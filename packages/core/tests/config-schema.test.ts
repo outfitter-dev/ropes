@@ -112,7 +112,6 @@ test("delegated config paths reject control characters and parent traversal in b
     const text = `pilot = 0\n[delegates.other]\npaths = ["src/**"]\nconfig = [${JSON.stringify(file)}]\n`;
     const valid = file === "configs/tool.json";
     expect(parseConfigTable(Bun.TOML.parse(text), ORIGIN).ok).toBe(valid);
-    // eslint-disable-next-line no-await-in-loop -- exercise each exact authored path against the native validator
     const checked = await lint(text);
     expect(checked.code).toBe(valid ? 0 : 1);
   }

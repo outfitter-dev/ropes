@@ -48,7 +48,6 @@ export const rewriteBatch = async (
       input.sourceRoot === undefined
         ? [input.root]
         : [input.root, input.sourceRoot];
-    // eslint-disable-next-line no-await-in-loop
     const safe = await Promise.all(roots.map((root) => writable(root, file)));
     if (!safe.every(Boolean)) {
       rewritten.set(file, {
@@ -59,7 +58,6 @@ export const rewriteBatch = async (
       continue;
     }
     // The update command receives only opted-in shipped definitions.
-    // eslint-disable-next-line no-await-in-loop
     const result = await exec(
       [binary, "scan", "--inline-rules", rules, "--update-all", "--", file],
       input.root
@@ -72,7 +70,6 @@ export const rewriteBatch = async (
       });
       continue;
     }
-    // eslint-disable-next-line no-await-in-loop
     const [after] = await scanBatch(
       binary,
       source,

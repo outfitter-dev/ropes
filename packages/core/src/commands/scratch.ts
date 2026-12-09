@@ -130,25 +130,20 @@ export const withCopy = async <T>(
     await linkPackageModules(root.root, copy, dirs, inputs);
     for (const input of inputs) {
       const target = path.join(copy, input.path);
-      // eslint-disable-next-line no-await-in-loop -- validate before each snapshot is materialized
       const located = await toRootRelative(copy, copy, target);
       if (!located.ok) {
         throw new CopyError(input.path);
       }
       try {
         if (input.directory === true) {
-          // eslint-disable-next-line no-await-in-loop -- each destination is checked before creation
           await mkdir(target, { recursive: true });
           continue;
         }
-        // eslint-disable-next-line no-await-in-loop -- each input is checked before any writes to its destination
         await mkdir(path.dirname(target), { recursive: true });
         // A fresh destination prevents copies through descendant links left
         // by the generic repository snapshot.
-        // eslint-disable-next-line no-await-in-loop -- remove only this already validated scratch path
         await rm(target, { force: true, recursive: true });
         // Dereferencing makes the snapshot independent of source symlinks.
-        // eslint-disable-next-line no-await-in-loop -- copy each validated input once
         await cp(input.source, target, { dereference: true, recursive: true });
       } catch {
         throw new CopyError(input.path);

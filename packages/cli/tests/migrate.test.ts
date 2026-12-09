@@ -35,7 +35,6 @@ for (const source of ["cinch.toml", "outfitter.toml"]) {
       const before = await main.files();
       const index = await Bun.file(path.join(main.root, ".git/index")).bytes();
       for (const flags of [[], ["--dry-run"]]) {
-        // eslint-disable-next-line no-await-in-loop -- verify both accepted guidance invocations
         const ran = await runEntry(
           ROPE,
           ["migrate", ...flags, "--json"],
@@ -46,9 +45,7 @@ for (const source of ["cinch.toml", "outfitter.toml"]) {
         expect(ran.stderr).toContain("Manual migration required");
         expect(ran.stderr).toContain("docs/config-migration.md");
         expect(ran.stderr).toContain(NEXT);
-        // eslint-disable-next-line no-await-in-loop -- preserve authored content after each guidance run
         expect(await main.files()).toEqual(before);
-        // eslint-disable-next-line no-await-in-loop -- preserve staged changes as well as working files
         const afterIndex = await Bun.file(
           path.join(main.root, ".git/index")
         ).bytes();

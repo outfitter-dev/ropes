@@ -18,10 +18,8 @@ export const RangeSchema = z
     start: PositionSchema,
   })
   .readonly();
-export type Range = z.infer<typeof RangeSchema>;
 
 export const SeveritySchema = z.enum(["error", "warning"]);
-export type Severity = z.infer<typeof SeveritySchema>;
 
 /**
  * Provisional and unstable. One diagnostic from one tool. A mapped diagnostic,

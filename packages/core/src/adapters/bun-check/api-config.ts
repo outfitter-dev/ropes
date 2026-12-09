@@ -39,10 +39,8 @@ const configProblem = async (
   let directory = path.dirname(selected);
   for (;;) {
     const config = path.join(directory, configName);
-    // eslint-disable-next-line no-await-in-loop -- each parent depends on the previous directory
     if (await Bun.file(config).exists()) {
       try {
-        // eslint-disable-next-line no-await-in-loop -- the nearest compiler config governs this source file
         const parsed = Config.safeParse(await Bun.file(config).json());
         if (!parsed.success || parsed.data.extends !== undefined) {
           return `${path.relative(root, config)}: compatibility supports a plain compiler config without extends`;

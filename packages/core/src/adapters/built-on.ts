@@ -43,9 +43,7 @@ export const installedVersion = async (
   for (;;) {
     const manifest = path.join(folder, "node_modules", name, "package.json");
     // The nearest folder wins, so they are read one at a time, in order.
-    // eslint-disable-next-line no-await-in-loop
     if (await Bun.file(manifest).exists()) {
-      // eslint-disable-next-line no-await-in-loop
       return await versionIn(manifest);
     }
     const above = path.dirname(folder);

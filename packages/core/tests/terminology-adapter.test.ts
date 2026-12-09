@@ -151,3 +151,41 @@ test("[terminology] fails closed as incomplete on missing allow_files or invalid
     }
   );
 });
+
+test("default scope with [terminology] scans dotfiles like .gitignore and retired filenames", async () => {
+  await initRepo(
+    {
+      ".gitignore": "# retired legacytool cache\n.cache/\n",
+      "legacytool.txt": "plain text\n",
+      "rope.toml": [
+        "pilot = 0",
+        "[terminology]",
+        "enabled = true",
+        "[[terminology.rules]]",
+        'id = "retired-legacytool"',
+        'term = "legacytool"',
+        'replacement = "ropes"',
+        "match_paths = true",
+        "",
+      ].join("\n"),
+    },
+    async (root) => {
+      const checked = await runCheck(
+        { cwd: root, paths: [] },
+        { adapters: adaptersFor }
+      );
+      expect(checked.ok).toBe(true);
+      if (checked.ok) {
+        expect(checked.value.outcome).toBe("findings");
+        const flagged = checked.value.steps
+          .filter(
+            (step) =>
+              step.adapter === "terminology" && step.status === "findings"
+          )
+          .map((step) => step.path)
+          .toSorted();
+        expect(flagged).toEqual([".gitignore", "legacytool.txt"]);
+      }
+    }
+  );
+});

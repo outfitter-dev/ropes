@@ -23,11 +23,9 @@ const holder = async (
 ): Promise<PreviewInput | undefined> => {
   let source = path.dirname(missing);
   for (;;) {
-    // eslint-disable-next-line no-await-in-loop -- each parent depends on the previous path
     const found = await stat(source).catch(() => null);
     // A folder reached through a link cannot take an input, so the nearest
     // one above it that is a folder in its own right is kept.
-    // eslint-disable-next-line no-await-in-loop -- each parent depends on the previous path
     if (found?.isDirectory() === true && (await isDirect(source))) {
       break;
     }
@@ -52,7 +50,6 @@ export const previewInputs = async (
 ): Promise<PreviewInput[]> => {
   const files = new Set<string>();
   for (const paths of chunkPaths(input.paths)) {
-    // eslint-disable-next-line no-await-in-loop -- match the executor's bounded batches
     for (const file of await localTargets(command, { ...input, paths })) {
       files.add(file);
     }

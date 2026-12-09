@@ -101,10 +101,6 @@ export interface ImportExpressionNode extends AstNode {
   readonly source: AstNode;
 }
 
-export interface TSLiteralTypeNode extends AstNode {
-  readonly literal?: AstNode;
-}
-
 export interface TSImportTypeNode extends AstNode {
   readonly argument?: AstNode;
   readonly parameter?: AstNode;

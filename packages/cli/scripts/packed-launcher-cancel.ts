@@ -27,11 +27,9 @@ await Bun.write(${JSON.stringify(write)}, "later write batch");
   });
   try {
     for (let attempt = 0; attempt < 100; attempt += 1) {
-      // eslint-disable-next-line no-await-in-loop -- poll until the selected process reaches the cancellable point
       if (await Bun.file(ready).exists()) {
         break;
       }
-      // eslint-disable-next-line no-await-in-loop -- bounded readiness poll
       await Bun.sleep(10);
     }
     assert.equal(await Bun.file(ready).exists(), true);

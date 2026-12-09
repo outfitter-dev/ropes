@@ -35,7 +35,6 @@ export const enclosingCheckout = async (from: string): Promise<string> => {
   let dir = await realpath(from).catch(() => path.resolve(from));
   let root = dir;
   for (;;) {
-    // eslint-disable-next-line no-await-in-loop -- check each enclosing directory
     if ((await vcsAt(dir)) !== null) {
       root = dir;
     }
@@ -73,17 +72,14 @@ export const discoverRoot = async (
   for (;;) {
     if (options.inspectPolicy !== false && configurationError === null) {
       // Check through the VCS boundary, including ancestors of a nested policy.
-      // eslint-disable-next-line no-await-in-loop -- root discovery is sequential
       configurationError = await legacyConfig(dir, {
         ignoreSharedErrors: configured !== null,
       });
       if (configurationError === null && configured === null) {
-        // eslint-disable-next-line no-await-in-loop -- the walk is sequential: each step depends on the last
         const file = await configFileIn(dir);
         configured = file === null ? null : { dir, file };
       }
     }
-    // eslint-disable-next-line no-await-in-loop -- as above
     const vcs = await vcsAt(dir);
     if (vcs !== null) {
       if (configurationError !== null) {
@@ -122,7 +118,6 @@ const physical = async (target: string): Promise<string> => {
   let dir = target;
   for (;;) {
     try {
-      // eslint-disable-next-line no-await-in-loop -- each step depends on the last
       return path.join(await realpath(dir), ...rest);
     } catch {
       const parent = path.dirname(dir);

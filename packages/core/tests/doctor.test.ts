@@ -71,7 +71,6 @@ const exists = (file: string): Promise<boolean> =>
 
 test("fix writes nothing while the setup is broken, and says who repairs it", async () => {
   for (const paths of [[], ["a.md"]]) {
-    // oxlint-disable-next-line no-await-in-loop
     const response = await run("fix", { paths });
     const report = FixReportSchema.parse(JSON.parse(response.output ?? ""));
     expect(response.exitCode).toBe(1);

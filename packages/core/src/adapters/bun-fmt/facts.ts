@@ -127,7 +127,6 @@ export const readFacts = async (
     for (const file of paths) {
       const directory = path.dirname(file);
       if (!limitsByDirectory.has(directory)) {
-        // eslint-disable-next-line no-await-in-loop -- preflight each scope before any native query
         const limit = await discoveryLimit(root, [file], compatibilityConfigs);
         limitsByDirectory.set(directory, limit);
       }
@@ -171,7 +170,6 @@ export const readFacts = async (
     const reports = [];
     const selectedByDirectory = new Map<string, string>();
     for (const file of safe) {
-      // eslint-disable-next-line no-await-in-loop -- avoid one process per selected file running at once
       const report = await forPath(
         {
           binary,

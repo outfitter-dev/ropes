@@ -24,7 +24,6 @@ test("literal source paths containing glob syntax cannot be skipped", async () =
     await Bun.write(path.join(main.root, "rope.toml"), CONFIG);
     await Bun.write(path.join(main.root, "target.md"), "# Target\n");
     // Keep each named selection isolated so a skipped file cannot borrow another result.
-    /* eslint-disable no-await-in-loop */
     for (const folder of [
       "[slug]",
       "star*",
@@ -53,7 +52,6 @@ test("literal source paths containing glob syntax cannot be skipped", async () =
         ]);
       }
     }
-    /* eslint-enable no-await-in-loop */
   });
 });
 

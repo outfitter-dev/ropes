@@ -30,6 +30,3 @@ export const renderRelocate = (
         ]),
   ].join("\n\n");
 };
-
-export const renderRelocateJson = (report: RelocateReport): string =>
-  JSON.stringify(report, null, 2);
