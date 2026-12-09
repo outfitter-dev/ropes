@@ -2,6 +2,16 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
+    "css": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Whether CSS files are linted. Off unless set to true.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
     "deadcode": {
       "type": "object",
       "properties": {
@@ -37,6 +47,7 @@
             "items": {
               "type": "string",
               "enum": [
+                "css",
                 "markdown",
                 "toml",
                 "lint",
@@ -259,6 +270,16 @@
       "items": {
         "type": "object",
         "properties": {
+          "css": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "description": "Whether the matching CSS files are linted.",
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          },
           "deadcode": {
             "type": "object",
             "properties": {

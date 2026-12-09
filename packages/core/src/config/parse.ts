@@ -24,6 +24,7 @@ import {
 } from "./tables.ts";
 
 const OverrideSchema = z.strictObject({
+  css: overrideSwitch("the matching CSS files are linted"),
   deadcode: overrideSwitch("the matching files are checked for dead code"),
   format: overrideSwitch("the matching files are held to the formatter"),
   lint: overrideSwitch("the matching files are linted"),
@@ -43,6 +44,7 @@ const OverrideSchema = z.strictObject({
  * The loader and the published JSON Schema both come from this definition.
  */
 export const ConfigFileSchema = z.strictObject({
+  css: OPT_IN.css.optional(),
   deadcode: OPT_IN.deadcode.optional(),
   delegates: DelegatesSchema.optional(),
   editor: EditorSchema.optional().describe(
@@ -106,6 +108,7 @@ const sourced = <T>(
 type Switches = Readonly<Record<string, boolean | undefined>> | undefined;
 /** The tables a file can state. An override states some of them. */
 const SETTING_TABLES = [
+  "css",
   "deadcode",
   "markdown",
   "toml",
