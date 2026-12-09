@@ -11,7 +11,7 @@ const ropesPlugin = fileURLToPath(new URL("oxlint-plugin.mjs", import.meta.url))
 
 export default defineConfig({
   extends: [preset],
-  ignorePatterns: [".ropes/configs/oxlint-plugin.mjs"],
+  ignorePatterns: [".ropes/generated/oxlint-plugin.mjs"],
   jsPlugins: [ropesPlugin],
   overrides: [
     {

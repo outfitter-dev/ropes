@@ -14,7 +14,7 @@ export const schema = (paths: readonly string[], json: boolean): number => {
             "",
             ...listing.commands.map((command) => `  ${command}`),
             "",
-            "Run `rope schema config` for the JSON Schema of rope.toml.",
+            "Run `rope schema config` for the JSON Schema of ropes.toml.",
           ].join("\n")
     );
     return EXIT_CODE.clean;

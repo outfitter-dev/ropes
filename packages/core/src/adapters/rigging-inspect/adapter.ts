@@ -91,7 +91,7 @@ export const riggingInspectAdapter = (
     platforms: ["darwin", "linux", "win32"],
     programInputs: [
       "package.json",
-      "rope.toml",
+      "ropes.toml",
       "pack.toml",
       "sgconfig.yml",
       "sgconfig.yaml",

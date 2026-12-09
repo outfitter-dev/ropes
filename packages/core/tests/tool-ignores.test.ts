@@ -64,7 +64,7 @@ beforeEach(async () => {
       Bun.write(path.join(root, file), "export {};\n")
     )
   );
-  await Bun.write(path.join(root, "rope.toml"), FORMAT_ON);
+  await Bun.write(path.join(root, "ropes.toml"), FORMAT_ON);
 });
 afterEach(async () => {
   await rm(root, { force: true, recursive: true });

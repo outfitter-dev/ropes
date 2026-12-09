@@ -151,7 +151,7 @@ export const ruleScopes = (
         rules,
       });
     }
-    if (name === "rope.toml") {
+    if (name === "ropes.toml" || name === "rope.toml") {
       try {
         const config: unknown = TOML.parse(file.content);
         if (!record(config) || config.pilot !== 0) {

@@ -77,7 +77,7 @@ const run = async (
   adapters: readonly Adapter[],
   request: Partial<CommandRequest> = {}
 ) => {
-  await Bun.write(path.join(root, "rope.toml"), config);
+  await Bun.write(path.join(root, "ropes.toml"), config);
   const command = createCommands({ adapters: () => adapters }).compare;
   if (!command) {
     throw new Error("no compare command");
@@ -140,7 +140,7 @@ test("a difference names each file, the side that checks it and the setting", as
       toolOnly: [
         {
           path: "gen/g.ts",
-          source: { file: "rope.toml", key: "exclude", kind: "file" },
+          source: { file: "ropes.toml", key: "exclude", kind: "file" },
           why: "excluded",
         },
         { path: "node_modules/dep/d.ts", why: "unseen" },
@@ -152,7 +152,7 @@ test("a difference names each file, the side that checks it and the setting", as
     [
       "fake-lint: 1 file checked both ways.",
       "  2 files only fake-lint checks on its own:",
-      "    gen/g.ts  (`exclude` in rope.toml leaves it out)",
+      "    gen/g.ts  (`exclude` in ropes.toml leaves it out)",
       "    node_modules/dep/d.ts  (Ropes does not find it, as with a file version control ignores)",
       "  1 file only Ropes hands to fake-lint:",
       "    src/b.ts",
@@ -186,7 +186,7 @@ test("a check that is off is the reason for every file its tool reads", async ()
   expect(off.report?.compared[0]?.toolOnly).toEqual([
     {
       path: "src/a.ts",
-      source: { file: "rope.toml", key: "lint.enabled", kind: "file" },
+      source: { file: "ropes.toml", key: "lint.enabled", kind: "file" },
       why: "off",
     },
   ]);
@@ -207,7 +207,7 @@ test("an override that switches a check names itself for the files it covers", a
     {
       path: "gen/g.ts",
       source: {
-        file: "rope.toml",
+        file: "ropes.toml",
         key: "overrides.0.lint.enabled",
         kind: "file",
       },
@@ -284,13 +284,13 @@ test("a file handed to another tool names the delegation", async () => {
   expect(report?.compared[0]?.toolOnly).toEqual([
     {
       path: "gen/g.ts",
-      source: { file: "rope.toml", key: "delegates.other", kind: "file" },
+      source: { file: "ropes.toml", key: "delegates.other", kind: "file" },
       why: "delegated",
     },
   ]);
   const plain = await run(config, [adapter], { json: false });
   expect(plain.output).toContain(
-    "gen/g.ts  (`delegates.other` in rope.toml hands it to another tool)"
+    "gen/g.ts  (`delegates.other` in ropes.toml hands it to another tool)"
   );
 });
 

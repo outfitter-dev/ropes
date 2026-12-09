@@ -70,7 +70,7 @@ const renderValue = (value: unknown, indent: number): string | null => {
 };
 
 /**
- * Renders `.ropes/configs/<tool>.ts` from `[tools.<tool>]` in `rope.toml`.
+ * Renders `.ropes/generated/<tool>.ts` from `[tools.<tool>]` in `ropes.toml`.
  * Refuses `extends` in `extends` mode because Ropes owns the inheritance chain.
  */
 export const renderModuleGenerated = (

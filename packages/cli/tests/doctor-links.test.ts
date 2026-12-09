@@ -23,7 +23,7 @@ const inRepo = async (body: (root: string) => Promise<void>) => {
   );
   try {
     await Bun.write(
-      path.join(root, "rope.toml"),
+      path.join(root, "ropes.toml"),
       "pilot = 0\n[markdown]\npreset = true\n[toml]\nenabled = false\n"
     );
     await fixtureGit(root, "init", "--quiet");
@@ -37,8 +37,8 @@ const inRepo = async (body: (root: string) => Promise<void>) => {
 
 test.each([
   ["root config", ".rumdl.toml", "config/rumdl.toml", false],
-  ["dangling config", ".ropes/configs/rumdl.toml", "../../unused.toml", true],
-  ["linked parent", ".ropes/configs", "../config-target", true],
+  ["dangling config", ".ropes/generated/rumdl.toml", "../../unused.toml", true],
+  ["linked parent", ".ropes/generated", "../config-target", true],
 ])(
   "doctor rejects a %s before setup writes",
   async (_name, file, target, dangling) => {
@@ -52,7 +52,7 @@ test.each([
         );
       }
       await symlink(target, fullPath);
-      const policy = await readFile(path.join(root, "rope.toml"));
+      const policy = await readFile(path.join(root, "ropes.toml"));
       const index = await readFile(path.join(root, ".git/index"));
       for (const flags of [[], ["--fix", "--dry-run"], ["--fix"]]) {
         const result = await runEntry(
@@ -65,11 +65,11 @@ test.each([
         expect(result.stderr).toContain(file);
         expect(await readlink(fullPath)).toBe(target);
       }
-      expect(await readFile(path.join(root, "rope.toml"))).toEqual(policy);
+      expect(await readFile(path.join(root, "ropes.toml"))).toEqual(policy);
       expect(await readFile(path.join(root, ".git/index"))).toEqual(index);
       expect(
         await Bun.file(
-          path.join(root, ".ropes/configs/presets/rumdl.toml")
+          path.join(root, ".ropes/generated/presets/rumdl.toml")
         ).exists()
       ).toBe(false);
       if (!dangling) {
@@ -84,7 +84,7 @@ test.each([
 test("an inactive linked preset is outside the setup repair", async () => {
   await inRepo(async (root) => {
     await Bun.write(
-      path.join(root, "rope.toml"),
+      path.join(root, "ropes.toml"),
       "pilot = 0\n[markdown]\nenabled = false\npreset = false\n[toml]\nenabled = false\n"
     );
     await symlink("unused.toml", path.join(root, ".rumdl.toml"));

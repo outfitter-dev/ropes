@@ -13,7 +13,7 @@ The facts are the ones the [`[editor]` table](editor-settings.md) can state, by 
 
 ```text
 .rumdl.toml
-  1:1  error  shared-fact/line_width  .rumdl.toml sets `global.line-length` to 120, but rope.toml sets `editor.line_width` to 100. Both state line_width, so they have to agree. Change one of them.  [rumdl]
+  1:1  error  shared-fact/line_width  .rumdl.toml sets `global.line-length` to 120, but ropes.toml sets `editor.line_width` to 100. Both state line_width, so they have to agree. Change one of them.  [rumdl]
 ```
 
 Ropes cannot tell which side is right, so the finding is not fixable. Change one of the two settings.
@@ -22,7 +22,7 @@ The comparison knows a fact only by its name. Which tool has which setting, and 
 
 ## When it runs
 
-`rope check` and `rope fix` compare the facts after their steps, for every adapter that has a step in the plan. So `rope check README.md` compares what the Markdown linter resolves, and `rope check rope.toml` does not. `rope doctor` inspects settings for the active tools in the workspace plan, alongside the setup and tool availability checks. `rope doctor --fix` and its dry run report the outcome of setup repair.
+`rope check` and `rope fix` compare the facts after their steps, for every adapter that has a step in the plan. So `rope check README.md` compares what the Markdown linter resolves, and `rope check ropes.toml` does not. `rope doctor` inspects settings for the active tools in the workspace plan, alongside the setup and tool availability checks. `rope doctor --fix` and its dry run report the outcome of setup repair.
 
 Doctor's `settings` field records the policy values, the tool observations, their source evidence and limitations, and any drift findings. Human output shows the same information. A differing observed value produces exit 1. A required tool or settings query that cannot run produces exit 2. A config-read value retains its verification limit, including when it agrees with the policy.
 
@@ -31,7 +31,7 @@ Doctor's `settings` field records the policy values, the tool observations, thei
 ```text
 Shared facts
   stated
-    line_width = 100  (rope.toml: editor.line_width)
+    line_width = 100  (ropes.toml: editor.line_width)
   compared with
     rumdl  reports line_width
 ```

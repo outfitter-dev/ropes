@@ -29,7 +29,7 @@ exit 101
   await chmod(native, 0o755);
   assert.equal(Bun.which("bun", { PATH: tools }), null);
   await repo.write(
-    "rope.toml",
+    "ropes.toml",
     'pilot = 0\ninclude = ["sample.toml"]\n[markdown]\nenabled = false\npreset = false\n[toml]\nenabled = true\n'
   );
   await repo.write("sample.toml", 'name = "ropes"\n');

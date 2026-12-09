@@ -165,7 +165,7 @@ test("squash landing and restack require qualification against the actual target
       "changes configuration, package evidence, or pins"
     );
     await fixtureGit(main.root, "reset", "--hard", tip);
-    const configFile = path.join(main.root, "rope.toml");
+    const configFile = path.join(main.root, "ropes.toml");
     const adopted = await Bun.file(configFile).text();
     await Bun.write(configFile, `${adopted}\n# unreviewed context change\n`);
     const changedPolicy = await save(main.root, "unreviewed policy change");

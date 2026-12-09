@@ -20,7 +20,7 @@ test("rope lists public schemas and describes real versioned output", async () =
   try {
     await fixtureGit(root, "init", "--quiet");
     await Bun.write(
-      path.join(root, "rope.toml"),
+      path.join(root, "ropes.toml"),
       "pilot = 0\n[markdown]\nenabled = false\npreset = false\n[toml]\nenabled = false\n"
     );
     await Bun.write(path.join(root, "README.md"), "# Guide\n");
@@ -92,7 +92,7 @@ test("rope lists public schemas and describes real versioned output", async () =
     expect(config.exitCode).toBe(0);
     expect(JSON.parse(config.stdout)).toMatchObject({
       properties: { pilot: { const: 0 } },
-      title: "rope.toml",
+      title: "ropes.toml",
     });
 
     const unknown = await run("schema", "constructor", "--json");

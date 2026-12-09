@@ -2,7 +2,7 @@
   "README.md": {
     "lines": [
       "Run `rope migrate` for manual guidance when converting retired Cinch policy and generated files. The [migration guide](docs/config-migration.md) covers the file changes, verification, and recovery.",
-      "Ropes reads `rope.toml`. It searches the current directory and its parents up to the checkout boundary, and the nearest policy sets the root. A linked Git worktree or jj workspace is its own checkout. With no policy, documented defaults apply. A policy file must state `pilot = 0`, and a missing or unknown marker stops the run. The format remains provisional. Retired `cinch.toml`, `[cinch]` tables, and `.outfitter/configs/` stop repository operations with exit 2 and manual migration guidance."
+      "Ropes reads `ropes.toml`. It searches the current directory and its parents up to the checkout boundary, and the nearest policy sets the root. A linked Git worktree or jj workspace is its own checkout. With no policy, documented defaults apply. A policy file must state `pilot = 0`, and a missing or unknown marker stops the run. The format remains provisional. Retired `cinch.toml`, `[cinch]` tables, and `.outfitter/configs/` stop repository operations with exit 2 and manual migration guidance."
     ],
     "reason": "Manual migration guidance and the policy refusal contract."
   },
@@ -15,14 +15,14 @@
   },
   "docs/cleanup.md": {
     "lines": [
-      "The command scans intervening commits too, so removing an occurrence retires its allowance along that lineage. A later reintroduction remains blocking even when another commit carries it forward. It rejects repeated diagnostics that cannot have the pilot's one-occurrence identity. Every comparison freezes all root and nested `rope.toml`, `cinch.toml`, `outfitter.toml`, `mise.toml`, `sgconfig.yml`, `sgconfig.yaml`, `package.json` and `bun.lock` files at the approved revision. Every scanned revision, including the accepted anchor, must use supported policy and managed paths. Migrating only the current checkout does not repair an older anchor. After a configuration cutover, select a new accepted anchor at a supported revision and obtain approval for a new migration policy before comparing subsequent commits. A changed context, unknown rule digest, missing engine, unsupported snapshot or incomplete scope exits 2. A new or reintroduced occurrence exits 1. A fully evaluated compliant change exits 0."
+      "The command scans intervening commits too, so removing an occurrence retires its allowance along that lineage. A later reintroduction remains blocking even when another commit carries it forward. It rejects repeated diagnostics that cannot have the pilot's one-occurrence identity. Every comparison freezes all root and nested `ropes.toml`, `cinch.toml`, `outfitter.toml`, `mise.toml`, `sgconfig.yml`, `sgconfig.yaml`, `package.json` and `bun.lock` files at the approved revision. Every scanned revision, including the accepted anchor, must use supported policy and managed paths. Migrating only the current checkout does not repair an older anchor. After a configuration cutover, select a new accepted anchor at a supported revision and obtain approval for a new migration policy before comparing subsequent commits. A changed context, unknown rule digest, missing engine, unsupported snapshot or incomplete scope exits 2. A new or reintroduced occurrence exits 1. A fully evaluated compliant change exits 0."
     ],
     "reason": "Historical policy files remain part of migration evidence fingerprints."
   },
   "docs/config-migration.md": {
     "lines": [
-      "Ropes reads repository policy from `rope.toml` and generates setup files under `.ropes/configs/`. Repository commands exit 2 when they find `cinch.toml`, a `[cinch]` table in `outfitter.toml`, or `.outfitter/configs/`. Run `rope migrate` for a short message with the manual steps. It exits 2 and writes no files. `--json` returns the same guidance in the v7 error envelope.",
-      "1. Preserve the working policy and tool pointers in a revision you can recover. Move settings from `cinch.toml` to `rope.toml`. For `outfitter.toml`, move only the `[cinch]` settings and keep unrelated tables in the shared file."
+      "Ropes reads repository policy from `ropes.toml` and generates setup files under `.ropes/generated/`. Repository commands exit 2 when they find `cinch.toml`, a `[cinch]` table in `outfitter.toml`, or `.outfitter/configs/`. Run `rope migrate` for a short message with the manual steps. It exits 2 and writes no files. `--json` returns the same guidance in the v7 error envelope.",
+      "1. Preserve the working policy and tool pointers in a revision you can recover. Move settings from `cinch.toml` to `ropes.toml`. For `outfitter.toml`, move only the `[cinch]` settings and keep unrelated tables in the shared file."
     ],
     "reason": "Manual steps identify the retired policy inputs to move."
   },
@@ -61,7 +61,7 @@
   },
   "docs/presets.md": {
     "lines": [
-      "Use `rope preset` to inspect preset files in a configured repository, or `rope preset list <name>` to inspect one preset. `rope preset add <name>` writes a selected active preset, and `rope preset update [name]` refreshes stale or missing files. Each operation accepts at most one preset name, and `add`, `adopt`, and `eject` require one. Add `--dry-run` to preview these writes. `rope preset adopt <name>` and `rope preset eject <name>` preview moving authored settings into `rope.toml` or back into the tool’s root config. Apply either move with `--yes`. A repository with no policy starts with `rope init`. Legacy Cinch policy and managed paths stop the run with exit 2. Complete the manual cutover before using these commands. See [the cutover guide](config-migration.md)."
+      "Use `rope preset` to inspect preset files in a configured repository, or `rope preset list <name>` to inspect one preset. `rope preset add <name>` writes a selected active preset, and `rope preset update [name]` refreshes stale or missing files. Each operation accepts at most one preset name, and `add`, `adopt`, and `eject` require one. Add `--dry-run` to preview these writes. `rope preset adopt <name>` and `rope preset eject <name>` preview moving authored settings into `ropes.toml` or back into the tool’s root config. Apply either move with `--yes`. A repository with no policy starts with `rope init`. Legacy Cinch policy and managed paths stop the run with exit 2. Complete the manual cutover before using these commands. See [the cutover guide](config-migration.md)."
     ],
     "reason": "Explains the exit code for a retired policy."
   },

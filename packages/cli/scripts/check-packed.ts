@@ -83,7 +83,7 @@ try {
       "src/render/index.ts",
       "presets/rumdl.toml",
       "rules/config/pack.toml",
-      "schemas/rope.schema.json",
+      "schemas/ropes.schema.json",
     ]
   );
   await checkFiles(

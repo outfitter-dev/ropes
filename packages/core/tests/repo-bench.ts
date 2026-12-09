@@ -17,7 +17,7 @@ export const BASE: Tree = {
   ".git/": "",
   "a.md": "# A\n",
   "docs/b.md": "# B\n",
-  "rope.toml": CONFIG,
+  "ropes.toml": CONFIG,
   "src/index.ts": "export {};\n",
   "vendor/c.md": "# C\n",
 };

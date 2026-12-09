@@ -1,6 +1,6 @@
 # Output
 
-Run `rope schema` to list the available schemas. `rope schema explain`, `rope schema check`, and `rope schema fix` describe the ordinary structured reports. The `--migration` variants use `rope schema explain migration` and `rope schema check migration`. `explain --trace`, `explain --rule`, `migrate`, and `policy` have separate response shapes outside this listing. `migrate` currently returns manual guidance as an error response. `rope schema config` prints the schema for `rope.toml`. Preset and rule commands have schemas for each JSON report, such as `rope schema preset adopt` and `rope schema rules list`.
+Run `rope schema` to list the available schemas. `rope schema explain`, `rope schema check`, and `rope schema fix` describe the ordinary structured reports. The `--migration` variants use `rope schema explain migration` and `rope schema check migration`. `explain --trace`, `explain --rule`, `migrate`, and `policy` have separate response shapes outside this listing. `migrate` currently returns manual guidance as an error response. `rope schema config` prints the schema for `ropes.toml`. Preset and rule commands have schemas for each JSON report, such as `rope schema preset adopt` and `rope schema rules list`.
 
 Commands print plain text for people or one structured document with `--json`. `policy snapshot` always prints its JSON artifact. Output can be piped without a terminal.
 
@@ -53,7 +53,7 @@ rope schema config          # the config file, not an output
 
 Schema generation loads no repository policy and starts no engines. The installed launcher still resolves the repository-pinned CLI. The schemas come from the same definitions Ropes checks its own output against. They are the unstable pilot format, and `schemaVersion` changes when they do.
 
-`rope schema config` prints the JSON Schema for `rope.toml`, generated from the loader's definition so editors and Taplo can flag unknown settings before a run. The same schema is checked in at `packages/core/schemas/rope.schema.json`, and the schema test checks that generated and checked-in output agree.
+`rope schema config` prints the JSON Schema for `ropes.toml`, generated from the loader's definition so editors and Taplo can flag unknown settings before a run. The same schema is checked in at `packages/core/schemas/ropes.schema.json`, and the schema test checks that generated and checked-in output agree.
 
 ## Out-of-tree run reports and `rope inspect`
 

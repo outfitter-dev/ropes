@@ -78,7 +78,7 @@ test("recognizes shipped Ropes packs and their existing cases convention", () =>
 
 test("discovers local rules declared in Ropes policy", () => {
   const result = inspectRules([
-    file("packages/app/rope.toml", 'pilot = 0\n[rules]\nlocal = ["rules"]'),
+    file("packages/app/ropes.toml", 'pilot = 0\n[rules]\nlocal = ["rules"]'),
     file("packages/app/rules/no-log.yaml", ruleText()),
   ]);
   expect(result.inspected).toEqual(["packages/app/rules/no-log.yaml"]);

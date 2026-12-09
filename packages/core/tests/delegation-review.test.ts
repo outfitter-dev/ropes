@@ -23,9 +23,9 @@ for (const connected of [false, true]) {
       {
         ...BASE,
         ".rumdl.toml": connected
-          ? 'extends = ".ropes/configs/rumdl.toml"\n[global]\nline-length = 100\n'
+          ? 'extends = ".ropes/generated/rumdl.toml"\n[global]\nline-length = 100\n'
           : "[global]\nline-length = 80\n",
-        "rope.toml": ROOT_POLICY,
+        "ropes.toml": ROOT_POLICY,
       },
       {},
       async ({ root }) => {
@@ -54,7 +54,7 @@ for (const connected of [false, true]) {
         }
         expect(await Bun.file(path.join(root, ".rumdl.toml")).text()).toContain(
           connected
-            ? 'extends = ".ropes/configs/rumdl.toml"'
+            ? 'extends = ".ropes/generated/rumdl.toml"'
             : "line-length = 80"
         );
       }
@@ -69,7 +69,7 @@ test("delegated reporters match their policy domain when tools share an executab
       format: { enabled: false },
       pilot: 0,
     },
-    { file: "rope.toml", prefix: "" }
+    { file: "ropes.toml", prefix: "" }
   );
   if (!parsed.ok) {
     throw new Error("invalid fixture");
@@ -105,7 +105,7 @@ test("setup repair does not require a tool used only for a delegated facts compa
   await withRepo(
     {
       ...BASE,
-      "rope.toml": 'pilot = 0\n[delegates.other]\npaths = ["**/*.md"]\n',
+      "ropes.toml": 'pilot = 0\n[delegates.other]\npaths = ["**/*.md"]\n',
     },
     {},
     async ({ root }) => {
@@ -142,7 +142,7 @@ test("a fix preview retains ignored delegated configs and their symlink targets"
     );
     await symlink("private-settings.toml", path.join(main.root, ".other.toml"));
     await Bun.write(
-      path.join(main.root, "rope.toml"),
+      path.join(main.root, "ropes.toml"),
       'pilot = 0\n[editor]\nline_width = 100\n[delegates.other]\npaths = ["**/*.md"]\nconfig = [".other.toml"]\n'
     );
     const adapter = fakeAdapter({
@@ -201,7 +201,7 @@ test("policy comparison records a change between delegated rule owners", () => {
         pilot: 0,
         rules: { enabled: true, packs: ["sample"] },
       },
-      { file: "rope.toml", prefix: "" }
+      { file: "ropes.toml", prefix: "" }
     );
     if (!parsed.ok) {
       throw new Error("invalid fixture");

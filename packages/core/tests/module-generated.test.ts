@@ -56,7 +56,7 @@ const withRepo = async (
 test("[tools.oxlint] and [tools.oxfmt] project generated configs with LayerSchema provenance", async () => {
   await withRepo(
     {
-      "rope.toml": [
+      "ropes.toml": [
         "pilot = 0",
         'include = ["**/*.ts"]',
         "[markdown]",
@@ -171,7 +171,7 @@ test("[tools.oxlint] and [tools.oxfmt] project generated configs with LayerSchem
 test("preset adopt and eject relocate static TS settings and refuse non-literal TS without writes", async () => {
   await withRepo(
     {
-      "rope.toml": [
+      "ropes.toml": [
         "pilot = 0",
         "[markdown]",
         "enabled = false",
@@ -196,7 +196,7 @@ test("preset adopt and eject relocate static TS settings and refuse non-literal 
         "",
       ].join("\n");
       await Bun.write(path.join(root, OXLINT_ROOT), dynamicConfig);
-      const beforeToml = await Bun.file(path.join(root, "rope.toml")).text();
+      const beforeToml = await Bun.file(path.join(root, "ropes.toml")).text();
 
       const refused = await commands.preset?.({
         action: "adopt",
@@ -214,7 +214,7 @@ test("preset adopt and eject relocate static TS settings and refuse non-literal 
       expect(await Bun.file(path.join(root, OXLINT_ROOT)).text()).toBe(
         dynamicConfig
       );
-      expect(await Bun.file(path.join(root, "rope.toml")).text()).toBe(
+      expect(await Bun.file(path.join(root, "ropes.toml")).text()).toBe(
         beforeToml
       );
 
@@ -234,7 +234,7 @@ test("preset adopt and eject relocate static TS settings and refuse non-literal 
         yes: true,
       });
       expect(adopted?.exitCode).toBe(0);
-      expect(await Bun.file(path.join(root, "rope.toml")).text()).toContain(
+      expect(await Bun.file(path.join(root, "ropes.toml")).text()).toContain(
         "no-console"
       );
       expect(
@@ -249,9 +249,9 @@ test("preset adopt and eject relocate static TS settings and refuse non-literal 
         yes: true,
       });
       expect(ejected?.exitCode).toBe(0);
-      expect(await Bun.file(path.join(root, "rope.toml")).text()).not.toContain(
-        "no-console"
-      );
+      expect(
+        await Bun.file(path.join(root, "ropes.toml")).text()
+      ).not.toContain("no-console");
       expect(await Bun.file(path.join(root, OXLINT_ROOT)).text()).toContain(
         '"no-console": "error"'
       );
@@ -261,15 +261,15 @@ test("preset adopt and eject relocate static TS settings and refuse non-literal 
 
 test("parseStaticModuleConfig rejects executable expressions fail-closed", () => {
   const cases = [
-    'import { defineConfig } from "oxlint";\nimport preset from "./.ropes/configs/oxlint.ts";\nimport extra from "./extra.ts";\nexport default defineConfig({ extends: [preset] });',
-    'import { defineConfig } from "oxlint";\nimport preset from "./.ropes/configs/oxlint.ts";\nexport default defineConfig({ extends: [preset], rules: computeRules() });',
-    'import { defineConfig } from "oxfmt";\nimport preset from "./.ropes/configs/oxfmt.ts";\nexport default defineConfig({ ...preset, printWidth: () => 80 });',
+    'import { defineConfig } from "oxlint";\nimport preset from "./.ropes/generated/oxlint.ts";\nimport extra from "./extra.ts";\nexport default defineConfig({ extends: [preset] });',
+    'import { defineConfig } from "oxlint";\nimport preset from "./.ropes/generated/oxlint.ts";\nexport default defineConfig({ extends: [preset], rules: computeRules() });',
+    'import { defineConfig } from "oxfmt";\nimport preset from "./.ropes/generated/oxfmt.ts";\nexport default defineConfig({ ...preset, printWidth: () => 80 });',
   ];
   for (const text of cases) {
     const mode = text.includes("oxfmt") ? "spread" : "extends";
     const pkg = mode === "spread" ? "oxfmt" : "oxlint";
     const result = parseStaticModuleConfig(text, {
-      expectedImports: [`.ropes/configs/${pkg}.ts`],
+      expectedImports: [`.ropes/generated/${pkg}.ts`],
       mode,
       pkg,
       rootPath: `${pkg}.config.ts`,

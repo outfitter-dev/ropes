@@ -22,6 +22,6 @@ export interface MigrationPreview {
 
 /** Manual guidance keeps the API explicit without loading retired policy. */
 export const manualMigration = () => ({
-  error: `Manual migration required. Move the policy from cinch.toml or [cinch] in outfitter.toml to rope.toml. Preserve unrelated tables in outfitter.toml. Remove the retired policy inputs and .outfitter/configs before running rope. Regenerate managed files under .ropes/configs and update root tool references. Guide: ${CONFIG_MIGRATION_GUIDE}`,
+  error: `Manual migration required. Move the policy from rope.toml, cinch.toml, or [cinch] in outfitter.toml to ropes.toml. Preserve unrelated tables in outfitter.toml. Remove the retired policy inputs, .ropes/configs, and .outfitter/configs before running rope. Regenerate managed files under .ropes/generated and update root tool references. Guide: ${CONFIG_MIGRATION_GUIDE}`,
   ok: false as const,
 });

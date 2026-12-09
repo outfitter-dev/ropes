@@ -7,14 +7,14 @@ import { ropesSchema } from "../src/commands/schema.ts";
 import { parseConfigTable } from "../src/config/parse.ts";
 import { configJsonSchema } from "../src/config/schema.ts";
 
-const PUBLISHED = path.resolve(import.meta.dir, "../schemas/rope.schema.json");
-const ORIGIN = { file: "rope.toml", prefix: "" };
+const PUBLISHED = path.resolve(import.meta.dir, "../schemas/ropes.schema.json");
+const ORIGIN = { file: "ropes.toml", prefix: "" };
 
 test("the published schema is the one the loader's definition gives", async () => {
   const published: unknown = await Bun.file(PUBLISHED).json();
   expect(published).toEqual(configJsonSchema());
   expect(published).toEqual(ropesSchema("config"));
-  expect(published).toMatchObject({ title: "rope.toml" });
+  expect(published).toMatchObject({ title: "ropes.toml" });
 });
 
 test("the schema refuses a key the loader refuses", () => {
@@ -30,13 +30,13 @@ test("the schema refuses a key the loader refuses", () => {
 const lint = async (text: string): Promise<{ code: number; said: string }> => {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), "ropes-tp-")));
   try {
-    await Bun.write(path.join(root, "rope.toml"), text);
+    await Bun.write(path.join(root, "ropes.toml"), text);
     await Bun.write(
       path.join(root, ".taplo.toml"),
       await Bun.file(new URL("../../../.taplo.toml", import.meta.url)).text()
     );
     await Bun.write(
-      path.join(root, "packages/core/schemas/rope.schema.json"),
+      path.join(root, "packages/core/schemas/ropes.schema.json"),
       await Bun.file(PUBLISHED).text()
     );
     const child = Bun.spawn(
@@ -47,7 +47,7 @@ const lint = async (text: string): Promise<{ code: number; said: string }> => {
         "never",
         "--config",
         ".taplo.toml",
-        "rope.toml",
+        "ropes.toml",
       ],
       { cwd: root, stderr: "pipe", stdin: "ignore", stdout: "ignore" }
     );

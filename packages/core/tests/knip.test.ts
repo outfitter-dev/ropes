@@ -137,7 +137,7 @@ withKnip(
         null,
         2
       ),
-      "rope.toml": `pilot = 0
+      "ropes.toml": `pilot = 0
 include = ["src/**/*.ts", "package.json"]
 
 [deadcode]
@@ -227,7 +227,7 @@ withKnip(
         null,
         2
       ),
-      "rope.toml": `pilot = 0
+      "ropes.toml": `pilot = 0
 include = ["src/**/*.ts"]
 
 [deadcode]
@@ -291,7 +291,7 @@ preset = false
 
       // 3. Staged baseline suppresses recorded knip finding when blocking
       await Bun.write(
-        path.join(root, "rope.toml"),
+        path.join(root, "ropes.toml"),
         `pilot = 0
 include = ["src/**/*.ts"]
 

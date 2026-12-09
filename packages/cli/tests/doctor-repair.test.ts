@@ -31,7 +31,7 @@ test("rope doctor previews and repairs only managed setup and the missing extend
   const run = (...args: readonly string[]) => runEntry(cli, args, root);
   try {
     await Bun.write(
-      path.join(root, "rope.toml"),
+      path.join(root, "ropes.toml"),
       "pilot = 0\n[toml]\nenabled = false\n"
     );
     await Bun.write(path.join(root, ".rumdl.toml"), authored);
@@ -61,8 +61,8 @@ test("rope doctor previews and repairs only managed setup and the missing extend
     expect(report.fix).toBe(true);
     expect(report.dryRun).toBe(true);
     expect(report.changed.toSorted()).toEqual([
-      ".ropes/configs/presets/rumdl.toml",
-      ".ropes/configs/rumdl.toml",
+      ".ropes/generated/presets/rumdl.toml",
+      ".ropes/generated/rumdl.toml",
       ".rumdl.toml",
     ]);
     expect(await checkout.files()).toEqual(before);
@@ -74,7 +74,7 @@ test("rope doctor previews and repairs only managed setup and the missing extend
     expect(appliedReport.changed).toEqual(report.changed);
     expect(appliedReport.diff).toBe(report.diff);
     expect(await readRoot()).toBe(
-      `extends = ".ropes/configs/rumdl.toml"\n\n${authored}`
+      `extends = ".ropes/generated/rumdl.toml"\n\n${authored}`
     );
     const checked = await run("check", "README.md", "--json");
     expect(checked.exitCode).toBe(0);
@@ -92,7 +92,7 @@ test("rope doctor previews and repairs only managed setup and the missing extend
     const rejected = await run("doctor", "--fix", "--json");
     expect(rejected.exitCode).toBe(2);
     expect(rejected.stderr).toContain("cinch.toml");
-    expect(rejected.stderr).toContain("rope.toml");
+    expect(rejected.stderr).toContain("ropes.toml");
     expect(await checkout.files()).toEqual(conflicted);
   } finally {
     await rm(root, { force: true, recursive: true });

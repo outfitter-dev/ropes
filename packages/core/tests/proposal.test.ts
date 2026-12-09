@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { proposes } from "../src/adapters/proposal.ts";
 
-const PRESET = ".ropes/configs/presets/oxlint.ts";
+const PRESET = ".ropes/generated/presets/oxlint.ts";
 const source = proposes({
   id: "lint-offer",
   own: ["oxlint.config.ts", ".oxlintrc.json"],

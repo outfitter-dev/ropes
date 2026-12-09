@@ -33,7 +33,7 @@ export const provePortablePolicy = async (repo: PortableRepo) => {
   const defaults = await repo.explain([FILE], onlyGit);
   assert.equal(defaults.rules, undefined);
   assert.deepEqual(defaults.batches, []);
-  await repo.write("rope.toml", BASE);
+  await repo.write("ropes.toml", BASE);
   const plain = await repo.check([FILE], onlyGit);
   assert.deepEqual(plain.steps, []);
   assert.equal(plain.plan.rules, undefined);
@@ -54,7 +54,7 @@ export const provePortablePolicy = async (repo: PortableRepo) => {
     })
   );
   const policy = `${BASE}[rules]\nenabled = true\npacks = ["typescript-api"]\n[rules.enforcement]\n"${RULE}" = "2099-02-01"\n`;
-  await repo.write("rope.toml", policy);
+  await repo.write("ropes.toml", policy);
   const tools = await repo.tools(["git", "bun"]);
   const early = await repo.check([FILE], tools, 0, BEFORE);
   assert.equal(early.outcome, "clean");
@@ -71,7 +71,7 @@ export const provePortablePolicy = async (repo: PortableRepo) => {
   assert.equal(finding.nativeRule, "TS2305");
   assert.equal(finding.enforcement.level, "advisory");
   assert.deepEqual(finding.enforcement.source, {
-    file: "rope.toml",
+    file: "ropes.toml",
     key: `rules.enforcement.${RULE}`,
     kind: "file",
   });

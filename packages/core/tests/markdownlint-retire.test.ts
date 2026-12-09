@@ -188,7 +188,7 @@ withEngine(
   async () => {
     const files = {
       [OLD]: RULES,
-      "rope.toml": `pilot = 0\nexclude = [${JSON.stringify(CONFIG_PATH)}]\n`,
+      "ropes.toml": `pilot = 0\nexclude = [${JSON.stringify(CONFIG_PATH)}]\n`,
     };
     await inRoot(files, async (root) => {
       const commands = createCommands({ adapters: adaptersFor });

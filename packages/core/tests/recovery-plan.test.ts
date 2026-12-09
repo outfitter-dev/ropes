@@ -17,7 +17,7 @@ let root = "";
 beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), "ropes-recovery-plan-"));
   await mkdir(path.join(root, ".git"));
-  await Bun.write(path.join(root, "rope.toml"), "pilot = 0\n");
+  await Bun.write(path.join(root, "ropes.toml"), "pilot = 0\n");
   await Bun.write(path.join(root, "mise.toml"), '[tools]\ntaplo = "0.10.0"\n');
   await Bun.write(path.join(root, "sample.toml"), 'name = "ropes"\n');
 });
@@ -55,7 +55,7 @@ test("strict explain declares bundled recovery beside the native Taplo pin", asy
   if (parsed.ok) {
     expect(parsed.value).toEqual(plan);
   }
-  const human = renderPlan(plan, { configFile: "rope.toml", tools: [] });
+  const human = renderPlan(plan, { configFile: "ropes.toml", tools: [] });
   expect(human).toContain("taplo 0.10.0");
   expect(human).toContain(
     "recovery  Taplo WebAssembly 0.9.0 (@taplo/cli@0.7.0) on darwin"

@@ -1,6 +1,6 @@
 # The TypeScript standard
 
-Ropes ships three presets for a TypeScript repository: one for the linter, one for the formatter and one for the compiler. Each is a file Ropes keeps under `.ropes/configs/presets/`. The repository's own config extends it, so plain `oxlint`, `oxfmt`, `tsc` and an editor read the same rules Ropes does.
+Ropes ships three presets for a TypeScript repository: one for the linter, one for the formatter and one for the compiler. Each is a file Ropes keeps under `.ropes/generated/presets/`. The repository's own config extends it, so plain `oxlint`, `oxfmt`, `tsc` and an editor read the same rules Ropes does.
 
 ## Switch them on
 
@@ -23,9 +23,9 @@ Each table is separate, so a repository can take one without the others. Then ru
 
 | Preset | Kept file | What it holds |
 | --- | --- | --- |
-| `lint` | `.ropes/configs/presets/oxlint.ts` | The Ultracite core rules, type-aware linting, the Node and Bun globals |
-| `format` | `.ropes/configs/presets/oxfmt.ts` | The Ultracite formatter settings, and prose that is never hard-wrapped |
-| `typescript` | `.ropes/configs/presets/tsconfig.json` | The strict compiler options: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax` and the rest |
+| `lint` | `.ropes/generated/presets/oxlint.ts` | The Ultracite core rules, type-aware linting, the Node and Bun globals |
+| `format` | `.ropes/generated/presets/oxfmt.ts` | The Ultracite formatter settings, and prose that is never hard-wrapped |
+| `typescript` | `.ropes/generated/presets/tsconfig.json` | The strict compiler options: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax` and the rest |
 
 Each file starts with a comment that says Ropes manages it. `rope check` and `rope doctor` report a copy that is missing or was edited, and `rope doctor --fix` rewrites it. `rope fix` never writes it.
 
@@ -50,7 +50,7 @@ Written by hand, they look like this.
 // oxlint.config.ts
 import { defineConfig } from "oxlint";
 
-import preset from "./.ropes/configs/presets/oxlint.ts";
+import preset from "./.ropes/generated/presets/oxlint.ts";
 
 export default defineConfig({
   extends: [preset],
@@ -62,14 +62,14 @@ export default defineConfig({
 // oxfmt.config.ts
 import { defineConfig } from "oxfmt";
 
-import preset from "./.ropes/configs/presets/oxfmt.ts";
+import preset from "./.ropes/generated/presets/oxfmt.ts";
 
 export default defineConfig({ ...preset });
 ```
 
 ```json
 {
-  "extends": "./.ropes/configs/presets/tsconfig.json",
+  "extends": "./.ropes/generated/presets/tsconfig.json",
   "include": ["packages/*/src/**/*.ts"]
 }
 ```

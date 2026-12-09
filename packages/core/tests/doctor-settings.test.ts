@@ -29,7 +29,7 @@ const inRepo = async (body: (root: string) => Promise<void>) => {
     await mkdtemp(path.join(tmpdir(), "doctor-settings-"))
   );
   try {
-    await Bun.write(path.join(root, "rope.toml"), POLICY);
+    await Bun.write(path.join(root, "ropes.toml"), POLICY);
     await Bun.write(path.join(root, "README.md"), "# Guide\n");
     await Bun.write(path.join(root, "a.ts"), "const a = 1;\n");
     await Bun.write(
@@ -73,7 +73,7 @@ test("read-only rope doctor reports shared policy, observed sources, and active 
     expect(clean.exitCode).toBe(0);
     const report = DoctorReportSchema.parse(JSON.parse(clean.stdout));
     expect(report.settings?.stated).toContainEqual({
-      file: "rope.toml",
+      file: "ropes.toml",
       key: "editor.line_width",
       name: "line_width",
       value: 100,
@@ -116,7 +116,9 @@ test("read-only rope doctor reports shared policy, observed sources, and active 
     });
     const plain = await runEntry(CLI, ["doctor"], root);
     expect(plain.stdout).toContain(".oxfmtrc.json sets `printWidth` to 120");
-    expect(plain.stdout).toContain("rope.toml sets `editor.line_width` to 100");
+    expect(plain.stdout).toContain(
+      "ropes.toml sets `editor.line_width` to 100"
+    );
     expect(await snapshot(root)).toEqual(driftBefore);
     expect(await readFile(path.join(root, ".git/index"))).toEqual(
       driftIndexBefore
@@ -179,7 +181,7 @@ test("generated settings guide repair through the authored tool table", async ()
     return;
   }
   await inRepo(async (root) => {
-    const policy = path.join(root, "rope.toml");
+    const policy = path.join(root, "ropes.toml");
     const managed = POLICY.replace(
       "[markdown]\npreset = false",
       "[markdown]\npreset = true"
@@ -193,7 +195,7 @@ test("generated settings guide repair through the authored tool table", async ()
 
     const drift = await runEntry(CLI, ["doctor"], root);
     expect(drift.exitCode).toBe(1);
-    expect(drift.stdout).toContain(".ropes/configs/rumdl.toml");
+    expect(drift.stdout).toContain(".ropes/generated/rumdl.toml");
     expect(drift.stdout).toContain(
       "edit the tool's settings in the Ropes config"
     );
@@ -204,7 +206,7 @@ test("generated settings guide repair through the authored tool table", async ()
     expect(preview.exitCode).toBe(0);
     const previewed = DoctorReportSchema.parse(JSON.parse(preview.stdout));
     expect(previewed).toMatchObject({ dryRun: true, fix: true });
-    expect(previewed.changed).toContain(".ropes/configs/rumdl.toml");
+    expect(previewed.changed).toContain(".ropes/generated/rumdl.toml");
     expect(previewed.settings).toBeUndefined();
     expect(await snapshot(root)).toEqual(oldFiles);
 

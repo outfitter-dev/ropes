@@ -1,6 +1,6 @@
 # Install policy
 
-State the install facts shared by Bun and Renovate in `rope.toml`:
+State the install facts shared by Bun and Renovate in `ropes.toml`:
 
 ```toml
 [install]

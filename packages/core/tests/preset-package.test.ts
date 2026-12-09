@@ -18,7 +18,7 @@ import { decodeResult, WireResultSchema } from "../src/contracts/wire.ts";
 import { installTools } from "./tool-packages.ts";
 
 const commands = createCommands({ adapters: adaptersFor });
-const KEPT = ".ropes/configs/presets/oxlint.ts";
+const KEPT = ".ropes/generated/presets/oxlint.ts";
 
 let root = "";
 
@@ -27,7 +27,7 @@ beforeEach(async () => {
   await mkdir(path.join(root, ".git"));
   await installTools(root);
   await Bun.write(
-    path.join(root, "rope.toml"),
+    path.join(root, "ropes.toml"),
     "pilot = 0\n[lint]\npreset = true\n[markdown]\npreset = false\n"
   );
   const linked = path.join(root, "node_modules", ".bin", "tsrs-lint");
@@ -116,7 +116,7 @@ test.each([
   { state: "incompatible", version: "9.0.0" },
 ])("$state Ultracite only blocks the kept presets", async ({ version }) => {
   await Bun.write(
-    path.join(root, "rope.toml"),
+    path.join(root, "ropes.toml"),
     "pilot = 0\n[lint]\npreset = true\n[format]\npreset = true\n[markdown]\npreset = false\n"
   );
   if (version !== null) {
@@ -126,7 +126,7 @@ test.each([
   const { result } = DoctorReportSchema.parse(
     JSON.parse(fixed.output ?? "null")
   );
-  const kept = [".ropes/configs/presets/oxfmt.ts", KEPT];
+  const kept = [".ropes/generated/presets/oxfmt.ts", KEPT];
   expect(fixed.exitCode).toBe(1);
   expect(
     result.steps
@@ -168,7 +168,7 @@ test("a preview finds a package installed above a nested root, as a real run doe
   const app = path.join(root, "packages", "app");
   await mkdir(app, { recursive: true });
   await Bun.write(
-    path.join(app, "rope.toml"),
+    path.join(app, "ropes.toml"),
     "pilot = 0\n[lint]\npreset = true\n[markdown]\npreset = false\n"
   );
   await install(PRESET_BASE.version);

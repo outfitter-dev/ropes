@@ -91,7 +91,7 @@ test("human renderer prioritizes blocking findings ahead of advisory findings wi
     enforcement: {
       level: "advisory" as const,
       source: {
-        file: "rope.toml",
+        file: "ropes.toml",
         key: "rules.advisory",
         kind: "file" as const,
       },

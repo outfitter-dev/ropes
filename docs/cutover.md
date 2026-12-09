@@ -1,10 +1,10 @@
 # Ropes cutover
 
-Ropes uses the `rope` executable, `rope.toml`, and managed files under `.ropes/configs/`. The public implementation lives in `packages/core/`, and the config schema is `packages/core/schemas/rope.schema.json`. The broader Outfitter application owns its own CLI initialization and unscoped npm cutover.
+Ropes uses the `rope` executable, `ropes.toml`, and managed files under `.ropes/generated/`. The public implementation lives in `packages/core/`, and the config schema is `packages/core/schemas/ropes.schema.json`. The broader Outfitter application owns its own CLI initialization and unscoped npm cutover.
 
 ## Ropes checks its own repository
 
-This repository uses `rope.toml` and `.ropes/configs/` for its own checks. `bun run check` runs workflow validation, the public `rope check` command and the test suite. Lefthook runs `rope fix` before committing and uses the same full check before pushing.
+This repository uses `ropes.toml` and `.ropes/generated/` for its own checks. `bun run check` runs workflow validation, the public `rope check` command and the test suite. Lefthook runs `rope fix` before committing and uses the same full check before pushing.
 
 To roll back the repository's setup cutover, revert its commit as a unit. The previous revision supplies both the earlier policy and matching tool references. Run the version associated with that revision when verifying a historical rollback.
 
@@ -14,11 +14,11 @@ Use `rope` for `explain`, `check`, `fix`, `doctor`, `init`, `preset`, `rules`, a
 
 ## Legacy policy retirement
 
-Following the [hard-cutover decision](https://linear.app/outfitter/issue/ROPE-109), Ropes accepts `rope.toml` and keeps generated files under `.ropes/configs/`. Repository operations stop with exit 2 when they encounter the retired standalone file, a retired shared table, or the retired managed directory. Use the [manual migration guide](config-migration.md) to move policy and review the generated setup.
+Following the [hard-cutover decision](https://linear.app/outfitter/issue/ROPE-109) and the v0.3 layout consolidation ([ROPE-183](https://linear.app/outfitter/issue/ROPE-183)), Ropes accepts `ropes.toml` and keeps generated files under `.ropes/generated/`. Repository operations stop with exit 2 when they encounter `rope.toml`, the retired standalone file, a retired shared table, or a retired managed directory (`.ropes/configs/` or `.outfitter/configs/`). Use the [manual migration guide](config-migration.md) to move policy and review the generated setup.
 
 ## Current output and marker contracts
 
-The naming cutover introduced shared output version 4. Current plans and results use version 7. Ropes-owned findings use the `ropes/` namespace. Current parsers reject earlier plan and result versions, while the offline repair reader preserves archived v2, v3, v4, v5 and v6 observations with their original IDs. See [output contracts](output.md).
+The naming cutover introduced shared output version 4. Current plans and results use version 8. Ropes-owned findings use the `ropes/` namespace. Current parsers reject earlier plan and result versions, while the offline repair reader preserves archived observations with their original IDs. See [output contracts](output.md).
 
 The Markdown fragment marker is `<!-- ropes-disable-next-line code-block-parse -->`. A retired `cinch-` marker produces migration guidance. See [the Markdown standard](markdown-standard.md).
 

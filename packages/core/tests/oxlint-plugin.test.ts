@@ -59,7 +59,7 @@ withOxlint(
   "doctor --fix writes prebuilt oxlint-plugin.mjs and pinned oxlint executes native and custom boundary rules",
   async () => {
     const root = await makeScratch({
-      "oxlint.config.ts": `import { defineConfig } from "oxlint";\n\nimport preset from "./.ropes/configs/oxlint.ts";\n\nexport default defineConfig({ extends: [preset], options: { typeAware: false } });\n`,
+      "oxlint.config.ts": `import { defineConfig } from "oxlint";\n\nimport preset from "./.ropes/generated/oxlint.ts";\n\nexport default defineConfig({ extends: [preset], options: { typeAware: false } });\n`,
       "package.json": JSON.stringify(
         {
           devDependencies: { oxlint: "1.93.0", ultracite: "8.1.1" },
@@ -69,7 +69,7 @@ withOxlint(
         null,
         2
       ),
-      "rope.toml": `pilot = 0
+      "ropes.toml": `pilot = 0
 include = ["src/**/*.ts"]
 
 [lint]
@@ -112,11 +112,11 @@ files = ["src/**/*.ts"]
       expect(repaired.ok).toBe(true);
       expect(
         await Bun.file(
-          path.join(root, ".ropes/configs/oxlint-plugin.mjs")
+          path.join(root, ".ropes/generated/oxlint-plugin.mjs")
         ).exists()
       ).toBe(true);
       const generated = await Bun.file(
-        path.join(root, ".ropes/configs/oxlint.ts")
+        path.join(root, ".ropes/generated/oxlint.ts")
       ).text();
       expect(generated).toContain("oxlint-plugin.mjs");
       expect(generated).toContain("jsPlugins: [ropesPlugin]");
@@ -163,7 +163,7 @@ withOxlint(
   "repos without ropes/* rules do not write oxlint-plugin.mjs",
   async () => {
     const root = await makeScratch({
-      "oxlint.config.ts": `import { defineConfig } from "oxlint";\nimport preset from "./.ropes/configs/oxlint.ts";\nexport default defineConfig({ extends: [preset], options: { typeAware: false } });\n`,
+      "oxlint.config.ts": `import { defineConfig } from "oxlint";\nimport preset from "./.ropes/generated/oxlint.ts";\nexport default defineConfig({ extends: [preset], options: { typeAware: false } });\n`,
       "package.json": JSON.stringify(
         {
           devDependencies: { oxlint: "1.93.0", ultracite: "8.1.1" },
@@ -173,7 +173,7 @@ withOxlint(
         null,
         2
       ),
-      "rope.toml": `pilot = 0
+      "ropes.toml": `pilot = 0
 
 [lint]
 enabled = true
@@ -191,11 +191,11 @@ enabled = false
       expect(repaired.ok).toBe(true);
       expect(
         await Bun.file(
-          path.join(root, ".ropes/configs/oxlint-plugin.mjs")
+          path.join(root, ".ropes/generated/oxlint-plugin.mjs")
         ).exists()
       ).toBe(false);
       const generated = await Bun.file(
-        path.join(root, ".ropes/configs/oxlint.ts")
+        path.join(root, ".ropes/generated/oxlint.ts")
       ).text();
       expect(generated).not.toContain("jsPlugins");
     } finally {

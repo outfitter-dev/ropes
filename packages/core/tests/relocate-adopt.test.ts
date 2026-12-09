@@ -134,7 +134,7 @@ test("a setting the Ropes config states differently stops the move", async () =>
   expect(exitCode).toBe(1);
   expect(report.changed).toEqual([]);
   expect(report.stopped).toEqual([
-    "`MD007.indent` is set in .rumdl.toml and in `[tools.rumdl]` in rope.toml, to different values. Remove one of the two, then run this again.",
+    "`MD007.indent` is set in .rumdl.toml and in `[tools.rumdl]` in ropes.toml, to different values. Remove one of the two, then run this again.",
   ]);
   expect(await read(root, ROOT)).toBe(OWN);
   expect(await read(root, POLICY)).toBe(config);
@@ -145,7 +145,7 @@ test("a table the Ropes config already has stops the move, with the keys to move
   const root = await repo({ [POLICY]: config, [ROOT]: OWN });
   const { report } = await move(root, "adopt", { yes: true });
   expect(report.stopped).toEqual([
-    "rope.toml already has a `MD007` table under `[tools.rumdl]`. Move `indent` from `[MD007]` in .rumdl.toml into it by hand, then run this again.",
+    "ropes.toml already has a `MD007` table under `[tools.rumdl]`. Move `indent` from `[MD007]` in .rumdl.toml into it by hand, then run this again.",
   ]);
 });
 

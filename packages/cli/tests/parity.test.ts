@@ -77,7 +77,7 @@ proof(
               {
                 key: "markdown.enabled",
                 source: {
-                  file: "rope.toml",
+                  file: "ropes.toml",
                   key: "overrides.0.markdown.enabled",
                 },
                 value: false,

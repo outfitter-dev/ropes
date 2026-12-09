@@ -18,7 +18,7 @@ const OxlintOutputSchema = z.object({
 
 const REPO_ROOT = path.resolve(import.meta.dir, "../../..");
 const OXLINT_BIN = path.join(REPO_ROOT, "node_modules/.bin/oxlint");
-const REPO_CONFIG = path.join(REPO_ROOT, ".ropes/configs/oxlint.ts");
+const REPO_CONFIG = path.join(REPO_ROOT, ".ropes/generated/oxlint.ts");
 
 interface ViolationCase {
   readonly code: string;

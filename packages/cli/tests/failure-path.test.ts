@@ -27,7 +27,7 @@ test.each(["rope: missing.md", "cinch: missing.md", "first\nrope: missing.md"])(
 test("JSON setup failures join multiple raw problems without display prefixes", async () => {
   await withFixture(async ({ main }) => {
     await Bun.write(
-      path.join(main.root, "rope.toml"),
+      path.join(main.root, "ropes.toml"),
       'pilot = 0\nexclude = [".editorconfig", "bunfig.toml"]\n[markdown]\nenabled = false\n[toml]\nenabled = false\n[editor]\nindent_size = 2\n[install]\nisolated = true\n'
     );
     const result = await runEntry(entry, ["doctor", "--json"], main.root);

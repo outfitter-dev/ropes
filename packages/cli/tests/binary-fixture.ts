@@ -97,7 +97,7 @@ export const standaloneFixture = async () => {
       const root = path.join(directory, name);
       await mkdir(root);
       await Bun.write(
-        path.join(root, "rope.toml"),
+        path.join(root, "ropes.toml"),
         "pilot = 0\n[toml]\nenabled = false\n"
       );
       await Bun.write(path.join(root, "README.md"), text);

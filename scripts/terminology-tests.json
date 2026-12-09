@@ -53,7 +53,7 @@
     "lines": [
       "test(\"the retired [cinch] table is refused before its settings are applied\", async () => {",
       "    \"outfitter.toml\": \"[cinch]\\npilot = 0\\n[cinch.markdown]\\nenabled = false\\n\",",
-      "test(\"an outfitter.toml without a [cinch] table does not shadow rope.toml\", async () => {",
+      "test(\"an outfitter.toml without a [cinch] table does not shadow ropes.toml\", async () => {",
       "    \"outfitter.toml\": \"[cinch]\\npilot = 0\\n\","
     ],
     "reason": "Legacy [cinch] refusal and harmless unrelated shared-table coverage."
@@ -143,19 +143,20 @@
   },
   "packages/core/tests/rope-config.test.ts": {
     "lines": [
-      "  { files: { \"cinch.toml\": VALID, \"rope.toml\": VALID }, retired: \"cinch.toml\" },",
-      "    files: { \"outfitter.toml\": \"[cinch]\\npilot = 0\\n\", \"rope.toml\": VALID },",
+      "    files: { \"cinch.toml\": VALID, \"ropes.toml\": VALID },",
+      "    retired: \"cinch.toml\",",
+      "    files: { \"outfitter.toml\": \"[cinch]\\npilot = 0\\n\", \"ropes.toml\": VALID },",
       "      \"cinch.toml\": VALID,",
       "      \"outfitter.toml\": \"[cinch]\\npilot = 0\\n\",",
       "    retired: \"cinch.toml\",",
-      "test(\"a shared file with no cinch table leaves rope.toml in charge\", async () => {",
+      "test(\"a shared file with no cinch table leaves ropes.toml in charge\", async () => {",
       "  { file: \"cinch.toml\", kind: \"legacy\" },"
     ],
     "reason": "Retired policy detection and valid unrelated shared-table coverage."
   },
   "packages/core/tests/rules-adopt-review.test.ts": {
     "lines": [
-      "                        change === \"source\" ? \"cinch.toml\" : \"rope.toml\"",
+      "                        change === \"source\" ? \"cinch.toml\" : \"ropes.toml\"",
       "        expect(await Bun.file(path.join(root, \"cinch.toml\")).text()).toBe("
     ],
     "reason": "A competing retired policy introduced during planning must stop adoption."

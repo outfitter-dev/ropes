@@ -54,18 +54,18 @@ test("no config file gives the defaults, each marked as a default", async () => 
   ]);
 });
 
-test("a valid rope.toml is read with the file and key behind each value", async () => {
-  const loaded = await load({ "rope.toml": VALID });
+test("a valid ropes.toml is read with the file and key behind each value", async () => {
+  const loaded = await load({ "ropes.toml": VALID });
   expect(loaded).toEqual({
     ok: true,
     value: {
       exclude: {
-        source: { file: "rope.toml", key: "exclude", kind: "file" },
+        source: { file: "ropes.toml", key: "exclude", kind: "file" },
         value: ["docs/vendor/**"],
       },
-      file: "rope.toml",
+      file: "ropes.toml",
       include: {
-        source: { file: "rope.toml", key: "include", kind: "file" },
+        source: { file: "ropes.toml", key: "include", kind: "file" },
         value: ["docs/**/*.md"],
       },
       overrides: [
@@ -75,7 +75,7 @@ test("a valid rope.toml is read with the file and key behind each value", async 
             {
               key: "markdown.enabled",
               source: {
-                file: "rope.toml",
+                file: "ropes.toml",
                 key: "overrides.0.markdown.enabled",
                 kind: "file",
               },
@@ -89,7 +89,7 @@ test("a valid rope.toml is read with the file and key behind each value", async 
             {
               key: "markdown.enabled",
               source: {
-                file: "rope.toml",
+                file: "ropes.toml",
                 key: "overrides.1.markdown.enabled",
                 kind: "file",
               },
@@ -102,7 +102,7 @@ test("a valid rope.toml is read with the file and key behind each value", async 
         { key: "toml.enabled", source: { kind: "default" }, value: true },
         {
           key: "markdown.enabled",
-          source: { file: "rope.toml", key: "markdown.enabled", kind: "file" },
+          source: { file: "ropes.toml", key: "markdown.enabled", kind: "file" },
           value: true,
         },
       ],
@@ -112,10 +112,10 @@ test("a valid rope.toml is read with the file and key behind each value", async 
 });
 
 test("a value the file leaves out keeps its default", async () => {
-  const loaded = await load({ "rope.toml": "pilot = 0\n" });
+  const loaded = await load({ "ropes.toml": "pilot = 0\n" });
   expect(loaded).toEqual({
     ok: true,
-    value: { ...DEFAULT_CONFIG, file: "rope.toml" },
+    value: { ...DEFAULT_CONFIG, file: "ropes.toml" },
   });
 });
 
@@ -126,40 +126,40 @@ test("the retired [cinch] table is refused before its settings are applied", asy
   expect(loaded).toMatchObject({ error: { kind: "legacy" }, ok: false });
 });
 
-test("an outfitter.toml without a [cinch] table does not shadow rope.toml", async () => {
+test("an outfitter.toml without a [cinch] table does not shadow ropes.toml", async () => {
   const loaded = await load({
     "outfitter.toml": '[other]\nname = "x"\n',
-    "rope.toml": "pilot = 0\n",
+    "ropes.toml": "pilot = 0\n",
   });
-  expect(loaded.ok && loaded.value.file).toBe("rope.toml");
+  expect(loaded.ok && loaded.value.file).toBe("ropes.toml");
 });
 
 test("retired shared policy is refused beside the supported config", async () => {
   const loaded = await load({
     "outfitter.toml": "[cinch]\npilot = 0\n",
-    "rope.toml": "pilot = 0\n",
+    "ropes.toml": "pilot = 0\n",
   });
   expect(loaded).toMatchObject({ error: { kind: "legacy" }, ok: false });
 });
 
 test("a missing version marker is an error", async () => {
-  expect(await load({ "rope.toml": "[markdown]\nenabled = true\n" })).toEqual({
-    error: { file: "rope.toml", kind: "missing-version" },
+  expect(await load({ "ropes.toml": "[markdown]\nenabled = true\n" })).toEqual({
+    error: { file: "ropes.toml", kind: "missing-version" },
     ok: false,
   });
 });
 
 test("an unknown version marker is an error, never a guess", async () => {
-  expect(await load({ "rope.toml": "pilot = 1\n" })).toEqual({
-    error: { file: "rope.toml", found: 1, kind: "unknown-version" },
+  expect(await load({ "ropes.toml": "pilot = 1\n" })).toEqual({
+    error: { file: "ropes.toml", found: 1, kind: "unknown-version" },
     ok: false,
   });
 });
 
 test("malformed TOML is reported with the file", async () => {
-  const loaded = await load({ "rope.toml": "pilot = = 0\n" });
+  const loaded = await load({ "ropes.toml": "pilot = = 0\n" });
   expect(loaded.ok ? {} : loaded.error).toMatchObject({
-    file: "rope.toml",
+    file: "ropes.toml",
     kind: "malformed",
   });
 });
@@ -170,47 +170,47 @@ test("a config file that cannot be read is an error, not a throw", async () => {
     return;
   }
   const loaded = await withFiles(
-    { "rope.toml": "pilot = 0\n" },
+    { "ropes.toml": "pilot = 0\n" },
     async (root) => {
-      await chmod(path.join(root, "rope.toml"), 0o000);
+      await chmod(path.join(root, "ropes.toml"), 0o000);
       return await loadConfig(root);
     }
   );
   expect(loaded.ok ? {} : loaded.error).toMatchObject({
-    file: "rope.toml",
+    file: "ropes.toml",
     kind: "unreadable",
   });
 });
 
 test("an unknown key is invalid and names the key", async () => {
-  const loaded = await load({ "rope.toml": "pilot = 0\nmarkdwon = true\n" });
+  const loaded = await load({ "ropes.toml": "pilot = 0\nmarkdwon = true\n" });
   expect(loaded.ok ? {} : loaded.error).toMatchObject({
-    file: "rope.toml",
+    file: "ropes.toml",
     kind: "invalid",
   });
   expect(JSON.stringify(loaded)).toContain("markdwon");
 });
 
-test("this repository's own rope.toml loads", async () => {
+test("this repository's own ropes.toml loads", async () => {
   const loaded = await loadConfig(REPO_ROOT);
-  expect(loaded.ok && loaded.value.file).toBe("rope.toml");
+  expect(loaded.ok && loaded.value.file).toBe("ropes.toml");
 });
 
 test("the toml table is read at the top and in an override", async () => {
   const loaded = await load({
-    "rope.toml":
+    "ropes.toml":
       'pilot = 0\n[toml]\nenabled = false\n[[overrides]]\npaths = ["a/**"]\n[overrides.toml]\nenabled = true\n',
   });
   expect(loaded.ok && loaded.value.settings.at(-1)).toEqual({
     key: "toml.enabled",
-    source: { file: "rope.toml", key: "toml.enabled", kind: "file" },
+    source: { file: "ropes.toml", key: "toml.enabled", kind: "file" },
     value: false,
   });
   expect(loaded.ok && loaded.value.overrides[0]?.settings).toEqual([
     {
       key: "toml.enabled",
       source: {
-        file: "rope.toml",
+        file: "ropes.toml",
         key: "overrides.0.toml.enabled",
         kind: "file",
       },
@@ -221,14 +221,14 @@ test("the toml table is read at the top and in an override", async () => {
 
 test("the preset switch is read, and the defaults it does not state remain", async () => {
   const loaded = await load({
-    "rope.toml": "pilot = 0\n[markdown]\npreset = false\n",
+    "ropes.toml": "pilot = 0\n[markdown]\npreset = false\n",
   });
   expect(loaded.ok && loaded.value.settings).toEqual([
     { key: "markdown.enabled", source: { kind: "default" }, value: true },
     { key: "toml.enabled", source: { kind: "default" }, value: true },
     {
       key: "markdown.preset",
-      source: { file: "rope.toml", key: "markdown.preset", kind: "file" },
+      source: { file: "ropes.toml", key: "markdown.preset", kind: "file" },
       value: false,
     },
   ]);

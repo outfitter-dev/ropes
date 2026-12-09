@@ -13,8 +13,8 @@ import {
 } from "../../core/tests/acceptance-repo.ts";
 
 const cli = new URL("../src/cli.ts", import.meta.url);
-const GENERATED = ".ropes/configs/rumdl.toml";
-const PRESET = ".ropes/configs/presets/rumdl.toml";
+const GENERATED = ".ropes/generated/rumdl.toml";
+const PRESET = ".ropes/generated/presets/rumdl.toml";
 
 const resolved = async (root: string): Promise<string> => {
   const child = Bun.spawn(["rumdl", "config", "--color", "never"], {
@@ -47,7 +47,7 @@ test("rope preset lists, updates, adopts and ejects without changing effective s
   const run = (...args: readonly string[]) => runEntry(cli, args, root);
   try {
     await Bun.write(
-      path.join(root, "rope.toml"),
+      path.join(root, "ropes.toml"),
       "pilot = 0\n[toml]\nenabled = false\n"
     );
     await Bun.write(
@@ -98,7 +98,7 @@ test("rope preset lists, updates, adopts and ejects without changing effective s
     const adoptPreview = RelocateReportSchema.parse(
       JSON.parse(adoption.stdout)
     );
-    expect(adoptPreview.changed).toContain("rope.toml");
+    expect(adoptPreview.changed).toContain("ropes.toml");
     expect(adoptPreview.written).toBe(false);
     expect(await checkout.files()).toEqual(beforeAdopt);
     const forcedPreview = await run(
@@ -116,7 +116,7 @@ test("rope preset lists, updates, adopts and ejects without changing effective s
     expect(RelocateReportSchema.parse(JSON.parse(adopted.stdout)).diff).toBe(
       adoptPreview.diff
     );
-    expect(await readFile(path.join(root, "rope.toml"), "utf-8")).toContain(
+    expect(await readFile(path.join(root, "ropes.toml"), "utf-8")).toContain(
       "[tools.rumdl.MD007]"
     );
     expect(await resolved(root)).toBe(effective);
@@ -126,10 +126,10 @@ test("rope preset lists, updates, adopts and ejects without changing effective s
       JSON.parse(ejected.stdout)
     );
     expect(ejectedReport).toMatchObject({ action: "eject", written: true });
-    expect(ejectedReport.changed).toContain("rope.toml");
+    expect(ejectedReport.changed).toContain("ropes.toml");
     expect(await resolved(root)).toBe(effective);
     expect(await index.bytes()).toEqual(indexed);
-    await rm(path.join(root, "rope.toml"));
+    await rm(path.join(root, "ropes.toml"));
     const rejected = await run(
       "preset",
       "adopt",

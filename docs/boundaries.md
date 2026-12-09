@@ -3,7 +3,7 @@
 This document maps every architectural boundary check in `packages/core/tests/boundaries.test.ts` to its placement on Ropes' enforcement ladder:
 
 1. **Tier 1 — Native `oxlint`** (`no-restricted-imports`, `no-restricted-globals`, per-directory `overrides`): runs in editors, standalone `oxlint`, and `rope check` with zero custom plugin code.
-2. **Tier 2 — Prebuilt Ropes `oxlint` plugin** (`.ropes/configs/oxlint-plugin.mjs`, built from `packages/oxlint-plugin` and kept beside `.ropes/configs/oxlint.ts` by `rope doctor --fix`): lexical relative-path rules that native `oxlint` cannot express (`ropes/layer-boundaries`, `ropes/no-deep-relative-imports`), covering static imports, type-only imports, dynamic imports, and re-exports.
+2. **Tier 2 — Prebuilt Ropes `oxlint` plugin** (`.ropes/generated/oxlint-plugin.mjs`, built from `packages/oxlint-plugin` and kept beside `.ropes/generated/oxlint.ts` by `rope doctor --fix`): lexical relative-path rules that native `oxlint` cannot express (`ropes/layer-boundaries`, `ropes/no-deep-relative-imports`), covering static imports, type-only imports, dynamic imports, and re-exports.
 3. **Stays a test** (`packages/core/tests/boundaries.test.ts`): non-import source-text checks and directory-presence assertions that do not belong in a linter.
 
 ## Mapping of `packages/core/tests/boundaries.test.ts`
@@ -20,9 +20,9 @@ This document maps every architectural boundary check in `packages/core/tests/bo
 | `the layout has the layers the boundary rules describe` | Stays a test | Keep in `boundaries.test.ts` | Directory-presence invariant; per Ropes and Rigging boundaries, missing-directory assertions stay in the test suite. |
 | `rope uses core through its package exports, and core does not depend on rope` | Tier 1 native `oxlint` + custom plugin rule | Native `no-restricted-imports` banning `"@ropes/cli"` in `packages/core/src/**/*.ts` plus `ropes/no-deep-relative-imports` with `packageRoot = "packages/core"` / `"packages/cli"` | Bans both package-name imports and relative traversals that escape the owning package root. |
 
-## Opting into `ropes/*` rules in `rope.toml`
+## Opting into `ropes/*` rules in `ropes.toml`
 
-When `[tools.oxlint]` configures any `ropes/*` rule (top-level or inside `overrides`), `rope doctor --fix` automatically writes `.ropes/configs/oxlint-plugin.mjs` beside `.ropes/configs/oxlint.ts` and injects it into `jsPlugins` via `fileURLToPath(new URL("./oxlint-plugin.mjs", import.meta.url))` so editors, standalone `oxlint`, and `rope check` load the same plugin with zero external package installation.
+When `[tools.oxlint]` configures any `ropes/*` rule (top-level or inside `overrides`), `rope doctor --fix` automatically writes `.ropes/generated/oxlint-plugin.mjs` beside `.ropes/generated/oxlint.ts` and injects it into `jsPlugins` via `fileURLToPath(new URL("./oxlint-plugin.mjs", import.meta.url))` so editors, standalone `oxlint`, and `rope check` load the same plugin with zero external package installation.
 
 ```toml
 [lint]

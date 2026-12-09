@@ -153,7 +153,7 @@ rope compare --allow-code config -- docs
 
 The names can also follow an equals sign, with commas between them. That form takes nothing else, so paths can follow it: `rope compare --allow-code=config,extensions docs`.
 
-Only the command line turns this on. No file in the repository and no setting in `rope.toml` can, so a checkout cannot allow its own code to run.
+Only the command line turns this on. No file in the repository and no setting in `ropes.toml` can, so a checkout cannot allow its own code to run.
 
 A run that was allowed code says so, whether or not anything needed it. The plain report names the flag as it was given and lists each file whose code ran, with the kind that let it. In the JSON report `allowedCode` holds the names given, and each entry under `findings` and `rules` has `ranCode`, a list of `file` and `kind`, when code ran for it. For `extensions` the file is the config that names the code. A config script that failed is still listed, because it ran.
 

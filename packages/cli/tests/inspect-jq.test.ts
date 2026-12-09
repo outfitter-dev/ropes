@@ -65,7 +65,7 @@ test("rope check persists out-of-tree, rope inspect queries it, and --jq preserv
     const repo = path.join(scratch, "repo");
     await initRepo(repo, {
       "notes.txt": "clean line\n",
-      "rope.toml": [
+      "ropes.toml": [
         "pilot = 0",
         'include = ["notes.txt"]',
         "[editor]",
@@ -113,7 +113,7 @@ test("rope check persists out-of-tree, rope inspect queries it, and --jq preserv
     expect(badFilter.stderr).toContain("--jq");
 
     await Bun.write(
-      path.join(repo, "rope.toml"),
+      path.join(repo, "ropes.toml"),
       [
         "pilot = 0",
         'include = ["notes.txt", "README.md"]',
@@ -135,7 +135,7 @@ test("rope check persists out-of-tree, rope inspect queries it, and --jq preserv
     expect(incomplete.stdout.trim()).toBe("false");
 
     await Bun.write(
-      path.join(repo, "rope.toml"),
+      path.join(repo, "ropes.toml"),
       [
         "pilot = 0",
         'include = ["notes.txt"]',

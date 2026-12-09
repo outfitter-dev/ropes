@@ -21,7 +21,7 @@ const withFixture = async (body: (root: string) => Promise<void>) => {
   );
   try {
     await Bun.write(
-      path.join(root, "rope.toml"),
+      path.join(root, "ropes.toml"),
       "pilot = 0\n[toml]\nenabled = false\n[typescript]\npreset = true\n"
     );
     await fixtureGit(root, "init", "--quiet");
@@ -99,10 +99,10 @@ test("public adoption recovery uses rope", async () => {
     expect(added.exitCode).toBe(0);
     await Bun.write(
       path.join(root, ".rumdl.toml"),
-      'extends = ".ropes/configs/rumdl.toml"\n\n[MD007]\nindent = 4\n'
+      'extends = ".ropes/generated/rumdl.toml"\n\n[MD007]\nindent = 4\n'
     );
     await Bun.write(
-      path.join(root, ".ropes/configs/presets/rumdl.toml"),
+      path.join(root, ".ropes/generated/presets/rumdl.toml"),
       "# stale\n"
     );
     const before = await checkoutAt(root).files();

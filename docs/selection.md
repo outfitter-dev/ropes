@@ -40,7 +40,7 @@ A file you pass by name stays in the plan even when an ignore rule or the config
 
 ```text
 vendor/c.md
-  left out: excluded (rope.toml: exclude)
+  left out: excluded (ropes.toml: exclude)
 ```
 
 ## Generated files
@@ -59,7 +59,7 @@ plugins/trails/skills/trails/SKILL.md
   left out: generated (.gitattributes: linguist-generated)
 ```
 
-To check a generated file anyway, take the mark off it with a later line such as `plugins/keep.md -linguist-generated`. A file Ropes keeps, such as a generated config under `.ropes/configs/`, is always checked. When git cannot answer, as in a workspace with no git directory, no file counts as generated. Git answers only for its own repository: a workspace nested inside some other checkout does not take that checkout's marks. A migration comparison reads the marks from each commit it compares, never from the working tree. A file in the accepted scope that a commit marks as generated, and that Ropes therefore leaves out, stops the comparison, because leaving it out would clear accepted debt without fixing it.
+To check a generated file anyway, take the mark off it with a later line such as `plugins/keep.md -linguist-generated`. A file Ropes keeps, such as a generated config under `.ropes/generated/`, is always checked. When git cannot answer, as in a workspace with no git directory, no file counts as generated. Git answers only for its own repository: a workspace nested inside some other checkout does not take that checkout's marks. A migration comparison reads the marks from each commit it compares, never from the working tree. A file in the accepted scope that a commit marks as generated, and that Ropes therefore leaves out, stops the comparison, because leaving it out would clear accepted debt without fixing it.
 
 ## A tool's own ignore settings
 

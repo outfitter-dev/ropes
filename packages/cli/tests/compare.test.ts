@@ -22,7 +22,7 @@ test("compare sets the linter's own file list beside the plan and writes nothing
   await withFixture(async ({ main, emptyPath }) => {
     const linter = path.join(main.root, "node_modules/.bin/oxlint");
     await Promise.all([
-      Bun.write(path.join(main.root, "rope.toml"), LINT_ON),
+      Bun.write(path.join(main.root, "ropes.toml"), LINT_ON),
       Bun.write(path.join(main.root, "src/a.ts"), "export {};\n"),
       Bun.write(path.join(main.root, "src/b.ts"), "export {};\n"),
       Bun.write(path.join(main.root, "src/extra.vue"), "<template />\n"),
@@ -61,7 +61,7 @@ test("compare sets the linter's own file list beside the plan and writes nothing
 test("compare is incomplete when a check is on and its tool cannot be asked", async () => {
   await withFixture(async ({ main, emptyPath }) => {
     await Promise.all([
-      Bun.write(path.join(main.root, "rope.toml"), LINT_ON),
+      Bun.write(path.join(main.root, "ropes.toml"), LINT_ON),
       Bun.write(path.join(main.root, "src/a.ts"), "export {};\n"),
     ]);
     const ran = await main.rope(["compare"], { path: emptyPath });

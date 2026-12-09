@@ -30,7 +30,7 @@ export const FILES: Readonly<Record<string, string>> = {
   "legacy/old.md": "# Old\n\n# Old again\n\nText.\n",
   "packages/app/docs/notes.md": "# App\n\n\n\nToo many blanks above.\n",
   "packages/app/package.json": '{ "name": "app" }\n',
-  "rope.toml": CONFIG,
+  "ropes.toml": CONFIG,
 };
 
 export interface Ran {

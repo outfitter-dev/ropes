@@ -10,7 +10,7 @@ import { BASE, withRepo } from "./repo-bench.ts";
 
 const POLICY = 'pilot = 0\n[delegates.other]\npaths = ["**/*.md"]\n';
 const stated = parseConfigTable(Bun.TOML.parse(POLICY), {
-  file: "rope.toml",
+  file: "ropes.toml",
   prefix: "",
 });
 if (!stated.ok) {
@@ -50,7 +50,7 @@ test("strict delegated fact comparisons keep the plan's support range during pro
 });
 
 test("doctor compares delegated settings without creating content coverage", async () => {
-  await withRepo({ ...BASE, "rope.toml": POLICY }, {}, async ({ root }) => {
+  await withRepo({ ...BASE, "ropes.toml": POLICY }, {}, async ({ root }) => {
     const adapter = reporter();
     const result = await runDoctor(
       { cwd: root, paths: [] },

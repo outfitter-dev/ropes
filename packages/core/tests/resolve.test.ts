@@ -17,7 +17,7 @@ const fence = describeFake({
 });
 
 const file = (key: string): Provenance => ({
-  file: "rope.toml",
+  file: "ropes.toml",
   key,
   kind: "file",
 });
@@ -29,7 +29,7 @@ const enabled = (value: boolean, key: string): PolicyValue => ({
 
 const config: RopesConfig = {
   exclude: { source: file("exclude"), value: ["vendor/**"] },
-  file: "rope.toml",
+  file: "ropes.toml",
   include: { source: file("include"), value: ["**/*.md"] },
   overrides: [
     {
@@ -249,7 +249,7 @@ const lintOn = (key: string): PolicyValue => ({
 });
 const unstated: RopesConfig = {
   ...DEFAULT_CONFIG,
-  file: "rope.toml",
+  file: "ropes.toml",
   settings: [...DEFAULT_CONFIG.settings, lintOn("lint.enabled")],
 };
 const source = [markdown, lint, everything];
@@ -265,7 +265,7 @@ test("with no include, a check that is on brings in the files it reads", () => {
 
 test("with no include, a check that is off brings in nothing", () => {
   const planned = only("src/a.ts", {
-    config: { ...DEFAULT_CONFIG, file: "rope.toml" },
+    config: { ...DEFAULT_CONFIG, file: "ropes.toml" },
     descriptors: source,
   });
   expect(planned.skipped).toEqual({
@@ -296,7 +296,7 @@ test("a stated include is exact, whatever is switched on", () => {
 test("an override that switches a check on brings in its files there only", () => {
   const scoped: RopesConfig = {
     ...DEFAULT_CONFIG,
-    file: "rope.toml",
+    file: "ropes.toml",
     overrides: [
       {
         paths: ["packages/a/**"],
@@ -349,7 +349,7 @@ const packed = describeFake({
 });
 const packOn: RopesConfig = {
   ...DEFAULT_CONFIG,
-  file: "rope.toml",
+  file: "ropes.toml",
   rulesPacks: { source: file("rules.packs"), value: ["config"] },
   settings: [
     ...DEFAULT_CONFIG.settings,

@@ -184,7 +184,7 @@ test("runInspect slices saved runs by file, rule, adapter, and plan read-only", 
     const state = path.join(base, "state");
     const repo = path.join(base, "repo");
     await mkdir(path.join(repo, ".git"), { recursive: true });
-    await Bun.write(path.join(repo, "rope.toml"), "pilot = 0\n");
+    await Bun.write(path.join(repo, "ropes.toml"), "pilot = 0\n");
 
     const saved = await saveRunReport(makeResult(repo, "no console allowed"), {
       env: { ROPES_STATE_HOME: state },
