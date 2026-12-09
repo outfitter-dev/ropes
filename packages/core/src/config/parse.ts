@@ -36,6 +36,7 @@ const OverrideSchema = z.strictObject({
   terminology: overrideSwitch("retired terminology is checked"),
   toml: TomlSchema.optional(),
   typescript: overrideSwitch("the matching files are type checked"),
+  workflows: overrideSwitch("matching workflow files are checked"),
 });
 /**
  * The shape of `rope.toml`.
@@ -77,6 +78,7 @@ export const ConfigFileSchema = z.strictObject({
       "One table for each tool, in the tool's own settings. Ropes copies it into the config it generates for that tool."
     ),
   typescript: OPT_IN.typescript.optional(),
+  workflows: OPT_IN.workflows.optional(),
 });
 const VersionedSchema = z.looseObject({ pilot: z.unknown().optional() });
 
@@ -112,6 +114,7 @@ const SETTING_TABLES = [
   "rigging",
   "rules",
   "typescript",
+  "workflows",
 ] as const;
 type Tables = Readonly<
   Partial<Record<(typeof SETTING_TABLES)[number], Switches>>

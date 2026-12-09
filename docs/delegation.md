@@ -12,7 +12,9 @@ config = ["biome.json", ".editorconfig"]
 paths = [".github/workflows/**"]
 ```
 
-A tool name is a label. It can name a tool Ropes has no adapter for. Omitting `domains` hands over every domain on matching paths. Supported domains are `markdown`, `toml`, `lint`, `format`, `typescript`, `rules`, `editor` and `install`. A formatter adapter can cover both its own policy domain and `format`, so delegating either leaves that adapter out. Explicitly enabling a delegated domain with a matching override is a configuration error.
+A tool name is a label. It can name a tool Ropes has no adapter for. Omitting `domains` hands over every domain on matching paths. Supported domains are `markdown`, `toml`, `lint`, `format`, `typescript`, `rules`, `deadcode`, `editor`, `install`, `terminology`, and `workflows`. A formatter adapter can cover both its own policy domain and `format`, so delegating either leaves that adapter out. Explicitly enabling a delegated domain with a matching override is a configuration error.
+
+For `.github/workflows/*.{yml,yaml}`, repositories can either keep `actionlint`, `zizmor`, and `pinact` under `[delegates.*]` or opt into Ropes' native `[workflows] enabled = true` adapter (`actionlint` with built-in ShellCheck support) while keeping `zizmor` and `pinact` delegated with explicit domains or separate scripts.
 
 `explain` records each selected path's external owner and authored setting. Current check results carry the same scope under `plan.paths[].delegated`, and human output counts delegated selected paths. Ropes gives this scope no check verdict. Delegated paths stay visible even when the default `include` does not name their file type. Explicit `exclude` still leaves a path out.
 

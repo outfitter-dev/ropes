@@ -2,6 +2,7 @@ import type { ToolTables } from "../contracts/config.ts";
 import type { EditorSettings } from "../contracts/editor.ts";
 import type { InstallSettings } from "../contracts/install.ts";
 import type { TerminologySettings } from "../contracts/terminology.ts";
+import { actionlintAdapter } from "./actionlint/adapter.ts";
 import type { Adapter } from "./adapter.ts";
 import { rulesAdapter } from "./ast-grep/adapter.ts";
 import { bunCheckAdapter } from "./bun-check/adapter.ts";
@@ -73,6 +74,7 @@ export const adaptersFor = (
   rumdlAdapter({ version: pins.rumdl }),
   lycheeAdapter(pins.lychee),
   taploAdapter({ version: pins.taplo }),
+  actionlintAdapter({ version: pins.actionlint }),
   oxlintAdapter({
     programInputs: ["oxlint.config.ts", ".oxlintrc.json", "*.json", "*.jsonc"],
     version: pins.oxlint,
