@@ -158,7 +158,8 @@ const isRead = (
     policy,
     input.descriptors.filter(
       (descriptor) =>
-        !descriptor.extensions.includes("*") &&
+        (!descriptor.extensions.includes("*") ||
+          descriptor.contributesDefaultScope === true) &&
         input.ruleReaders?.get(descriptor.id)?.(path) !== false
     )
   ).length > 0;
@@ -229,7 +230,13 @@ export const planPath = (
             input.diffFocus.expandedAdapters.has(descriptor.id)) &&
           (descriptor.target === undefined ||
             input.presentFiles === undefined ||
-            input.presentFiles.has(path))
+            input.presentFiles.has(path)) &&
+          !(
+            descriptor.extensions.includes("*") &&
+            descriptor.setup !== true &&
+            input.presentFiles !== undefined &&
+            !input.presentFiles.has(path)
+          )
       )
     ).map((step) => ({
       ...step,

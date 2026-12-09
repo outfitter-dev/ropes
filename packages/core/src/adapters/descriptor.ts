@@ -48,6 +48,11 @@ export interface AdapterDescriptor {
   /** File extensions, with the dot. A star accepts every selected path. */
   readonly extensions: readonly string[];
   /**
+   * True when a wildcard (`extensions: ["*"]`) check should contribute tracked
+   * paths to default workspace scope (unlike fallback checks such as editor).
+   */
+  readonly contributesDefaultScope?: true;
+  /**
    * The policy key that switches this adapter. A path whose resolved policy
    * sets the key to `false` gets no step from it.
    */

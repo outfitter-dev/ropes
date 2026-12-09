@@ -19,6 +19,7 @@ export const DomainSchema = z.enum([
   "deadcode",
   "editor",
   "install",
+  "terminology",
 ]);
 export type Domain = z.infer<typeof DomainSchema>;
 

@@ -2,6 +2,7 @@ import type { Domain } from "./delegation.ts";
 import type { EditorSettings } from "./editor.ts";
 import type { InstallSettings } from "./install.ts";
 import type { PolicyValue, Provenance } from "./plan.ts";
+import type { TerminologySettings } from "./terminology.ts";
 
 /**
  * Provisional and unstable. The pilot config format's version marker. A file
@@ -68,6 +69,8 @@ export interface RopesConfig {
   /** Shipped rule packs, by name, that are run. */
   readonly rulesPacks?: Sourced<readonly string[]>;
   readonly settings: readonly PolicyValue[];
+  /** Declarative retired-vocabulary rules checked across all planned text files. */
+  readonly terminology?: TerminologySettings;
   /**
    * What the file states for each tool. An adapter copies its table into the
    * config Ropes generates for that tool.
