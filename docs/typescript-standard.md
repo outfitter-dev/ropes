@@ -96,6 +96,10 @@ preset = true
 
 `rope explain <file>` then shows the steps, and [adapters](adapters.md) says how each runs. A config that states no `include` covers every kind of file these tools read, so the formatter also formats JSON, YAML, Markdown and TOML. A config that states `include` has to name the files, such as `**/*.ts`. See [selecting files](selection.md).
 
-## Not yet
+## Migrating from `tsc` and framework codegen
 
-- There are no `[tools.oxlint]` or `[tools.oxfmt]` tables and no generated layer between the preset and the root config, as Markdown has.
+Use `rope compare` before retiring `tsc`. Ropes runs `tsc --noEmit --incremental false --pretty false` read-only beside `bun check`, compares diagnostics per selected file, and reports compiler version differences, project `references` (`tsc -b`), and sibling test configs (such as `tsconfig.tests.json` in multi-package repositories like Trails).
+
+Framework type generation (such as `next typegen`, `svelte-kit sync`, `nuxt prepare`, `astro sync`, or `react-router typegen`) stays in the repository's task runner—read-only `rope check` never invokes codegen or writes generated files. When `tsconfig.json` references framework-generated types that are missing on disk, `bun-check` exits `2` (`incomplete`) naming the missing artifact and the exact pre-step command to run first.
+
+Multi-package repositories using `tsc -b` with per-package `tsconfig.json` / `tsconfig.tests.json` files should verify every referenced project config with `rope compare` before retiring `tsc` so test-only compiler flags and composite build boundaries remain covered.
