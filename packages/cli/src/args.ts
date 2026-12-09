@@ -110,7 +110,9 @@ export const invocation = (argv: readonly string[]) =>
       "accept-new": { type: "boolean" },
       adapter: { type: "string" },
       "allow-code": { multiple: true, type: "string" },
+      apply: { type: "boolean" },
       at: { type: "string" },
+      audit: { type: "boolean" },
       candidate: { type: "string" },
       changes: { type: "string" },
       "dry-run": { type: "boolean" },
@@ -200,12 +202,18 @@ export const incompatibleOption = (
   if (elsewhere !== undefined) {
     return elsewhere;
   }
+  if (values.apply === true && verb !== "codemod") {
+    return "--apply is only for codemod.";
+  }
+  if (values.audit === true && verb !== "codemod") {
+    return "--audit is only for codemod.";
+  }
   if (
     values["dry-run"] === true &&
-    !["fix", "init", "migrate", "preset", "rules"].includes(verb) &&
+    !["codemod", "fix", "init", "migrate", "preset", "rules"].includes(verb) &&
     !(verb === "doctor" && values.fix === true)
   ) {
-    return "--dry-run is only for fix, init, migrate, preset, doctor --fix, and rules adopt.";
+    return "--dry-run is only for codemod, fix, init, migrate, preset, doctor --fix, and rules adopt.";
   }
   if (values.yes === true && !["init", "preset", "rules"].includes(verb)) {
     return "--yes is only for init, preset adopt, preset eject, rules adopt, and rules baseline.";
@@ -213,8 +221,11 @@ export const incompatibleOption = (
   if (values.rule !== undefined && values.migration !== undefined) {
     return "--rule cannot be combined with --migration.";
   }
-  if (values.rule !== undefined && !["explain", "inspect"].includes(verb)) {
-    return "--rule is only for explain and inspect.";
+  if (
+    values.rule !== undefined &&
+    !["codemod", "explain", "inspect"].includes(verb)
+  ) {
+    return "--rule is only for codemod, explain, and inspect.";
   }
   if (values.trace === true && verb !== "explain") {
     return "--trace is only for explain.";

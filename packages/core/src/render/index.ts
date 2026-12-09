@@ -8,6 +8,7 @@ export type { PlanRenderOptions } from "./plan.ts";
 export { renderTrace } from "./trace.ts";
 
 export { renderCleanup } from "./cleanup.ts";
+export { renderCodemod, renderCodemodJson } from "./codemod.ts";
 export { renderCompare } from "./compare.ts";
 export { renderPolicyPreview } from "./policy-preview.ts";
 
