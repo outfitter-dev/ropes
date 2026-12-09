@@ -24,6 +24,10 @@ preset = false
 line_width = 100
 `;
 
+// Git may create or remove maintenance locks while the checkout is open.
+const treeFiles = (root: string) =>
+  snapshot(root, (name) => name !== ".git" && !name.startsWith(".git/"));
+
 const inRepo = async (body: (root: string) => Promise<void>) => {
   const root = await realpath(
     await mkdtemp(path.join(tmpdir(), "doctor-settings-"))
@@ -66,7 +70,7 @@ test("read-only rope doctor reports shared policy, observed sources, and active 
     return;
   }
   await inRepo(async (root) => {
-    const before = await snapshot(root);
+    const before = await treeFiles(root);
     const indexBefore = await readFile(path.join(root, ".git/index"));
     const configBefore = await readFile(path.join(root, ".oxfmtrc.json"));
     const clean = await runEntry(CLI, ["doctor", "--json"], root);
@@ -91,7 +95,7 @@ test("read-only rope doctor reports shared policy, observed sources, and active 
       value: 100,
     });
     expect(report.settings?.steps).toEqual([]);
-    expect(await snapshot(root)).toEqual(before);
+    expect(await treeFiles(root)).toEqual(before);
     const human = await runEntry(CLI, ["doctor"], root);
     expect(human.exitCode).toBe(0);
     expect(human.stdout).toContain("engine-confirmed");
@@ -103,7 +107,7 @@ test("read-only rope doctor reports shared policy, observed sources, and active 
     );
 
     await Bun.write(path.join(root, ".oxfmtrc.json"), '{"printWidth":120}\n');
-    const driftBefore = await snapshot(root);
+    const driftBefore = await treeFiles(root);
     const driftIndexBefore = await readFile(path.join(root, ".git/index"));
     const driftConfigBefore = await readFile(path.join(root, ".oxfmtrc.json"));
     const drift = await runEntry(CLI, ["doctor", "--json"], root);
@@ -119,7 +123,7 @@ test("read-only rope doctor reports shared policy, observed sources, and active 
     expect(plain.stdout).toContain(
       "ropes.toml sets `editor.line_width` to 100"
     );
-    expect(await snapshot(root)).toEqual(driftBefore);
+    expect(await treeFiles(root)).toEqual(driftBefore);
     expect(await readFile(path.join(root, ".git/index"))).toEqual(
       driftIndexBefore
     );
@@ -201,14 +205,14 @@ test("generated settings guide repair through the authored tool table", async ()
     );
 
     await Bun.write(policy, `${managed}${tool}100\n`);
-    const oldFiles = await snapshot(root);
+    const oldFiles = await treeFiles(root);
     const preview = await runEntry(CLI, [...fix, "--dry-run"], root);
     expect(preview.exitCode).toBe(0);
     const previewed = DoctorReportSchema.parse(JSON.parse(preview.stdout));
     expect(previewed).toMatchObject({ dryRun: true, fix: true });
     expect(previewed.changed).toContain(".ropes/generated/rumdl.toml");
     expect(previewed.settings).toBeUndefined();
-    expect(await snapshot(root)).toEqual(oldFiles);
+    expect(await treeFiles(root)).toEqual(oldFiles);
 
     const applied = await runEntry(CLI, fix, root);
     const inspected = await runEntry(CLI, ["doctor", "--json"], root);

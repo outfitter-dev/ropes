@@ -14,7 +14,7 @@ Use `rope` for `explain`, `check`, `fix`, `doctor`, `init`, `preset`, `rules`, a
 
 ## Legacy policy retirement
 
-Following the [hard-cutover decision](https://linear.app/outfitter/issue/ROPE-109) and the v0.3 layout consolidation ([ROPE-183](https://linear.app/outfitter/issue/ROPE-183)), Ropes accepts `ropes.toml` and keeps generated files under `.ropes/generated/`. Repository operations stop with exit 2 when they encounter `rope.toml`, the retired standalone file, a retired shared table, or `.outfitter/configs/`; legacy `.ropes/configs/` layouts are migrated cleanly through `rope doctor --fix`. Use the [manual migration guide](config-migration.md) to move policy and review the generated setup.
+Following the [hard-cutover decision](https://linear.app/outfitter/issue/ROPE-109) and the v0.3 layout consolidation ([ROPE-183](https://linear.app/outfitter/issue/ROPE-183)), Ropes accepts `ropes.toml` and keeps generated files under `.ropes/generated/`. Repository operations stop with exit 2 when they encounter `rope.toml`, the retired standalone file, a retired shared table, or `.outfitter/configs/`; legacy `.ropes/configs/` setups move to `.ropes/generated/` using `rope doctor --fix` for generated files and the [manual migration guide](config-migration.md) for authored configs and directory removal.
 
 ## Current output and marker contracts
 

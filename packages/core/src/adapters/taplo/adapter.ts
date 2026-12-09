@@ -79,10 +79,12 @@ const literal = (file: string): string =>
  * line that says which files it read, about once in a thousand starts, and
  * the line that names the check that failed, far more often. When its own
  * config excludes the file it exits sooner, and the first of those lines
- * was missing in 42 of 200 starts, so three asks were too few: all three
- * came back silent about once in a hundred runs.
+ * was missing in 42 of 200 starts, so three asks were too few (silent ~1% of
+ * runs) and six asks still missed occasionally under heavy parallel CI load.
+ * Twelve asks keeps the flake rate negligible while failing closed on a
+ * genuinely silent engine.
  */
-const ASKS = 6;
+const ASKS = 12;
 
 const lint = (command: string, input: FileInput) =>
   exec(
