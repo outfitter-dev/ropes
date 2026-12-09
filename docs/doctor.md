@@ -61,7 +61,7 @@ Doctor has no way of its own to write a file. The files Ropes keeps are steps in
 
 `rope doctor` also lists each check the config switches on that has no file to read, under `Checks with no files`. A check is listed when the repository has files of its kind and `include` or `exclude` leaves every one of them out, so the check passes without reading anything. Each line names the setting that switches the check on, each filter that leaves the files out, how many files there are, and one of them. When `include` and `exclude` both leave a file out, both are named, since changing one alone would still leave the check with nothing to read. That is a note too: it does not change the exit code, and `--fix` does not change `include`. A check that is on only by default is not listed, and neither is one that applies only where a package supports it. In `--json` the entries are in `idle`.
 
-`rope doctor --json` prints one report. It is provisional and carries `schemaVersion: 7`.
+`rope doctor --json` prints one report. It is provisional and carries `schemaVersion: 8`.
 
 | Field | Meaning |
 | --- | --- |
@@ -72,7 +72,7 @@ Doctor has no way of its own to write a file. The files Ropes keeps are steps in
 | `idle` | The checks the config switches on that read no file here: `adapter`, `tool`, `setting`, `files`, `example`, and `blockers`, each with the `setting` (`include` or `exclude`) that leaves the files out and its `source`. Absent in a report written before the field existed |
 | `notAdopted` | The names of the rule packs that apply here and that the config neither names nor turns off |
 | `result` | The setup steps and their findings, in the shape `check --json` prints |
-| `schemaVersion` | `5` |
+| `schemaVersion` | `8` |
 | `tools` | One entry per tool: `tool`, `versionRange`, the installed `version` when known, and `problem` when it cannot run |
 
 A tool with a `problem` makes the exit code 2 even when `result.outcome` is `clean`.

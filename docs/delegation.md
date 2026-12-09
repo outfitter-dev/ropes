@@ -26,4 +26,4 @@ When an adapter can read a delegated tool's shared settings for the delegated do
 
 Tests, builds and deploy checks stay in the task runner. Keep running delegated tools from repository scripts, hooks or CI.
 
-Output version 7 requires consumers to validate the scope evidence. Current qualification rejects version 6 and earlier plans and results. The offline repair reader preserves archived version 6 and earlier observations and their original finding IDs.
+Output version 8 requires consumers to validate the scope evidence. Current qualification rejects version 7 and earlier plans and results. The offline repair reader preserves archived version 7 and earlier observations and their original finding IDs.

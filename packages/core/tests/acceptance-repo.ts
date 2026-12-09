@@ -108,6 +108,10 @@ export const fixtureGit = async (
       "user.email=ropes@example.invalid",
       "-c",
       "commit.gpgsign=false",
+      "-c",
+      "gc.auto=0",
+      "-c",
+      "maintenance.auto=false",
       ...args,
     ],
     cwd
