@@ -6,7 +6,7 @@ The broader [`outfitter` CLI](https://github.com/outfitter-dev/outfitter) lives 
 
 ## Status
 
-The `@ropes/core` package owns quality operations and setup under `packages/core/`. `@ropes/cli` supplies `rope init`, `rope explain`, `rope check`, `rope fix`, `rope inspect`, `rope doctor`, `rope compare`, `rope preset`, and `rope rules` for policy inspection, execution, codemods, setup repair, shared configs, and rule packs. `fix --dry-run` previews content repairs. This checkout prepares `@ropes/core@0.3.0` and `@ropes/cli@0.3.0`. Published npm `latest` remains 0.2.0 until the release is approved and verified. `@ropes/rigging` follows its independent release schedule and remains at 0.1.0. The Markdown fixture verifies matching plans, versioned results, and exits through the public core API and `rope`.
+The `@ropes/core` package owns quality operations and setup under `packages/core/`. `@ropes/cli` supplies `rope init`, `rope explain`, `rope check`, `rope fix`, `rope codemod`, `rope inspect`, `rope doctor`, `rope compare`, `rope preset`, and `rope rules` for policy inspection, execution, codemods, setup repair, shared configs, and rule packs. `fix --dry-run` previews content repairs. `@ropes/core@0.3.0` and `@ropes/cli@0.3.0` are published on npm under `latest`. This checkout prepares `@ropes/rigging@0.2.0` on its independent release schedule (published npm `latest` remains `0.1.0` until the retained candidate archive is approved and published). The Markdown fixture verifies matching plans, versioned results, and exits through the public core API and `rope`.
 
 The [Ropes skills](plugins/ropes/README.md) guide repository setup, adoption, coverage audits and rule inspection. The adoption runbook uses `rope compare` and `rope rules baseline`.
 

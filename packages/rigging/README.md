@@ -2,10 +2,10 @@
 
 Rigging reads repository files to inspect ast-grep rule examples and messages, Oxlint plugin registrations and RuleTester case declarations, expected diagnostic message IDs, and native suppression reasons. It requires Bun 1.4.4 or newer. It ships ESM TypeScript source and provides the `rigging` executable and the `@ropes/rigging` import.
 
-`@ropes/rigging@0.1.0` is on npm under the `latest` tag. Add it with an exact pin and commit the dependency pin and lockfile.
+This checkout prepares `@ropes/rigging@0.2.0` for `latest` (adding `inspectFiles`, suppression clustering, and sharpened `source-text-test` detection for `@ropes/core@0.3.0` / `@ropes/cli@0.3.0`, plus standalone `--audit-brief` and `--audit-brief-md` support). Published npm `latest` remains `0.1.0` until the candidate archive is approved and published. Add the exact pin and commit the dependency pin and lockfile.
 
 ```sh
-bun add --dev --exact @ropes/rigging@0.1.0
+bun add --dev --exact @ropes/rigging@0.2.0
 ./node_modules/.bin/rigging /path/to/repository --json
 ```
 
@@ -43,7 +43,7 @@ This is static declaration evidence. Arbitrary JavaScript factories, dynamic mes
 
 Parks' `icon-button-label` rule and consumer fixtures at revision `db2b6210d23c122c3e28ec03c6c0aa502f2b995d` supply the controlled proof. Removing the literal diagnostic, passing fixture, or failing fixture separately demonstrates the corresponding report change. Removing the selected rule's association leaves its failing example unknown even if an unrelated test still exists. Running a repository's own consumer harness is still required to establish behavior.
 
-Other source languages are outside this rule inspection. Source-text test candidates, recurring-reason groups, model judgments, and integration into `rope check` are later slices in the [Rigging design](https://linear.app/outfitter/document/design-rigging-89de1a74a00a).
+Other source languages are outside this rule inspection. Model-backed judgment layers remain a later slice in the [Rigging design](https://linear.app/outfitter/document/design-rigging-89de1a74a00a).
 
 ## File selection
 
