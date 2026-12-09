@@ -20,7 +20,8 @@
     "tag": "latest"
   },
   "dependencies": {
-    "@ropes/core": "workspace:*"
+    "@ropes/core": "workspace:*",
+    "jq-wasm": "3.0.0-jq-1.8.2"
   },
   "engines": {
     "bun": ">=1.4.4"

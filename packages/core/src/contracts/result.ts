@@ -65,6 +65,8 @@ export const ResultSchema = z
     notices: z.array(z.string().min(1)).min(1).readonly().optional(),
     outcome: OutcomeSchema,
     plan: PlanSchema,
+    /** Deterministic content-derived identifier when the run report was saved out of tree. */
+    runId: z.string().min(1).optional(),
     schemaVersion: z.literal(SCHEMA_VERSION),
     steps: z.array(StepResultSchema).readonly(),
   })

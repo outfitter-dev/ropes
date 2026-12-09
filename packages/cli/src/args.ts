@@ -108,16 +108,21 @@ export const invocation = (argv: readonly string[]) =>
     args: spelled(argv),
     options: {
       "accept-new": { type: "boolean" },
+      adapter: { type: "string" },
       "allow-code": { multiple: true, type: "string" },
       at: { type: "string" },
       candidate: { type: "string" },
       changes: { type: "string" },
       "dry-run": { type: "boolean" },
+      file: { type: "string" },
       fix: { type: "boolean" },
       help: { short: "h", type: "boolean" },
+      jq: { type: "string" },
       json: { type: "boolean" },
+      list: { type: "boolean" },
       migration: { type: "string" },
       parent: { type: "string" },
+      plan: { type: "boolean" },
       rigging: { type: "boolean" },
       rule: { type: "string" },
       strict: { type: "boolean" },
@@ -146,6 +151,18 @@ const misplacedScope = (verb: string, values: Values): string | undefined => {
   }
   if (values.rigging === true && values.migration !== undefined) {
     return "--rigging cannot be combined with --migration.";
+  }
+  if (values.adapter !== undefined && verb !== "inspect") {
+    return "--adapter is only for inspect.";
+  }
+  if (values.file !== undefined && verb !== "inspect") {
+    return "--file is only for inspect.";
+  }
+  if (values.list === true && verb !== "inspect") {
+    return "--list is only for inspect.";
+  }
+  if (values.plan === true && verb !== "inspect") {
+    return "--plan is only for inspect.";
   }
   return values.verbose === true && !["check", "explain"].includes(verb)
     ? "--verbose is only for check and explain."
@@ -196,8 +213,8 @@ export const incompatibleOption = (
   if (values.rule !== undefined && values.migration !== undefined) {
     return "--rule cannot be combined with --migration.";
   }
-  if (values.rule !== undefined && verb !== "explain") {
-    return "--rule is only for explain.";
+  if (values.rule !== undefined && !["explain", "inspect"].includes(verb)) {
+    return "--rule is only for explain and inspect.";
   }
   if (values.trace === true && verb !== "explain") {
     return "--trace is only for explain.";

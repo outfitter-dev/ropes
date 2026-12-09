@@ -19,3 +19,4 @@ export { renderRuleExplanation } from "./rule-explanation.ts";
 
 export { renderRules, renderAdopt } from "./rules.ts";
 export { renderBaseline } from "./baseline.ts";
+export { renderInspect, renderInspectJson, renderRunList } from "./inspect.ts";
