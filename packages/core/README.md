@@ -5,7 +5,7 @@
 Install the exact version.
 
 ```sh
-bun add --exact @ropes/core@0.2.0
+bun add --exact @ropes/core@0.3.0
 ```
 
 See the included LICENSE for the MIT terms.

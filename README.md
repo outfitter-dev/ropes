@@ -6,9 +6,9 @@ The broader [`outfitter` CLI](https://github.com/outfitter-dev/outfitter) lives 
 
 ## Status
 
-The `@ropes/core` package owns quality operations and setup under `packages/core/`. `@ropes/cli` supplies `rope init`, `rope explain`, `rope check`, `rope fix`, and `rope doctor` for setup inspection and repair, `rope compare` to set a tool's own file list beside the plan and a replaced Markdown linter's findings and rules beside rumdl's, and `rope preset` and `rope rules` for shared configs and rule packs. `fix --dry-run` previews content repairs. This checkout prepares `@ropes/core@0.2.0` and `@ropes/cli@0.2.0`. Published npm `latest` remains 0.1.0 until the release is approved and verified. `@ropes/rigging` follows its independent release schedule and remains at 0.1.0. The Markdown fixture verifies matching plans, versioned results, and exits through the public core API and `rope`.
+The `@ropes/core` package owns quality operations and setup under `packages/core/`. `@ropes/cli` supplies `rope init`, `rope explain`, `rope check`, `rope fix`, `rope inspect`, `rope doctor`, `rope compare`, `rope preset`, and `rope rules` for policy inspection, execution, codemods, setup repair, shared configs, and rule packs. `fix --dry-run` previews content repairs. This checkout prepares `@ropes/core@0.3.0` and `@ropes/cli@0.3.0`. Published npm `latest` remains 0.2.0 until the release is approved and verified. `@ropes/rigging` follows its independent release schedule and remains at 0.1.0. The Markdown fixture verifies matching plans, versioned results, and exits through the public core API and `rope`.
 
-The [Ropes skills](plugins/ropes/README.md) guide repository setup, adoption, coverage audits and rule inspection. The adoption runbook uses `rope compare` and `rope rules baseline`. The published 0.1.0 CLI predates both commands.
+The [Ropes skills](plugins/ropes/README.md) guide repository setup, adoption, coverage audits and rule inspection. The adoption runbook uses `rope compare` and `rope rules baseline`.
 
 ## Quickstart
 
