@@ -16,7 +16,7 @@ export interface AuditBrief {
 
 const promptFor = (rule: string): string => {
   if (rule === "rigging/source-text-test") {
-    return "Verify whether the source-text convention belongs in a lint rule; before retiring any test, demonstrate that the replacement catches the same invalid inputs, or record a reviewed [[rigging.acknowledgments]] entry.";
+    return "At each reported file, trace the read to the assertion that uses it. A fixture read and a text matcher elsewhere in the file may be unrelated. Identify what would break if the assertion disappeared. Keep behavioral and shipped-artifact checks. For a static convention, compare the existing assertion and proposed rule on the same files and allowed and rejected examples. Preserve any uncovered assertion. A reviewed acknowledgment records why a finding may stay; it does not prove replacement coverage.";
   }
   if (rule === "rigging/recurring-suppression-reason") {
     return "Review the recurring suppression cluster to decide whether the rule, its scope, or the underlying API should change, or record a reviewed [[rigging.acknowledgments]] entry.";
