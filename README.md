@@ -44,7 +44,9 @@ Given a path, Ropes resolves one plan: which policy applies, where each value ca
 | Command | What it will do |
 | --- | --- |
 | `rope explain [path...]` | Show the plan without running anything |
-| `rope check [path...]` | Run the plan read-only and report findings |
+| `rope check [path...]` | Run the plan read-only and report findings. Supports `--changes [base]`, `--summary`, `--rigging`, `--json`, and `--jq <expr>` |
+| `rope inspect [latest\|<runId>]` | Read-only inspection of out-of-tree saved run reports (`--list`, `--file`, `--rule`, `--adapter`, `--plan`, `--json`, `--jq`) |
+| `rope codemod --rule <path-or-name> [path...]` | Deterministic AST codemod workflow (`dry-run` default, `--apply`, `--audit`). See [docs/codemods.md](docs/codemods.md) |
 | `rope fix [path...]` | Fix the repository's own files. `--dry-run` previews without touching the checkout. It never writes a file Ropes manages, and it stops when the setup needs repair. See [docs/fix.md](docs/fix.md) |
 | `rope compare [path...]` | Set the files each tool checks on its own beside the files the plan hands it, and a replaced tool's findings and rules beside its replacement's. It writes nothing. See [docs/compare.md](docs/compare.md) |
 | `rope doctor` | Check managed setup files and pinned tools. `--fix` repairs it, and `--fix --dry-run` previews that. See [docs/doctor.md](docs/doctor.md) |
@@ -57,7 +59,8 @@ Every command prints plain text that can be piped, or one JSON document with `--
 
 | Verb | What it may write |
 | --- | --- |
-| `explain`, `check`, `compare`, `doctor` | Nothing |
+| `explain`, `check`, `inspect`, `compare`, `doctor` | Nothing |
+| `codemod --rule <path-or-name>` | Nothing in default `dry-run` or `--audit` mode; rewrites matched repository files only with `--apply` |
 | `fix` | The repository's own files: what the plan's engines fix |
 | `doctor --fix` | The presets and generated configs Ropes keeps under `.ropes/generated/`, a root config Ropes creates when there is none, and the `extends` line in one a person wrote. Where the repository keeps `.ropes/baseline.json`, also that record, which it only brings down |
 | `preset adopt`, `preset eject` | With `--yes`, a tool's settings, moved between its root config and its table in the Ropes config, and the generated config rewritten to match |
@@ -70,7 +73,9 @@ The first profile is Markdown. TOML is the second: every TOML file must parse, a
 
 ## The JSON shapes are unstable
 
-The plan and result that `--json` prints are provisional and carry `schemaVersion: 7`. Findings are versioned by the containing result. These provisional shapes can change before ratification. `parsePlan` and `parseResult` reject a document whose schema version they do not know, and a consumer should do the same. Golden examples live in `packages/core/tests/fixtures/`.
+The plan and result that `--json` prints are provisional and carry `schemaVersion: 8`. Findings are versioned by the containing result. Every JSON-capable command also accepts `--jq <expr>` for built-in filtering without altering exit codes (`0`, `1`, `2`), and `rope check` persists immutable run reports out-of-tree for `rope inspect`. These provisional shapes can change before ratification. `parsePlan` and `parseResult` reject a document whose schema version they do not know, and a consumer should do the same. Golden examples live in `packages/core/tests/fixtures/`.
+
+Opt-in adapters and policy tables cover dead-code analysis (`[deadcode]` via Knip), declarative retired vocabulary (`[terminology]`, see [docs/terminology.md](docs/terminology.md)), check-placement and suppression inspection (`[rigging]`, see [docs/rigging.md](docs/rigging.md)), GitHub workflow linting (`[workflows]` via actionlint), Tailwind v4 CSS linting (`[css]` via Biome, see [docs/css.md](docs/css.md)), `[tools.oxlint]`/`[tools.oxfmt]` config projection (including native `max-lines` ceilings, `ts-libraries`/`subprocess-safety` profiles, and prebuilt `.ropes/generated/oxlint-plugin.mjs` boundary rules, see [docs/boundaries.md](docs/boundaries.md)), and deterministic AST codemods (`rope codemod`, see [docs/codemods.md](docs/codemods.md)).
 
 [Delegation](docs/delegation.md) records external tools’ path and domain ownership, preserves their authored configs, and keeps their scope visible in check results.
 
@@ -144,7 +149,7 @@ bun run rope --help
 bun run rope doctor
 ```
 
-`bun run check` runs the [workflow gate](docs/workflows.md), the [terminology guard](docs/terminology.md) for retired-name regressions, `rope check` on this repository, then the tests. `rope check` reads the root `ropes.toml` for code linting, type checking and formatting. `bun run fix` is `rope fix`. The check needs the pinned rumdl, Lychee and Taplo on `PATH`. With mise activated in your shell it is. Otherwise run `mise exec -- bun run check`. Without them the step is incomplete and the check fails, which is the point: a check that could not run is not a pass.
+`bun run check` runs the skills freshness check (`skillset:check`), the [workflow gate](docs/workflows.md), `rope check` on this repository (including Oxlint boundary rules, Knip dead-code analysis, Rigging, and `[terminology]`), then the tests. `rope check` reads the root `ropes.toml` for code linting, type checking and formatting. `bun run fix` is `rope fix`. The check needs the pinned rumdl, Lychee and Taplo on `PATH`. With mise activated in your shell it is. Otherwise run `mise exec -- bun run check`. Without them the step is incomplete and the check fails, which is the point: a check that could not run is not a pass.
 
 The pre-commit hook runs `rope fix` on the files you staged. It stages what it fixed and stops the commit when a finding is left, a type error included, or an engine could not run. It also stops, without fixing anything, when the Ropes setup needs repair, and says to run `rope doctor --fix`. It works on the file in your working tree, so a partly staged file is staged whole.
 
