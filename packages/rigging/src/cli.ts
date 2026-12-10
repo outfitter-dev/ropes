@@ -28,7 +28,7 @@ const KNOWN_FLAGS = new Set(["--json", "--audit-brief", "--audit-brief-md"]);
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
   console.log(
-    `${USAGE}\nInspect ast-grep rules, oxlint consumer declarations, native suppression reasons, and check-placement audit briefs.`
+    `${USAGE}\nInspect rule examples, suppression reasons, and tests that check source text.\nUse --json for inspection results. Use --audit-brief (JSON) or --audit-brief-md (Markdown) for leads to investigate.`
   );
 } else {
   const paths = args.filter((arg) => !arg.startsWith("--"));
