@@ -75,6 +75,8 @@ The first profile is Markdown. TOML is the second: every TOML file must parse, a
 
 The plan and result that `--json` prints are provisional and carry `schemaVersion: 8`. Findings are versioned by the containing result. Every JSON-capable command also accepts `--jq <expr>` for built-in filtering without altering exit codes (`0`, `1`, `2`), and `rope check` persists immutable run reports out-of-tree for `rope inspect`. These provisional shapes can change before ratification. `parsePlan` and `parseResult` reject a document whose schema version they do not know, and a consumer should do the same. Golden examples live in `packages/core/tests/fixtures/`.
 
+[Rigging](docs/rigging.md) helps you decide what belongs in lint and what needs a behavior test. Use it to investigate once, then let the repository’s ordinary checks catch the next regression.
+
 Opt-in adapters and policy tables cover dead-code analysis (`[deadcode]` via Knip), declarative retired vocabulary (`[terminology]`, see [docs/terminology.md](docs/terminology.md)), check-placement and suppression inspection (`[rigging]`, see [docs/rigging.md](docs/rigging.md)), GitHub workflow linting (`[workflows]` via actionlint), Tailwind v4 CSS linting (`[css]` via Biome, see [docs/css.md](docs/css.md)), `[tools.oxlint]`/`[tools.oxfmt]` config projection (including native `max-lines` ceilings, `ts-libraries`/`subprocess-safety` profiles, and prebuilt `.ropes/generated/oxlint-plugin.mjs` boundary rules, see [docs/boundaries.md](docs/boundaries.md)), and deterministic AST codemods (`rope codemod`, see [docs/codemods.md](docs/codemods.md)).
 
 [Delegation](docs/delegation.md) records external tools’ path and domain ownership, preserves their authored configs, and keeps their scope visible in check results.
