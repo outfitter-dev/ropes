@@ -6,6 +6,11 @@ import {
   inspectFiles,
   renderAuditBriefMarkdown,
 } from "./index.ts";
+import {
+  movingFixtureLimitations,
+  renderMovingFixtures,
+} from "./moving-fixture-report.ts";
+import { inspectMovingFixtures } from "./moving-fixtures.ts";
 
 const printable = (value: string) =>
   value.replaceAll(
@@ -22,8 +27,13 @@ const printLine = (value: string) => {
 };
 
 const USAGE =
-  "Usage: rigging [repository] [--json | --audit-brief | --audit-brief-md]";
-const KNOWN_FLAGS = new Set(["--json", "--audit-brief", "--audit-brief-md"]);
+  "Usage: rigging [repository] [--json | --audit-brief | --audit-brief-md] [--moving-fixtures]";
+const KNOWN_FLAGS = new Set([
+  "--json",
+  "--audit-brief",
+  "--audit-brief-md",
+  "--moving-fixtures",
+]);
 
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
@@ -37,8 +47,10 @@ if (args.includes("--help")) {
   );
   const briefJson = args.includes("--audit-brief");
   const briefMd = args.includes("--audit-brief-md");
+  const movingFixtures = args.includes("--moving-fixtures");
   if (
     unknown !== undefined ||
+    (movingFixtures && !briefJson && !briefMd) ||
     paths.length > 1 ||
     (briefJson && briefMd) ||
     (args.includes("--json") && (briefJson || briefMd))
@@ -58,11 +70,23 @@ if (args.includes("--help")) {
         target,
         sources.files.map((file) => file.path)
       );
-      const brief = buildAuditBrief(report.root, report.findings);
+      const base = buildAuditBrief(report.root, report.findings);
+      const moving = movingFixtures
+        ? inspectMovingFixtures(sources.files)
+        : undefined;
+      const brief =
+        moving === undefined
+          ? base
+          : { ...base, movingFixtureLimitations, movingFixtures: moving };
       console.log(
         briefJson
           ? JSON.stringify(brief, null, 2)
-          : printableMultiline(renderAuditBriefMarkdown(brief).trimEnd())
+          : printableMultiline(
+              (
+                renderAuditBriefMarkdown(brief) +
+                (moving === undefined ? "" : renderMovingFixtures(moving))
+              ).trimEnd()
+            )
       );
       process.exitCode = report.outcome === "incomplete" ? 2 : 0;
     }
