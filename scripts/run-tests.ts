@@ -37,6 +37,10 @@ const VALUE_FLAGS = new Set([
   "--bail",
   "--rerun-each",
   "--max-concurrency",
+  "--parallel",
+  "--parallel-delay",
+  "--shard",
+  "--timings",
   "--reporter",
   "--reporter-outfile",
   "--preload",
@@ -84,6 +88,7 @@ if (qualification) {
   command = [
     process.execPath,
     "test",
+    "--parallel=2",
     "--timeout=30000",
     ...QUALIFICATION_TESTS,
     ...forwarded,

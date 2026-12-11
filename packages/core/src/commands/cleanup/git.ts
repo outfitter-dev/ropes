@@ -1,15 +1,14 @@
-import { mkdir } from "node:fs/promises";
 import { devNull } from "node:os";
 import path from "node:path";
 
 import { CommitSchema } from "../../contracts/cleanup.ts";
 
-const gitWith = async (
+export const spawnGit = (
   cwd: string,
   args: readonly string[],
   stdin?: string
-): Promise<Uint8Array> => {
-  const child = Bun.spawn(
+) =>
+  Bun.spawn(
     [
       "git",
       "--no-replace-objects",
@@ -36,6 +35,13 @@ const gitWith = async (
       stdout: "pipe",
     }
   );
+
+const gitWith = async (
+  cwd: string,
+  args: readonly string[],
+  stdin?: string
+): Promise<Uint8Array> => {
+  const child = spawnGit(cwd, args, stdin);
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).bytes(),
     new Response(child.stderr).text(),
@@ -129,38 +135,6 @@ export const treeEntries = async (
       seen.add(file.toLowerCase());
       return { file, object };
     });
-};
-
-/** Materialize only immutable blobs. Hooks, filters, links and submodules never run. */
-export const materialize = async (
-  cwd: string,
-  entries: readonly Entry[],
-  destination: string
-): Promise<void> => {
-  await mkdir(path.join(destination, ".git"), { recursive: true });
-  let next = 0;
-  const copyNext = async () => {
-    for (;;) {
-      const entry = entries[next];
-      next += 1;
-      if (entry === undefined) {
-        return;
-      }
-      const target = path.join(destination, entry.file);
-      await mkdir(path.dirname(target), { recursive: true });
-      await Bun.write(
-        target,
-        await gitBytes(cwd, "cat-file", "blob", entry.object)
-      );
-    }
-  };
-  const copied = await Promise.allSettled(
-    Array.from({ length: Math.min(8, entries.length) }, copyNext)
-  );
-  const failure = copied.find((entry) => entry.status === "rejected");
-  if (failure?.status === "rejected") {
-    throw failure.reason;
-  }
 };
 
 const ATTRIBUTE = "linguist-generated";

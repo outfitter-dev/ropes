@@ -86,15 +86,17 @@ enabled = false
     assert.deepEqual(decode(outfitter ?? ""), expected);
     return expected;
   };
-  await compare(["check", "clean.md"]);
-  await compare(["check", "bad.md"], 1);
-  await compare(["check", "bad.md"], 2, emptyPath);
-  await compare(["explain", "clean.md"]);
-  const overridden = await compare(["explain", "legacy/skip.md"]);
+  const [overridden, excluded] = await Promise.all([
+    compare(["explain", "legacy/skip.md"]),
+    compare(["explain", "excluded/skip.md"]),
+    compare(["check", "clean.md"]),
+    compare(["check", "bad.md"], 1),
+    compare(["check", "bad.md"], 2, emptyPath),
+    compare(["explain", "clean.md"]),
+    compare(["fix", "bad.md", "--dry-run"]),
+  ]);
   assert.match(JSON.stringify(overridden), /overrides\.0\.markdown\.enabled/u);
-  const excluded = await compare(["explain", "excluded/skip.md"]);
   assert.match(JSON.stringify(excluded), /"reason":"excluded"/u);
-  await compare(["fix", "bad.md", "--dry-run"]);
   await run(["git", "diff", "--exit-code"], consumer);
   assert.equal(
     await run(

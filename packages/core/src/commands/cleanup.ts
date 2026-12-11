@@ -42,24 +42,27 @@ export const runCleanup = async (
     );
     const directory = temporary;
     const scans: { name: string; scan: CleanupScan }[] = [];
+    // Release each materialized snapshot before creating the next one so
+    // temporary disk usage stays bounded to a single tree at a time.
     for (const tree of trees) {
-      const scan = await scanCleanup(
-        tree,
-        {
-          at: evaluation.value.at,
-          cwd: request.cwd,
-          destination: path.join(directory, tree.name),
-          execute,
-          simulated: evaluation.value.simulated,
-        },
-        policy,
-        deps
-      );
-      scans.push({ name: tree.name, scan });
-      await rm(path.join(directory, tree.name), {
-        force: true,
-        recursive: true,
-      });
+      const destination = path.join(directory, tree.name);
+      try {
+        const scan = await scanCleanup(
+          tree,
+          {
+            at: evaluation.value.at,
+            cwd: request.cwd,
+            destination,
+            execute,
+            simulated: evaluation.value.simulated,
+          },
+          policy,
+          deps
+        );
+        scans.push({ name: tree.name, scan });
+      } finally {
+        await rm(destination, { force: true, recursive: true });
+      }
     }
     const anchor = scans.find(({ name }) => name === "anchor")?.scan;
     const parent = scans.find(({ name }) => name === "parent")?.scan;

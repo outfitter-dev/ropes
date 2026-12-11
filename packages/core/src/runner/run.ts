@@ -1,3 +1,5 @@
+import { availableParallelism } from "node:os";
+
 import type { Adapter, FileOutcome } from "../adapters/adapter.ts";
 import type { ChangeAt, Conflict } from "../contracts/conflict.ts";
 import type { Plan, PlanBatch } from "../contracts/plan.ts";
@@ -5,6 +7,7 @@ import { outcomeOf } from "../contracts/result.ts";
 import type { Result, StepResult } from "../contracts/result.ts";
 import { answered, incomplete } from "./answers.ts";
 import { hold } from "./baseline.ts";
+import { runConcurrent } from "./concurrent.ts";
 import { conflictsAfter, textsOf } from "./conflicts.ts";
 import type { Settled } from "./conflicts.ts";
 import { enforce } from "./enforcement.ts";
@@ -112,6 +115,47 @@ const runBatch = async (
   }
 };
 
+const recordOutcomes = (
+  byPath: Map<string, StepResult[]>,
+  adapter: string,
+  outcomes: readonly FileOutcome[]
+): void => {
+  for (const outcome of outcomes) {
+    const step = { adapter, ...outcome };
+    const before = byPath.get(outcome.path);
+    if (before === undefined) {
+      byPath.set(outcome.path, [step]);
+    } else {
+      before.push(step);
+    }
+  }
+};
+
+const runCheckBatches = async (
+  plan: Plan,
+  ready: ReturnType<typeof readiness>,
+  options: RunOptions,
+  partialScope: boolean
+): Promise<FileOutcome[][]> => {
+  const probeIds = new Set<string>();
+  for (const batch of plan.batches) {
+    if (batch.incomplete === undefined) {
+      probeIds.add(batch.adapter);
+    }
+  }
+  for (const reporter of plan.facts?.reporters ?? []) {
+    if (reporter.reports.length > 0) {
+      probeIds.add(reporter.adapter);
+    }
+  }
+  for (const id of probeIds) {
+    ready(id);
+  }
+  return await runConcurrent(plan.batches, availableParallelism(), (batch) =>
+    runBatch(ready, batch, plan.root, options, partialScope)
+  );
+};
+
 /**
  * Runs a plan through adapters, one start of an engine for each batch. It
  * never branches on which adapter it holds. A step that could not run marks
@@ -130,43 +174,50 @@ export const runPlan = async (
   );
   const byPath = new Map<string, StepResult[]>();
   const { changeAt, mode } = options;
+  const partialScope = plan.selection.kind !== "workspace";
   const settled: Settled[] = [];
   const conflicts: Conflict[] = [];
   const undone: StepResult[] = [];
-  for (const batch of plan.batches) {
-    const watched =
-      mode === "fix" && changeAt !== undefined && writesIn(mode, batch);
-    // Batches run in plan order: a later step reads what an earlier one
-    // wrote, and a kept config is written before the step that reads it.
-    const held = watched ? await textsOf(plan.root, batch.paths) : undefined;
-    const outcomes = await runBatch(
+  if (mode === "check") {
+    // Check batches never write; probe every needed adapter eagerly and run
+    // batches concurrently while preserving deterministic plan order.
+    const batchOutcomes = await runCheckBatches(
+      plan,
       ready,
-      batch,
-      plan.root,
       options,
-      plan.selection.kind !== "workspace"
+      partialScope
     );
-    if (held !== undefined && changeAt !== undefined) {
-      const found = await conflictsAfter(settled, {
-        adapterOf: (id) => ready(id).adapter,
-        after: await textsOf(plan.root, batch.paths),
-        batch,
-        before: held,
-        changeAt,
-        root: plan.root,
-      });
-      conflicts.push(...found.conflicts);
-      undone.push(...found.steps);
-      settled.push({ batch, outcomes });
+    for (const [index, batch] of plan.batches.entries()) {
+      recordOutcomes(byPath, batch.adapter, batchOutcomes[index] ?? []);
     }
-    for (const outcome of outcomes) {
-      const step = { adapter: batch.adapter, ...outcome };
-      const before = byPath.get(outcome.path);
-      if (before === undefined) {
-        byPath.set(outcome.path, [step]);
-      } else {
-        before.push(step);
+  } else {
+    for (const batch of plan.batches) {
+      const watched =
+        mode === "fix" && changeAt !== undefined && writesIn(mode, batch);
+      // Batches run in plan order: a later step reads what an earlier one
+      // wrote, and a kept config is written before the step that reads it.
+      const held = watched ? await textsOf(plan.root, batch.paths) : undefined;
+      const outcomes = await runBatch(
+        ready,
+        batch,
+        plan.root,
+        options,
+        partialScope
+      );
+      if (held !== undefined && changeAt !== undefined) {
+        const found = await conflictsAfter(settled, {
+          adapterOf: (id) => ready(id).adapter,
+          after: await textsOf(plan.root, batch.paths),
+          batch,
+          before: held,
+          changeAt,
+          root: plan.root,
+        });
+        conflicts.push(...found.conflicts);
+        undone.push(...found.steps);
+        settled.push({ batch, outcomes });
       }
+      recordOutcomes(byPath, batch.adapter, outcomes);
     }
   }
   // Reported file by file, in the order the plan lists them.
