@@ -1,10 +1,13 @@
 import { test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { devNull, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { snapshot } from "./repo-bench.ts";
+
+const fixtureUserDirectory = new AsyncLocalStorage<string>();
 
 const CLI = new URL("../../cli/src/cli.ts", import.meta.url);
 
@@ -68,9 +71,9 @@ const spawn = async (
   cwd: string,
   searchPath?: string
 ): Promise<Ran> => {
-  const userDirectory = await mkdtemp(
-    path.join(tmpdir(), "ropes-fixture-user-")
-  );
+  const shared = fixtureUserDirectory.getStore();
+  const userDirectory =
+    shared ?? (await mkdtemp(path.join(tmpdir(), "ropes-fixture-user-")));
   try {
     const child = Bun.spawn([...command], {
       cwd,
@@ -91,7 +94,9 @@ const spawn = async (
     ]);
     return { exitCode, stderr, stdout };
   } finally {
-    await rm(userDirectory, { force: true, recursive: true });
+    if (shared === undefined) {
+      await rm(userDirectory, { force: true, recursive: true });
+    }
   }
 };
 
@@ -153,32 +158,36 @@ export const withFixture = async <T>(
   const base = await realpath(await mkdtemp(path.join(tmpdir(), "ropes-acc-")));
   const root = path.join(base, "repo");
   const emptyPath = path.join(base, "no-tools");
+  const userDirectory = path.join(base, "user");
   try {
-    await mkdir(emptyPath, { recursive: true });
-    await Promise.all(
-      Object.entries(FILES).map(([name, text]) =>
+    await Promise.all([
+      mkdir(emptyPath, { recursive: true }),
+      mkdir(userDirectory, { recursive: true }),
+      ...Object.entries(FILES).map(([name, text]) =>
         Bun.write(path.join(root, name), text)
-      )
-    );
-    await fixtureGit(root, "init", "--quiet");
-    await fixtureGit(root, "add", "--all");
-    await fixtureGit(root, "commit", "--quiet", "--message", "fixture");
-    return await body({
-      emptyPath,
-      main: checkoutAt(root),
-      worktree: async () => {
-        const linked = path.join(base, "linked");
-        await fixtureGit(
-          root,
-          "worktree",
-          "add",
-          "--quiet",
-          "-b",
-          "linked",
-          linked
-        );
-        return checkoutAt(linked);
-      },
+      ),
+    ]);
+    return await fixtureUserDirectory.run(userDirectory, async () => {
+      await fixtureGit(root, "init", "--quiet");
+      await fixtureGit(root, "add", "--all");
+      await fixtureGit(root, "commit", "--quiet", "--message", "fixture");
+      return await body({
+        emptyPath,
+        main: checkoutAt(root),
+        worktree: async () => {
+          const linked = path.join(base, "linked");
+          await fixtureGit(
+            root,
+            "worktree",
+            "add",
+            "--quiet",
+            "-b",
+            "linked",
+            linked
+          );
+          return checkoutAt(linked);
+        },
+      });
     });
   } finally {
     await rm(base, { force: true, recursive: true });

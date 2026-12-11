@@ -43,70 +43,80 @@ const scratch = await realpath(
 try {
   const coreArchive = path.join(scratch, "core.tgz");
   const cliArchive = path.join(scratch, "cli.tgz");
-  await run(
-    [
-      process.execPath,
-      "pm",
-      "pack",
-      "--ignore-scripts",
-      "--filename",
-      coreArchive,
-    ],
-    path.join(ROOT, "packages/core")
-  );
-  await run(
-    [
-      process.execPath,
-      "pm",
-      "pack",
-      "--ignore-scripts",
-      "--filename",
-      cliArchive,
-    ],
-    path.join(ROOT, "packages/cli")
-  );
-  await checkFiles(
-    coreArchive,
-    [
-      "LICENSE",
-      "README.md",
-      "package.json",
-      "src",
-      "presets",
-      "rules",
-      "schemas",
-    ],
-    [
-      "LICENSE",
-      "README.md",
-      "src/index.ts",
-      "src/render/index.ts",
-      "presets/rumdl.toml",
-      "rules/config/pack.toml",
-      "schemas/ropes.schema.json",
-    ]
-  );
-  await checkFiles(
-    cliArchive,
-    ["LICENSE", "README.md", "package.json", "src"],
-    ["LICENSE", "README.md", "src/cli.ts"]
-  );
-  const coreFiles = await run(["tar", "-tzf", coreArchive], ROOT);
-  if (coreFiles.split("\n").includes("package/src/cli.ts")) {
-    throw new Error("The core tarball contains the legacy Cinch entry point");
-  }
-  console.log(await tool("publint", [coreArchive, "--strict"]));
-  console.log(await tool("publint", [cliArchive, "--strict"]));
-  console.log(
-    await tool("attw", [
+  await Promise.all([
+    run(
+      [
+        process.execPath,
+        "pm",
+        "pack",
+        "--ignore-scripts",
+        "--filename",
+        coreArchive,
+      ],
+      path.join(ROOT, "packages/core")
+    ),
+    run(
+      [
+        process.execPath,
+        "pm",
+        "pack",
+        "--ignore-scripts",
+        "--filename",
+        cliArchive,
+      ],
+      path.join(ROOT, "packages/cli")
+    ),
+  ]);
+  const [coreFiles, corePublint, cliPublint, coreAttw] = await Promise.all([
+    run(["tar", "-tzf", coreArchive], ROOT),
+    tool("publint", [coreArchive, "--strict"]),
+    tool("publint", [cliArchive, "--strict"]),
+    tool("attw", [
       coreArchive,
       "--no-definitely-typed",
       "--profile",
       "esm-only",
-    ])
-  );
-  await smoke(scratch, coreArchive, cliArchive);
-  await provePortable(scratch, coreArchive, cliArchive);
+    ]),
+    checkFiles(
+      coreArchive,
+      [
+        "LICENSE",
+        "README.md",
+        "package.json",
+        "src",
+        "presets",
+        "rules",
+        "schemas",
+      ],
+      [
+        "LICENSE",
+        "README.md",
+        "src/index.ts",
+        "src/render/index.ts",
+        "presets/rumdl.toml",
+        "rules/config/pack.toml",
+        "schemas/ropes.schema.json",
+      ]
+    ),
+    checkFiles(
+      cliArchive,
+      ["LICENSE", "README.md", "package.json", "src"],
+      ["LICENSE", "README.md", "src/cli.ts"]
+    ),
+  ]);
+  if (coreFiles.split("\n").includes("package/src/cli.ts")) {
+    throw new Error("The core tarball contains the legacy Cinch entry point");
+  }
+  console.log(corePublint);
+  console.log(cliPublint);
+  console.log(coreAttw);
+  const smokeDir = path.join(scratch, "smoke");
+  const portableDir = path.join(scratch, "portable");
+  await Promise.all([mkdir(smokeDir), mkdir(portableDir)]);
+  await Promise.all([
+    smoke(smokeDir, coreArchive, cliArchive),
+    provePortable(portableDir, coreArchive, cliArchive),
+  ]);
   const output = process.env.ROPES_PACKED_OUTPUT;
   if (output !== undefined) {
     await mkdir(output);

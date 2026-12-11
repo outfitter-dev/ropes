@@ -19,12 +19,15 @@ export const smoke = async (
   cliArchive: string
 ) => {
   const consumer = path.join(folder, "consumer");
-  const fixtureArchive = await packConsumer(folder);
   const devDependencies = {
     "@types/bun": workspace.devDependencies["@types/bun"],
   };
-  await mkdir(consumer);
-  await run(["git", "init", "--quiet", "--template="], consumer);
+  const [fixtureArchive] = await Promise.all([
+    packConsumer(folder),
+    mkdir(consumer).then(() =>
+      run(["git", "init", "--quiet", "--template="], consumer)
+    ),
+  ]);
   await Bun.write(
     path.join(consumer, "package.json"),
     JSON.stringify({
@@ -172,38 +175,38 @@ console.log(wire);
       include: ["explain.ts"],
     })
   );
-  await run([process.execPath, "check", "--no-script"], consumer);
+  const [, apiText, commandText, configSchema, rule, packs, rulesPreview] =
+    await Promise.all([
+      run([process.execPath, "check", "--no-script"], consumer),
+      run([process.execPath, "explain.ts"], consumer),
+      run([executable, "explain", "README.md", "--json"], consumer),
+      run([executable, "schema", "config"], consumer),
+      run(
+        [executable, "explain", "--rule", "config/tsconfig-extends", "--json"],
+        consumer
+      ),
+      run([executable, "rules", "--json"], consumer),
+      run([executable, "rules", "adopt", "config", "--json"], consumer),
+    ]);
   console.log("The external consumer type-checked against packed core.");
-  const api = decode(await run([process.execPath, "explain.ts"], consumer));
-  const command = decode(
-    await run([executable, "explain", "README.md", "--json"], consumer)
-  );
+  const api = decode(apiText);
+  const command = decode(commandText);
   if (JSON.stringify(api) !== JSON.stringify(command)) {
     throw new Error(
       "The packed CLI and public core API produced different plans"
     );
   }
-  const configSchema = await run([executable, "schema", "config"], consumer);
   if (!configSchema.includes('"title": "ropes.toml"')) {
     throw new Error("Packed rope did not emit the Ropes config schema");
   }
-  const rule = await run(
-    [executable, "explain", "--rule", "config/tsconfig-extends", "--json"],
-    consumer
-  );
   if (!rule.includes('"id": "config/tsconfig-extends"')) {
     throw new Error(
       "The packed rule lookup did not find its bundled definition"
     );
   }
-  const packs = await run([executable, "rules", "--json"], consumer);
   if (!packs.includes('"packs"')) {
     throw new Error("The packed CLI did not expose rule-pack inspection");
   }
-  const rulesPreview = await run(
-    [executable, "rules", "adopt", "config", "--json"],
-    consumer
-  );
   const adoption = RulesAdoptReportSchema.parse(JSON.parse(rulesPreview));
   assert.deepEqual(adoption.adopted, ["config"]);
   assert.deepEqual(adoption.changed, ["ropes.toml"]);
