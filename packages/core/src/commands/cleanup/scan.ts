@@ -8,8 +8,9 @@ import { compileGlobs } from "../../policy/glob.ts";
 import { runPlan } from "../../runner/run.ts";
 import { prepare } from "../prepare.ts";
 import type { CommandDeps } from "../prepare.ts";
-import { generatedAt, materialize } from "./git.ts";
+import { generatedAt } from "./git.ts";
 import type { Entry } from "./git.ts";
+import { materialize } from "./materialize.ts";
 
 const validateScope = async (
   root: string,
@@ -81,13 +82,11 @@ export const scanCleanup = async (
   deps: CommandDeps
 ): Promise<CleanupScan> => {
   await mkdir(options.destination, { recursive: true });
-  await materialize(options.cwd, input.entries, options.destination);
   // The copy is no repository, so the marks come from the commit itself.
-  const generated = await generatedAt(
-    options.cwd,
-    input.revision,
-    input.entries
-  );
+  const [, generated] = await Promise.all([
+    materialize(options.cwd, input.entries, options.destination),
+    generatedAt(options.cwd, input.revision, input.entries),
+  ]);
   const prepared = await prepare(
     { at: options.at, cwd: options.destination, paths: [], strict: true },
     deps,

@@ -104,18 +104,24 @@ export const cleanupInputs = async (request: CleanupRequest) => {
       return [`history-${index}`, revision];
     });
   const identities = { anchor: policy.anchor, candidate, parent };
-  const trees: {
-    entries: Entry[];
-    name: string;
-    revision: string;
-    tree: string;
-  }[] = [];
-  for (const [name, revision] of [...Object.entries(identities), ...history]) {
-    const entries = await treeEntries(request.cwd, revision);
-    const tree = await gitText(request.cwd, "rev-parse", `${revision}^{tree}`);
-    trees.push({ entries, name, revision, tree });
-  }
-  const approvedEntries = await treeEntries(request.cwd, commit);
+  const specs = [...Object.entries(identities), ...history];
+  const needsApproved = !specs.some(([, revision]) => revision === commit);
+  const [trees, fetchedApproved] = await Promise.all([
+    Promise.all(
+      specs.map(async ([name, revision]) => {
+        const [entries, tree] = await Promise.all([
+          treeEntries(request.cwd, revision),
+          gitText(request.cwd, "rev-parse", `${revision}^{tree}`),
+        ]);
+        return { entries, name, revision, tree };
+      })
+    ),
+    needsApproved ? treeEntries(request.cwd, commit) : Promise.resolve(null),
+  ]);
+  const approvedEntries =
+    fetchedApproved ??
+    trees.find(({ revision }) => revision === commit)?.entries ??
+    [];
   const context = JSON.stringify(contextOf(approvedEntries));
   for (const tree of trees) {
     if (JSON.stringify(contextOf(tree.entries)) !== context) {
