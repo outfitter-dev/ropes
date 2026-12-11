@@ -3,12 +3,12 @@ import path from "node:path";
 
 import { CommitSchema } from "../../contracts/cleanup.ts";
 
-export const gitWith = async (
+export const spawnGit = (
   cwd: string,
   args: readonly string[],
   stdin?: string
-): Promise<Uint8Array> => {
-  const child = Bun.spawn(
+) =>
+  Bun.spawn(
     [
       "git",
       "--no-replace-objects",
@@ -35,6 +35,13 @@ export const gitWith = async (
       stdout: "pipe",
     }
   );
+
+const gitWith = async (
+  cwd: string,
+  args: readonly string[],
+  stdin?: string
+): Promise<Uint8Array> => {
+  const child = spawnGit(cwd, args, stdin);
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).bytes(),
     new Response(child.stderr).text(),

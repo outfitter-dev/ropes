@@ -49,11 +49,13 @@ test("immutable cleanup reads reject unsupported path encodings and aliases", as
   });
 });
 
-test("materialize extracts empty, binary, nested, and duplicate blobs via batch cat-file", async () => {
+test("materialize extracts empty, binary, large, nested, and duplicate blobs via streamed batch cat-file", async () => {
   await withFixture(async ({ main }) => {
     const binary = new Uint8Array([0, 10, 255, 254, 13, 10, 65, 0, 10]);
+    const large = "0123456789abcdef\n".repeat(12_000);
     await Bun.write(path.join(main.root, "empty.txt"), "");
     await Bun.write(path.join(main.root, "nested/dir/bin.dat"), binary);
+    await Bun.write(path.join(main.root, "large.txt"), large);
     await Bun.write(path.join(main.root, "dup-a.txt"), "same content\n");
     await Bun.write(path.join(main.root, "dup-b.txt"), "same content\n");
     await fixtureGit(main.root, "add", "--all");
@@ -68,11 +70,33 @@ test("materialize extracts empty, binary, nested, and duplicate blobs via batch 
       expect(
         await Bun.file(path.join(dest, "nested/dir/bin.dat")).bytes()
       ).toEqual(binary);
+      expect(await Bun.file(path.join(dest, "large.txt")).text()).toBe(large);
       expect(await Bun.file(path.join(dest, "dup-a.txt")).text()).toBe(
         "same content\n"
       );
       expect(await Bun.file(path.join(dest, "dup-b.txt")).text()).toBe(
         "same content\n"
+      );
+    } finally {
+      await rm(dest, { force: true, recursive: true });
+    }
+  });
+});
+
+test("materialize rejects missing object IDs and drains before throwing", async () => {
+  await withFixture(async ({ main }) => {
+    const dest = await mkdtemp(path.join(tmpdir(), "ropes-materialize-err-"));
+    try {
+      const missing = "0".repeat(40);
+      const failure = await materialize(
+        main.root,
+        [{ file: "missing.txt", object: missing }],
+        dest
+      ).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(Error);
+      expect(String(failure)).toContain("unexpected object header");
+      expect(await Bun.file(path.join(dest, "missing.txt")).exists()).toBe(
+        false
       );
     } finally {
       await rm(dest, { force: true, recursive: true });

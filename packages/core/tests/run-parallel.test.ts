@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import { DEFAULT_CONFIG } from "../src/contracts/config.ts";
 import { resolvePlan } from "../src/policy/resolve.ts";
+import { runConcurrent } from "../src/runner/concurrent.ts";
 import { runPlan } from "../src/runner/run.ts";
 import { FIXED, PASSED, fakeAdapter } from "./fake-adapter.ts";
 
@@ -110,4 +111,35 @@ test("fix mode runs writing batches sequentially", async () => {
 
   await runPlan(plan, [first, second], { mode: "fix", platform: "linux" });
   expect(maxInFlight).toBe(1);
+});
+
+test("runConcurrent preserves undefined results and drains in-flight workers on error", async () => {
+  const preserved = await runConcurrent([1, undefined, 3], 2, (item) =>
+    Promise.resolve(item)
+  );
+  expect(preserved).toEqual([1, undefined, 3]);
+
+  const started: number[] = [];
+  let inFlightFinished = false;
+  const gate = Promise.withResolvers<undefined>();
+  const failing = runConcurrent([0, 1, 2, 3], 2, async (item) => {
+    started.push(item);
+    if (item === 0) {
+      await gate.promise;
+      inFlightFinished = true;
+      return item;
+    }
+    if (item === 1) {
+      setTimeout(() => {
+        gate.resolve(undefined);
+      }, 15);
+      throw new Error("boom");
+    }
+    return item;
+  });
+  const caught = await failing.catch((error: unknown) => error);
+  expect(caught).toBeInstanceOf(Error);
+  expect(String(caught)).toContain("boom");
+  expect(inFlightFinished).toBe(true);
+  expect(started).toEqual([0, 1]);
 });

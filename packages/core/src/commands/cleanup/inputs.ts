@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { BASELINE_FILE } from "../../contracts/baseline.ts";
 import { CleanupPolicySchema } from "../../contracts/cleanup.ts";
 import type { CleanupRequest } from "../../contracts/cleanup.ts";
+import { runConcurrent } from "../../runner/concurrent.ts";
 import {
   ancestor,
   exactCommit,
@@ -107,15 +108,13 @@ export const cleanupInputs = async (request: CleanupRequest) => {
   const specs = [...Object.entries(identities), ...history];
   const needsApproved = !specs.some(([, revision]) => revision === commit);
   const [trees, fetchedApproved] = await Promise.all([
-    Promise.all(
-      specs.map(async ([name, revision]) => {
-        const [entries, tree] = await Promise.all([
-          treeEntries(request.cwd, revision),
-          gitText(request.cwd, "rev-parse", `${revision}^{tree}`),
-        ]);
-        return { entries, name, revision, tree };
-      })
-    ),
+    runConcurrent(specs, 4, async ([name, revision]) => {
+      const [entries, tree] = await Promise.all([
+        treeEntries(request.cwd, revision),
+        gitText(request.cwd, "rev-parse", `${revision}^{tree}`),
+      ]);
+      return { entries, name, revision, tree };
+    }),
     needsApproved ? treeEntries(request.cwd, commit) : Promise.resolve(null),
   ]);
   const approvedEntries =
