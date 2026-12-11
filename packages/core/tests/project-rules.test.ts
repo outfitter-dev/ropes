@@ -9,6 +9,7 @@ import type { RopesConfig } from "../src/contracts/config.ts";
 import type { Provenance } from "../src/contracts/plan.ts";
 import { resolvePlan } from "../src/policy/resolve.ts";
 import { describeFake } from "./fake-adapter.ts";
+import { testGitEnv } from "./git-env.ts";
 
 const CLI = new URL("../../cli/src/cli.ts", import.meta.url).pathname;
 const ENGINE = "ast-grep";
@@ -77,13 +78,7 @@ test("folders the project config names are planned beside the config's own, each
 });
 
 // A hook's `GIT_DIR` or a developer's Git config must not reach a fixture.
-const ENV = {
-  ...Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))
-  ),
-  GIT_CONFIG_GLOBAL: "/dev/null",
-  GIT_CONFIG_NOSYSTEM: "1",
-};
+const ENV = testGitEnv();
 
 let root = "";
 beforeEach(async () => {

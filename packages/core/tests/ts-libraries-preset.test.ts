@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { expandOxlintProfiles } from "../src/adapters/oxlint/profiles.ts";
 import { check, doctor } from "../src/index.ts";
+import { runTestGit } from "./git-env.ts";
 
 const WORKSPACE_ROOT = path.resolve(import.meta.dir, "../../..");
 const WORKSPACE_NODE_MODULES = path.join(WORKSPACE_ROOT, "node_modules");
@@ -58,25 +59,9 @@ const makeRepo = async (files: Record<string, string>): Promise<string> => {
       await Bun.write(full, content);
     })
   );
-  const git = async (...args: string[]) => {
-    const proc = Bun.spawn(["git", "-C", root, ...args], {
-      env: {
-        ...process.env,
-        GIT_AUTHOR_EMAIL: "test@example.com",
-        GIT_AUTHOR_NAME: "Test",
-        GIT_COMMITTER_EMAIL: "test@example.com",
-        GIT_COMMITTER_NAME: "Test",
-      },
-      stderr: "pipe",
-      stdout: "pipe",
-    });
-    if ((await proc.exited) !== 0) {
-      throw new Error(`git ${args.join(" ")} failed`);
-    }
-  };
-  await git("init", "-b", "main");
-  await git("add", ".");
-  await git("commit", "-m", "initial");
+  await runTestGit(root, "init", "-b", "main");
+  await runTestGit(root, "add", ".");
+  await runTestGit(root, "commit", "-m", "initial");
   return root;
 };
 

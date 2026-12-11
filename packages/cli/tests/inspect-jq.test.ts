@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 
 import { parseResult } from "@ropes/core";
 
+import { TEST_GIT_IDENTITY, testGitEnv } from "../../core/tests/git-env.ts";
+
 const CLI = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 
 const runCli = async (
@@ -45,13 +47,7 @@ const initRepo = async (
   );
   const git = (args: readonly string[]) =>
     Bun.spawnSync(["git", "-C", root, ...args], {
-      env: {
-        GIT_AUTHOR_EMAIL: "test@example.com",
-        GIT_AUTHOR_NAME: "Test",
-        GIT_COMMITTER_EMAIL: "test@example.com",
-        GIT_COMMITTER_NAME: "Test",
-        PATH: process.env.PATH,
-      },
+      env: testGitEnv(TEST_GIT_IDENTITY),
     });
   git(["init", "--quiet"]);
   git(["add", "."]);

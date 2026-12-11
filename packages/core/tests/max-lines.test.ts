@@ -6,33 +6,13 @@ import path from "node:path";
 import { countEffectiveLines } from "../src/commands/line-count.ts";
 import { check, doctor, explain, parsePlan } from "../src/index.ts";
 import { renderPlanJson } from "../src/render/json.ts";
+import { runTestGit } from "./git-env.ts";
 
 const WORKSPACE_ROOT = path.resolve(import.meta.dir, "../../..");
 const WORKSPACE_NODE_MODULES = path.join(WORKSPACE_ROOT, "node_modules");
 
 const linesOf = (count: number): string =>
   `${Array.from({ length: count }, (_, idx) => `export const v${idx} = ${idx};`).join("\n")}\n`;
-
-const runGit = async (cwd: string, ...args: string[]) => {
-  const proc = Bun.spawn(["git", "-C", cwd, ...args], {
-    env: {
-      ...process.env,
-      GIT_AUTHOR_EMAIL: "test@example.com",
-      GIT_AUTHOR_NAME: "Test",
-      GIT_COMMITTER_EMAIL: "test@example.com",
-      GIT_COMMITTER_NAME: "Test",
-    },
-    stderr: "pipe",
-    stdout: "pipe",
-  });
-  const [stderr, code] = await Promise.all([
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  if (code !== 0) {
-    throw new Error(`git ${args.join(" ")} failed: ${stderr}`);
-  }
-};
 
 const makeRepo = async (files: Record<string, string>): Promise<string> => {
   const root = await mkdtemp(path.join(os.tmpdir(), "ropes-max-lines-"));
@@ -45,9 +25,9 @@ const makeRepo = async (files: Record<string, string>): Promise<string> => {
       await Bun.write(full, content);
     })
   );
-  await runGit(root, "init", "-b", "main");
-  await runGit(root, "add", ".");
-  await runGit(root, "commit", "-m", "initial");
+  await runTestGit(root, "init", "-b", "main");
+  await runTestGit(root, "add", ".");
+  await runTestGit(root, "commit", "-m", "initial");
   return root;
 };
 
@@ -277,7 +257,7 @@ enabled = false
   });
   try {
     // Mark src/sparse.ts as skip-worktree (sparse checkout) and remove from worktree
-    await runGit(root, "update-index", "--skip-worktree", "src/sparse.ts");
+    await runTestGit(root, "update-index", "--skip-worktree", "src/sparse.ts");
     await rm(path.join(root, "src/sparse.ts"));
 
     const repaired = await doctor({ cwd: root, fix: true, paths: [] });

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { mkdtemp, readdir, realpath, rm } from "node:fs/promises";
-import { devNull, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { parseResult, readRepairs } from "@ropes/core";
@@ -12,6 +12,7 @@ import {
   runEntry,
   withFixture,
 } from "../../core/tests/acceptance-repo.ts";
+import { testGitEnv } from "../../core/tests/git-env.ts";
 import manifest from "../package.json" with { type: "json" };
 import { FILES, RATIONALE } from "./trace-fixture.ts";
 
@@ -22,14 +23,7 @@ const ROPE = new URL(manifest.bin.rope, new URL("../", import.meta.url));
 // A hook's `GIT_DIR` or a developer's Git config must not reach the fixture.
 const fixtureEnv = (
   extra: Record<string, string>
-): Record<string, string | undefined> => ({
-  ...Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))
-  ),
-  ...extra,
-  GIT_CONFIG_GLOBAL: devNull,
-  GIT_CONFIG_NOSYSTEM: "1",
-});
+): Record<string, string | undefined> => testGitEnv(extra);
 
 const checkFixture = async (cwd: string) => {
   const ran = await runEntry(ROPE, ["check", "--json"], cwd);

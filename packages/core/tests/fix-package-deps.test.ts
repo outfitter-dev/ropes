@@ -8,6 +8,7 @@ import { withCopy } from "../src/commands/scratch.ts";
 import { FixReportSchema } from "../src/contracts/fix.ts";
 import type { FixReport } from "../src/contracts/fix.ts";
 import { FINDINGS, FIXED, PASSED } from "./fake-adapter.ts";
+import { testGitEnv } from "./git-env.ts";
 import { BASE, snapshot, withRepo } from "./repo-bench.ts";
 import type { Tree } from "./repo-bench.ts";
 
@@ -40,7 +41,7 @@ const reportOf = (output: string | undefined): FixReport =>
   FixReportSchema.parse(JSON.parse(output ?? "null"));
 
 const ignoreModules = async (root: string) => {
-  Bun.spawnSync(["git", "init", "-q"], { cwd: root });
+  Bun.spawnSync(["git", "init", "-q"], { cwd: root, env: testGitEnv() });
   await Bun.write(path.join(root, ".gitignore"), "node_modules\n");
 };
 

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { discoverRoot } from "../src/config/root.ts";
+import { testGitEnv } from "./git-env.ts";
 
 /** Entries ending in `/` are directories. The rest are files with content. */
 type Tree = Readonly<Record<string, string>>;
@@ -203,11 +204,7 @@ test("a real linked worktree made by git resolves to itself", async () => {
   await withTree({ "repo/": "" }, async (base) => {
     const repo = path.join(base, "repo");
     const linked = path.join(base, "linked");
-    const env = {
-      GIT_CONFIG_GLOBAL: "/dev/null",
-      GIT_CONFIG_NOSYSTEM: "1",
-      PATH: process.env.PATH ?? "",
-    };
+    const env = testGitEnv();
     const identity = [
       "-c",
       "user.name=ropes",

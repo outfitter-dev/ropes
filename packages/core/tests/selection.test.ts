@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { rm, symlink } from "node:fs/promises";
 import path from "node:path";
 
+import { testGitEnv } from "./git-env.ts";
 import { BASE, planPaths, withRepo } from "./repo-bench.ts";
 
 test("a directory brings in only what the config includes, and a named file is always shown", async () => {
@@ -78,7 +79,7 @@ test("outside a repository exits 2", async () => {
 
 const git = async (cwd: string, ...args: string[]): Promise<void> => {
   const child = Bun.spawn(["git", "-C", cwd, ...args], {
-    env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" },
+    env: testGitEnv(),
     stderr: "ignore",
     stdout: "ignore",
   });

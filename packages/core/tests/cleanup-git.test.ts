@@ -6,6 +6,7 @@ import path from "node:path";
 import { gitText, treeEntries } from "../src/commands/cleanup/git.ts";
 import { materialize } from "../src/commands/cleanup/materialize.ts";
 import { fixtureGit, withFixture } from "./acceptance-repo.ts";
+import { testGitEnv } from "./git-env.ts";
 
 test("immutable cleanup reads reject unsupported path encodings and aliases", async () => {
   await withFixture(async ({ main }) => {
@@ -26,9 +27,7 @@ test("immutable cleanup reads reject unsupported path encodings and aliases", as
     await fixtureGit(main.root, "rm", "back\\slash.txt");
     const blob = await gitText(main.root, "rev-parse", "HEAD:README.md");
     const child = Bun.spawn(["git", "-C", main.root, "mktree", "-z"], {
-      env: Object.fromEntries(
-        Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))
-      ),
+      env: testGitEnv(),
       stderr: "pipe",
       stdin: "pipe",
       stdout: "pipe",

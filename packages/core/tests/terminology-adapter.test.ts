@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { adaptersFor } from "../src/adapters/registry.ts";
 import { runCheck } from "../src/commands/check.ts";
+import { TEST_GIT_IDENTITY, testGitEnv } from "./git-env.ts";
 
 const initRepo = async (
   files: Readonly<Record<string, string | Uint8Array>>,
@@ -21,13 +22,7 @@ const initRepo = async (
     );
     const git = (args: readonly string[]) =>
       Bun.spawnSync(["git", "-C", root, ...args], {
-        env: {
-          GIT_AUTHOR_EMAIL: "test@example.com",
-          GIT_AUTHOR_NAME: "Test",
-          GIT_COMMITTER_EMAIL: "test@example.com",
-          GIT_COMMITTER_NAME: "Test",
-          PATH: process.env.PATH,
-        },
+        env: testGitEnv(TEST_GIT_IDENTITY),
       });
     git(["init", "--quiet"]);
     git(["add", "."]);

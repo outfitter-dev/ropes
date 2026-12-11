@@ -6,6 +6,7 @@ import path from "node:path";
 import { diffPair } from "../src/adapters/ast-grep/codemod-diff.ts";
 import { createAstCodemodEngine } from "../src/adapters/ast-grep/codemod.ts";
 import { runCodemod } from "../src/commands/codemod.ts";
+import { TEST_GIT_IDENTITY, testGitEnv } from "./git-env.ts";
 
 const hasAstGrep = Bun.which("ast-grep") !== null;
 
@@ -32,13 +33,7 @@ const initRepo = async (
     );
     const git = (args: readonly string[]) =>
       Bun.spawnSync(["git", "-C", root, ...args], {
-        env: {
-          GIT_AUTHOR_EMAIL: "test@example.com",
-          GIT_AUTHOR_NAME: "Test",
-          GIT_COMMITTER_EMAIL: "test@example.com",
-          GIT_COMMITTER_NAME: "Test",
-          PATH: process.env.PATH,
-        },
+        env: testGitEnv(TEST_GIT_IDENTITY),
       });
     git(["init", "--quiet"]);
     git(["add", "."]);

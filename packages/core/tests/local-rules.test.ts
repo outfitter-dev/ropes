@@ -10,6 +10,7 @@ import type { Provenance } from "../src/contracts/plan.ts";
 import { resolvePlan } from "../src/policy/resolve.ts";
 import { localRulesBlock } from "../src/render/rules.ts";
 import { describeFake } from "./fake-adapter.ts";
+import { testGitEnv } from "./git-env.ts";
 
 const CLI = new URL("../../cli/src/cli.ts", import.meta.url).pathname;
 const ENGINE = "ast-grep";
@@ -101,13 +102,7 @@ test("explain lists local folders apart from the shipped packs", () => {
 });
 
 // A hook's `GIT_DIR` or a developer's Git config must not reach a fixture.
-const ENV = {
-  ...Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))
-  ),
-  GIT_CONFIG_GLOBAL: "/dev/null",
-  GIT_CONFIG_NOSYSTEM: "1",
-};
+const ENV = testGitEnv();
 
 let root = "";
 beforeEach(async () => {
