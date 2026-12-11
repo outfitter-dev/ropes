@@ -14,14 +14,31 @@ const commands = [
   ["pinact", "run", "--fix=false", "--no-api"],
 ];
 
-for (const command of commands) {
-  const child = spawn(command, {
-    stderr: "inherit",
-    stdout: "inherit",
-  });
-  // eslint-disable-next-line no-await-in-loop -- a failed check stops the gate
-  const exitCode = await child.exited;
-  if (exitCode !== 0) {
-    process.exit(exitCode);
+const results = await Promise.all(
+  commands.map(async (command) => {
+    const child = spawn(command, {
+      stderr: "pipe",
+      stdout: "pipe",
+    });
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(child.stdout).bytes(),
+      new Response(child.stderr).bytes(),
+      child.exited,
+    ]);
+    return { exitCode, stderr, stdout };
+  })
+);
+
+for (const result of results) {
+  if (result.stdout.length > 0) {
+    process.stdout.write(result.stdout);
   }
+  if (result.stderr.length > 0) {
+    process.stderr.write(result.stderr);
+  }
+}
+
+const failed = results.find((result) => result.exitCode !== 0);
+if (failed !== undefined) {
+  process.exit(failed.exitCode);
 }
