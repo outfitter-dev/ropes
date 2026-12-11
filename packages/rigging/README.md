@@ -4,7 +4,7 @@ The goal of using Rigging is to need it less. Use the inspection to find where a
 
 Rigging reads repository files to inspect ast-grep rule examples and messages, Oxlint plugin registrations and RuleTester case declarations, expected diagnostic message IDs, and native suppression reasons. It requires Bun 1.4.4 or newer. It ships ESM TypeScript source and provides the `rigging` executable and the `@ropes/rigging` import.
 
-This checkout prepares `@ropes/rigging@0.2.0` for `latest` (adding `inspectFiles`, suppression clustering, and sharpened `source-text-test` detection for `@ropes/core@0.3.0` / `@ropes/cli@0.3.0`, plus standalone `--audit-brief` and `--audit-brief-md` support). Published npm `latest` remains `0.1.0` until the candidate archive is approved and published. Add the exact pin and commit the dependency pin and lockfile.
+`@ropes/rigging@0.2.0` is published on npm under `latest` (with `inspectFiles`, suppression clustering, sharpened `source-text-test` detection for `@ropes/core` / `@ropes/cli`, and standalone `--audit-brief` and `--audit-brief-md` support). Add the exact pin and commit the dependency pin and lockfile.
 
 ```sh
 bun add --dev --exact @ropes/rigging@0.2.0

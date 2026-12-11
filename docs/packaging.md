@@ -29,7 +29,7 @@ BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 ./node_modules/.bin/rope check README.md --j
 
 The `latest` tag always selects a stable version without a prerelease suffix. The `canary` tag selects an immutable version ending in `-canary.N`. The core and CLI form a matched version and channel pair. Rigging follows the same channel policy on its independent release schedule. The channel history began with `0.1.0-pilot.0` under `pilot` and `0.1.0-canary.0` under `canary`. Verify live tags and obtain approval of the exact candidate archives before publication. Keep published versions immutable.
 
-`@ropes/core@0.3.0` and `@ropes/cli@0.3.0` are published on npm under `latest` through the paired release workflow below. This checkout prepares `@ropes/rigging@0.2.0` for `latest` on its independent release schedule (published npm `latest` remains `0.1.0` until the retained candidate archive is approved and published). [Rigging's independent packed gate](../packages/rigging/README.md#distribution-candidate) retains its own archive and source record.
+This checkout prepares `@ropes/core@0.3.1` and `@ropes/cli@0.3.1` for `latest` through the paired release workflow below (published npm `latest` remains `0.3.0` until the retained candidate archive is approved and published). `@ropes/rigging@0.2.0` is published on npm under `latest` on its independent release schedule. [Rigging's independent packed gate](../packages/rigging/README.md#distribution-candidate) retains its own archive and source record.
 
 Dispatch the **npm release** workflow on `main` with `prepare` to run the gates and retain the two verified tarballs. Confirm the source commit, version, and channel. The run summary records the SHA-256 of each archive.
 
