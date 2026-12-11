@@ -27,7 +27,7 @@
     },
     "packages/cli": {
       "name": "@ropes/cli",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "bin": {
         "rope": "./src/cli.ts",
       },
@@ -38,7 +38,7 @@
     },
     "packages/core": {
       "name": "@ropes/core",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@taplo/cli": "0.7.0",
         "@types/semver": "7.8.0",
