@@ -158,3 +158,5 @@ The pre-commit hook runs `rope fix` on the files you staged. It stages what it f
 [Rollout guidance](docs/rollout.md) describes adoption checks and preserves the dated pilot inventory.
 
 Tool versions are pinned in `mise.toml`, and [docs/tool-versions.md](docs/tool-versions.md) says how to change one. See AGENTS.md for the working rules.
+
+Same-repository pull requests and merge-queue candidates run on Buildkite (`ropes-check`, hosted `linux-medium`, settings-defined with no secrets) and are judged by the **Forge gate** GitHub App (`forge.outfitter.dev`).
