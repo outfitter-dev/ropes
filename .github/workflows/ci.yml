@@ -1,10 +1,6 @@
 name: CI
 on:
-  merge_group:
-    types: [checks_requested]
   pull_request:
-  push:
-    branches: [main]
 permissions:
   contents: read
 concurrency:
@@ -12,7 +8,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   core:
-    name: Core checks and tests
+    name: Core checks and tests (fork pull requests)
+    # Buildkite ropes-check builds same-repository pull requests and merge queues; forks keep their CI feedback here.
+    if: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -37,7 +35,8 @@ jobs:
         run: rumdl --version && taplo --version
 
   qualification:
-    name: Release and binary qualification
+    name: Release and binary qualification (fork pull requests)
+    if: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -58,7 +57,8 @@ jobs:
         run: bun run test:qualification
 
   packed:
-    name: Packed packages and Rigging candidate
+    name: Packed packages and Rigging candidate (fork pull requests)
+    if: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -79,31 +79,10 @@ jobs:
         run: bun run check:packed
       - name: Check and retain the Rigging candidate
         run: |
-          if [[ "$GITHUB_EVENT_NAME" != "merge_group" ]]; then
-            export RIGGING_PACKED_OUTPUT="$RUNNER_TEMP/rigging-candidate"
-          fi
+          export RIGGING_PACKED_OUTPUT="$RUNNER_TEMP/rigging-candidate"
           bun run check:packed:rigging
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name != 'merge_group'
         with:
           name: rigging-npm-candidate-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/rigging-candidate/
           if-no-files-found: error
-
-  # Required status check context preserved for the main merge queue ruleset.
-  check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    needs: [core, qualification, packed]
-    if: always()
-    steps:
-      - name: Verify all CI jobs succeeded
-        env:
-          CORE_RESULT: ${{ needs.core.result }}
-          QUALIFICATION_RESULT: ${{ needs.qualification.result }}
-          PACKED_RESULT: ${{ needs.packed.result }}
-        run: |
-          if [[ "$CORE_RESULT" != "success" || "$QUALIFICATION_RESULT" != "success" || "$PACKED_RESULT" != "success" ]]; then
-            echo "CI failed: core=$CORE_RESULT qualification=$QUALIFICATION_RESULT packed=$PACKED_RESULT" >&2
-            exit 1
-          fi
