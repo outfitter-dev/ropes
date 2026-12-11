@@ -8,6 +8,7 @@ import { managedAdapter } from "../src/adapters/managed.ts";
 import type { CommandRequest } from "../src/commands/command.ts";
 import { createCommands } from "../src/commands/registry.ts";
 import { InitReportSchema } from "../src/contracts/init.ts";
+import { testGitEnv } from "./git-env.ts";
 
 const KEPT = ".ropes/generated/notes.toml";
 const NEED = "notes.toml";
@@ -125,14 +126,10 @@ test("an old file that ignores hide is still there in the preview's copy", async
   await put(OLD, "{}");
   await put(".gitignore", `${OLD}\n`);
   // A hook's `GIT_DIR` or a developer's Git config must not reach the fixture.
-  const env = {
-    ...Object.fromEntries(
-      Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))
-    ),
-    GIT_CONFIG_GLOBAL: "/dev/null",
-    GIT_CONFIG_NOSYSTEM: "1",
-  };
-  const made = Bun.spawnSync(["git", "init", "-q"], { cwd: root, env });
+  const made = Bun.spawnSync(["git", "init", "-q"], {
+    cwd: root,
+    env: testGitEnv(),
+  });
   expect(made.exitCode).toBe(0);
   expect(await init()).toMatchObject({ files: [OLD], removed: true });
 });

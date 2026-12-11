@@ -1,4 +1,5 @@
 import { gitOwns } from "./files.ts";
+import { gitSafeEnv } from "./git-env.ts";
 
 const ATTRIBUTE = "linguist-generated";
 
@@ -20,7 +21,7 @@ export const generatedAmong = async (
   try {
     const child = Bun.spawn(
       ["git", "-C", root.root, "check-attr", "-z", "--stdin", ATTRIBUTE],
-      { stderr: "ignore", stdin: "pipe", stdout: "pipe" }
+      { env: gitSafeEnv(), stderr: "ignore", stdin: "pipe", stdout: "pipe" }
     );
     await child.stdin.write(files.map((file) => `${file}\0`).join(""));
     await child.stdin.end();

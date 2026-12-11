@@ -3,6 +3,8 @@ import path from "node:path";
 
 import { BASELINE_FILE } from "../contracts/baseline.ts";
 import type { RopesConfig } from "../contracts/config.ts";
+import { gitSafeEnv } from "./git-env.ts";
+import { gitIndexOverrideFor } from "./git-index-env.ts";
 import { protectedWriteAt } from "./protected-config.ts";
 import { outside } from "./relocate.ts";
 
@@ -42,7 +44,9 @@ export const heldFrom = async (
     return new Set();
   }
   try {
+    const indexOverride = await gitIndexOverrideFor(root);
     const child = Bun.spawn(["git", "-C", root, "ls-files", "-t", "-z"], {
+      env: gitSafeEnv(indexOverride),
       stderr: "ignore",
       stdout: "pipe",
     });

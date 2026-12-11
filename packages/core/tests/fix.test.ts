@@ -7,6 +7,7 @@ import type { FileInput } from "../src/adapters/batch.ts";
 import { FixReportSchema } from "../src/contracts/fix.ts";
 import type { FixReport } from "../src/contracts/fix.ts";
 import { FINDINGS, FIXED, PASSED } from "./fake-adapter.ts";
+import { testGitEnv } from "./git-env.ts";
 import { BASE, snapshot, withRepo } from "./repo-bench.ts";
 import type { Tree } from "./repo-bench.ts";
 
@@ -135,7 +136,7 @@ test("a step that does not write is checked, not fixed", async () => {
 test("a dry run previews a named file that git ignores", async () => {
   const tree = { ...TREE, ".gitignore": "notes.md\n", "notes.md": "TODO\n" };
   await withRepo(tree, { fix: rewrite }, async ({ root, run }) => {
-    Bun.spawnSync(["git", "init", "-q"], { cwd: root });
+    Bun.spawnSync(["git", "init", "-q"], { cwd: root, env: testGitEnv() });
     const preview = await run("fix", ["notes.md"], {
       dryRun: true,
       json: true,
@@ -164,7 +165,7 @@ test("a dry run keeps a link inside the root a link, as a real fix sees it", asy
 test("a dry run can read the dependencies installed at the root", async () => {
   const tree = { ...TREE, "node_modules/dep/rule.txt": "DONE" };
   await withRepo(tree, { fix: withDep }, async ({ root, run }) => {
-    Bun.spawnSync(["git", "init", "-q"], { cwd: root });
+    Bun.spawnSync(["git", "init", "-q"], { cwd: root, env: testGitEnv() });
     await Bun.write(path.join(root, ".gitignore"), "node_modules\n");
     const before = await snapshot(root);
     const preview = await run("fix", [], { dryRun: true, json: true });
@@ -177,7 +178,7 @@ test("a dry run can read the dependencies installed at the root", async () => {
 test("a dry run never writes through a link into the dependencies", async () => {
   const tree = { ...TREE, "node_modules/dep/README.md": "TODO dep\n" };
   await withRepo(tree, { fix: rewrite }, async ({ root, run }) => {
-    Bun.spawnSync(["git", "init", "-q"], { cwd: root });
+    Bun.spawnSync(["git", "init", "-q"], { cwd: root, env: testGitEnv() });
     await Bun.write(path.join(root, ".gitignore"), "node_modules\n");
     await symlink(
       "../node_modules/dep/README.md",
@@ -193,7 +194,7 @@ test("a dry run never writes through a link into the dependencies", async () => 
 test("a dry run never writes through a dependency that is itself a link", async () => {
   const tree = { ...TREE, "packages/dep/README.md": "TODO dep\n" };
   await withRepo(tree, { fix: rewrite }, async ({ root, run }) => {
-    Bun.spawnSync(["git", "init", "-q"], { cwd: root });
+    Bun.spawnSync(["git", "init", "-q"], { cwd: root, env: testGitEnv() });
     await Bun.write(path.join(root, ".gitignore"), "node_modules\n");
     await mkdir(path.join(root, "node_modules"));
     await symlink("../packages/dep", path.join(root, "node_modules/dep"));

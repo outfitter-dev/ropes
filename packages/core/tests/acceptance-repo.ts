@@ -1,10 +1,11 @@
 import { test } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
-import { devNull, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { testGitEnv } from "./git-env.ts";
 import { snapshot } from "./repo-bench.ts";
 
 const fixtureUserDirectory = new AsyncLocalStorage<string>();
@@ -52,20 +53,6 @@ export interface Checkout {
   readonly files: () => Promise<Record<string, string>>;
 }
 
-/**
- * A Git hook exports `GIT_DIR` and friends, which would point the fixture's
- * Git commands at the checkout running the tests. They are left out, and
- * Git is told to read no global or system config, so a developer's ignore
- * file, hooks path or init template cannot change what the fixture holds.
- */
-const cleanEnv = (): Record<string, string | undefined> => ({
-  ...Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))
-  ),
-  GIT_CONFIG_GLOBAL: devNull,
-  GIT_CONFIG_NOSYSTEM: "1",
-});
-
 const spawn = async (
   command: readonly string[],
   cwd: string,
@@ -78,7 +65,7 @@ const spawn = async (
     const child = Bun.spawn([...command], {
       cwd,
       env: {
-        ...cleanEnv(),
+        ...testGitEnv(),
         HOME: userDirectory,
         PATH: searchPath ?? process.env.PATH ?? "",
         XDG_CACHE_HOME: path.join(userDirectory, "cache"),

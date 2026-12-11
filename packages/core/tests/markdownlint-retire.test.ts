@@ -14,6 +14,7 @@ import {
 import { createCommands } from "../src/commands/registry.ts";
 import { DoctorReportSchema } from "../src/contracts/doctor.ts";
 import { InitReportSchema } from "../src/contracts/init.ts";
+import { testGitEnv } from "./git-env.ts";
 
 const OLD = ".markdownlint.json";
 const RUNNER = ".markdownlint-cli2.jsonc";
@@ -163,15 +164,8 @@ withEngine(
     await inRoot(files, async (root) => {
       await rm(path.join(root, ".git"), { force: true, recursive: true });
       // A hook's `GIT_DIR` or a developer's Git config must not reach it.
-      const env = {
-        ...Object.fromEntries(
-          Object.entries(process.env).filter(([n]) => !n.startsWith("GIT_"))
-        ),
-        GIT_CONFIG_GLOBAL: "/dev/null",
-        GIT_CONFIG_NOSYSTEM: "1",
-      };
       expect(
-        Bun.spawnSync(["git", "init", "-q"], { cwd: root, env })
+        Bun.spawnSync(["git", "init", "-q"], { cwd: root, env: testGitEnv() })
       ).toMatchObject({ exitCode: 0 });
       const { doctor } = createCommands({ adapters: adaptersFor });
       const request = { cwd: root, fix: true, json: true, paths: [] };

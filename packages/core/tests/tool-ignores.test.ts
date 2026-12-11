@@ -14,6 +14,7 @@ import {
 } from "../src/contracts/wire.ts";
 import { fakeAdapter } from "./fake-adapter.ts";
 import type { FakeAdapter } from "./fake-adapter.ts";
+import { runTestGit } from "./git-env.ts";
 
 const FORMAT_ON = "pilot = 0\n[format]\nenabled = true\n";
 
@@ -170,7 +171,7 @@ test("doctor does not ask a tool, which would load its config", async () => {
 });
 
 test("a kept file git ignores is asked about once it is there", async () => {
-  await Bun.$`git init -q`.cwd(root).quiet();
+  await runTestGit(root, "init", "-q");
   await Bun.write(path.join(root, ".gitignore"), "gen/\n");
   const owns = { descriptor: { owns: ["gen/kept.ts"] } };
   const before = formatter(without("gen/kept.ts"), owns);
@@ -187,7 +188,7 @@ test("a kept file git ignores is asked about once it is there", async () => {
 });
 
 test("a linked file is not asked about, so its step stays planned", async () => {
-  await Bun.$`git init -q`.cwd(root).quiet();
+  await runTestGit(root, "init", "-q");
   await symlink("src/a.ts", path.join(root, "link.ts"));
   const { adapter, asked } = formatter(without("link.ts"));
   const explained = await run("explain", [adapter]);

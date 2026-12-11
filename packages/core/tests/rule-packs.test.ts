@@ -16,6 +16,7 @@ import { unknownOff, unknownPacks } from "../src/policy/packs.ts";
 import { resolvePlan } from "../src/policy/resolve.ts";
 import { rulesBlock } from "../src/render/rules.ts";
 import { describeFake } from "./fake-adapter.ts";
+import { testGitEnv } from "./git-env.ts";
 
 const CLI = new URL("../../cli/src/cli.ts", import.meta.url).pathname;
 const RULES = path.join(import.meta.dir, "..", "rules");
@@ -182,13 +183,7 @@ test("every shipped rule sits in a pack that has a manifest", async () => {
 });
 
 // A hook's `GIT_DIR` or a developer's Git config must not reach a fixture.
-const ENV = {
-  ...Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))
-  ),
-  GIT_CONFIG_GLOBAL: "/dev/null",
-  GIT_CONFIG_NOSYSTEM: "1",
-};
+const ENV = testGitEnv();
 
 const explain = async (root: string, ...paths: readonly string[]) => {
   const child = Bun.spawn(["bun", CLI, "explain", ...paths], {

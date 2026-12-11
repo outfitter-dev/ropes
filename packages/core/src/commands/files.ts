@@ -1,12 +1,20 @@
 import { readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 
+import { gitSafeEnv } from "./git-env.ts";
+import { gitIndexOverrideFor } from "./git-index-env.ts";
+
 const SKIPPED_DIRS = new Set([".git", ".jj", "node_modules"]);
 
-const git = async (cwd: string, args: readonly string[]) => {
+const git = async (
+  cwd: string,
+  args: readonly string[],
+  overrides?: Readonly<Record<string, string | undefined>>
+) => {
   // Literal pathspecs: a directory named `*` means itself, not a
   // pattern that also matches its neighbours.
   const child = Bun.spawn(["git", "--literal-pathspecs", "-C", cwd, ...args], {
+    env: gitSafeEnv(overrides),
     stderr: "ignore",
     stdout: "pipe",
   });
@@ -54,19 +62,24 @@ const fromGit = async (
     if (!(await gitOwns(root, vcsRoot))) {
       return null;
     }
+    const indexOverride = await gitIndexOverrideFor(root);
     const scope = ["--", dir === "" ? "." : dir];
     const [present, deleted] = await Promise.all([
-      git(root, [
-        "ls-files",
-        "-z",
-        "--cached",
-        "--others",
-        "--exclude-standard",
-        "--exclude=node_modules/",
-        "--deduplicate",
-        ...scope,
-      ]),
-      git(root, ["ls-files", "-z", "--deleted", ...scope]),
+      git(
+        root,
+        [
+          "ls-files",
+          "-z",
+          "--cached",
+          "--others",
+          "--exclude-standard",
+          "--exclude=node_modules/",
+          "--deduplicate",
+          ...scope,
+        ],
+        indexOverride
+      ),
+      git(root, ["ls-files", "-z", "--deleted", ...scope], indexOverride),
     ]);
     if (present === null || deleted === null) {
       return null;

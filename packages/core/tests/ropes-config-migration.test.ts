@@ -4,23 +4,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { check, doctor, exitCodeOf, explain } from "../src/index.ts";
-
-const runGit = async (cwd: string, ...args: string[]) => {
-  const proc = Bun.spawn(["git", "-C", cwd, ...args], {
-    env: {
-      ...process.env,
-      GIT_AUTHOR_EMAIL: "test@example.com",
-      GIT_AUTHOR_NAME: "Test",
-      GIT_COMMITTER_EMAIL: "test@example.com",
-      GIT_COMMITTER_NAME: "Test",
-    },
-    stderr: "pipe",
-    stdout: "pipe",
-  });
-  if ((await proc.exited) !== 0) {
-    throw new Error(`git ${args.join(" ")} failed`);
-  }
-};
+import { runTestGit } from "./git-env.ts";
 
 const makeRepo = async (files: Record<string, string>): Promise<string> => {
   const root = await mkdtemp(path.join(os.tmpdir(), "ropes-config-mig-"));
@@ -31,9 +15,9 @@ const makeRepo = async (files: Record<string, string>): Promise<string> => {
       await Bun.write(full, content);
     })
   );
-  await runGit(root, "init", "-b", "main");
-  await runGit(root, "add", ".");
-  await runGit(root, "commit", "-m", "initial");
+  await runTestGit(root, "init", "-b", "main");
+  await runTestGit(root, "add", ".");
+  await runTestGit(root, "commit", "-m", "initial");
   return root;
 };
 

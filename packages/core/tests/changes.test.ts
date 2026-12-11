@@ -6,6 +6,7 @@ import path from "node:path";
 import { check, explain, fix, parsePlan, parseResult } from "../src/index.ts";
 import { renderHuman } from "../src/render/human.ts";
 import { renderJson, renderPlanJson } from "../src/render/json.ts";
+import { runTestGit } from "./git-env.ts";
 
 const CLI_ENTRY = path.resolve(import.meta.dir, "../../cli/src/cli.ts");
 
@@ -24,35 +25,12 @@ const runCli = async (args: readonly string[], cwd: string) => {
   return { exitCode, stderr, stdout };
 };
 
-const runGit = async (cwd: string, ...args: string[]) => {
-  const proc = Bun.spawn(["git", "-C", cwd, ...args], {
-    env: {
-      ...process.env,
-      GIT_AUTHOR_EMAIL: "test@example.com",
-      GIT_AUTHOR_NAME: "Test",
-      GIT_COMMITTER_EMAIL: "test@example.com",
-      GIT_COMMITTER_NAME: "Test",
-    },
-    stderr: "pipe",
-    stdout: "pipe",
-  });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  if (code !== 0) {
-    throw new Error(`git ${args.join(" ")} failed (${code}): ${stderr}`);
-  }
-  return stdout.trim();
-};
-
 const makeGitRepo = async (
   files: Record<string, string>,
   branch = "main"
 ): Promise<string> => {
   const root = await mkdtemp(path.join(os.tmpdir(), "ropes-changes-"));
-  await runGit(root, "init", "-b", branch);
+  await runTestGit(root, "init", "-b", branch);
   await Promise.all(
     Object.entries(files).map(async ([rel, content]) => {
       const full = path.join(root, rel);
@@ -60,8 +38,8 @@ const makeGitRepo = async (
       await Bun.write(full, content);
     })
   );
-  await runGit(root, "add", ".");
-  await runGit(root, "commit", "-m", "initial");
+  await runTestGit(root, "add", ".");
+  await runTestGit(root, "commit", "-m", "initial");
   return root;
 };
 
@@ -218,7 +196,7 @@ test("delete-only diff records deletion and expands program-scope adapter to cat
 test("renames and untracked files are captured accurately", async () => {
   const root = await makeGitRepo(BASE_REPO);
   try {
-    await runGit(root, "mv", "src/lib.ts", "src/helper.ts");
+    await runTestGit(root, "mv", "src/lib.ts", "src/helper.ts");
     await Bun.write(
       path.join(root, "src/untracked.ts"),
       "export const x = 1;\n"
@@ -272,7 +250,7 @@ preset = false
   });
   try {
     await Bun.write(path.join(root, "notes.md"), "# Staged clean\n");
-    await runGit(root, "add", "notes.md");
+    await runTestGit(root, "add", "notes.md");
     // Now dirty worktree with a markdown formatting error (split index vs worktree)
     await Bun.write(path.join(root, "notes.md"), "# Worktree trailing   \n");
     const indexBefore = await readFile(path.join(root, ".git/index"));
@@ -307,10 +285,10 @@ preset = false
 test("pr selector works on branch and detached HEAD, and fails clearly when base is missing", async () => {
   const root = await makeGitRepo(BASE_REPO, "main");
   try {
-    await runGit(root, "checkout", "-b", "feat/demo");
+    await runTestGit(root, "checkout", "-b", "feat/demo");
     await Bun.write(path.join(root, "README.md"), "# Updated\n");
-    await runGit(root, "add", "README.md");
-    await runGit(root, "commit", "-m", "update readme");
+    await runTestGit(root, "add", "README.md");
+    await runTestGit(root, "commit", "-m", "update readme");
 
     const onBranch = await explain({ changes: "pr", cwd: root, paths: [] });
     expect(onBranch.ok).toBe(true);
@@ -321,7 +299,7 @@ test("pr selector works on branch and detached HEAD, and fails clearly when base
     }
 
     // Detached HEAD still resolves against main
-    await runGit(root, "checkout", "--detach", "HEAD");
+    await runTestGit(root, "checkout", "--detach", "HEAD");
     const detached = await explain({ changes: "pr", cwd: root, paths: [] });
     expect(detached.ok).toBe(true);
     if (detached.ok && detached.value.plan.selection.kind === "changes") {

@@ -2,6 +2,7 @@ import { devNull } from "node:os";
 import path from "node:path";
 
 import { CommitSchema } from "../../contracts/cleanup.ts";
+import { gitReadOnlyEnv } from "../git-env.ts";
 
 export const spawnGit = (
   cwd: string,
@@ -20,16 +21,7 @@ export const spawnGit = (
       ...args,
     ],
     {
-      env: {
-        ...Object.fromEntries(
-          Object.entries(process.env).filter(
-            ([name]) => !name.startsWith("GIT_")
-          )
-        ),
-        GIT_ATTR_NOSYSTEM: "1",
-        GIT_CONFIG_GLOBAL: devNull,
-        GIT_CONFIG_NOSYSTEM: "1",
-      },
+      env: gitReadOnlyEnv({ GIT_ATTR_NOSYSTEM: "1" }),
       stderr: "pipe",
       stdin: stdin === undefined ? "ignore" : new Blob([stdin]),
       stdout: "pipe",
