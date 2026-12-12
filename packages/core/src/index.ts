@@ -30,6 +30,9 @@ import { runTrace } from "./commands/trace.ts";
 import type { CleanupRequest } from "./contracts/cleanup.ts";
 import type { CodemodRequest } from "./contracts/codemod.ts";
 
+export { inventory, inventoryExitCode } from "./commands/inventory.ts";
+export { InventoryReportSchema } from "./contracts/inventory.ts";
+export type { InventoryReport } from "./contracts/inventory.ts";
 export { tracePackageScript } from "./commands/script-trace.ts";
 export type { ScriptStep } from "./commands/script-trace.ts";
 export type { FixRequest, Operation, ReadRequest } from "./commands/command.ts";

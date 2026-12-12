@@ -192,6 +192,27 @@ For adapters that cannot independently list their files, including rumdl and the
 
 ## Trace a Bun script before choosing gates
 
+Run from the directory containing the root `package.json`. No Ropes configuration is required.
+
+```sh
+rope inventory
+rope inventory quality --json
+rope schema inventory
+```
+
+The first command traces `check`. The second selects `quality`. Supply one literal script name without paths or forwarded arguments. Inventory reads a regular manifest as JSON, follows no package.json symlink, and never runs scripts, wrappers or tools. It does not descend into workspaces.
+
+Read the steps in order. Each keeps the script chain and command, including flags and paths. The versioned JSON report has `schemaVersion`, `script` and `steps`. Each step adds an `action` to the trace below.
+
+| Action | What to do |
+| --- | --- |
+| `compare` | Compare a candidate such as `oxlint --no-ignore src`, `oxfmt --check .` or `bun check --no-script`. Verify the original scope and options independently. |
+| `keep` | Retain external operations such as `bun test` and `skillset check`. |
+| `existing` | Inspect an existing `rope check` invocation for its actual scope. |
+| `review` | Resolve unknown commands, wrappers, shell logic and trace gaps manually. A wrapper may prepare files or preserve a scanner's exit code. |
+
+Exit 0 means the declarations were listed, including opaque commands. Missing definitions, cycles, invalid nested definitions and trace limits leave the report on stdout and exit 2. Invalid arguments, unreadable or malformed manifests and invalid root definitions exit 2 with a diagnostic on stderr. No action establishes coverage or supplies options to `rope compare`.
+
 Pass parsed package.json data to `tracePackageScript` from `@ropes/core`. It defaults to the `check` script. It reads no files and executes no commands.
 
 ```ts

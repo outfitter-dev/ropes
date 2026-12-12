@@ -35,6 +35,7 @@ import { showExplanation } from "./explain.ts";
 import { HELP, version } from "./help.ts";
 import { initialize } from "./initialize.ts";
 import { inspectCommand } from "./inspect.ts";
+import { inventoryCommand } from "./inventory.ts";
 import { fail, print, runWithJq } from "./output.ts";
 import { policy } from "./policy.ts";
 import { presetCommand } from "./preset.ts";
@@ -144,6 +145,9 @@ const dispatch = async (
     }
     case "init": {
       return await initialize(request, values, json);
+    }
+    case "inventory": {
+      return await inventoryCommand(request.cwd, paths, json);
     }
     case "inspect": {
       return await inspectCommand({

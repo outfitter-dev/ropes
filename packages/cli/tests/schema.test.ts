@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { FixReportSchema } from "../../core/src/contracts/fix.ts";
+import { InventoryReportSchema } from "../../core/src/contracts/inventory.ts";
 import { PresetReportSchema } from "../../core/src/contracts/preset.ts";
 import { RelocateReportSchema } from "../../core/src/contracts/relocate.ts";
 import {
@@ -41,6 +42,7 @@ test("rope lists public schemas and describes real versioned output", async () =
         "failure",
         "fix",
         "init",
+        "inventory",
         "policy impact",
         "preset",
         "preset add",
@@ -70,6 +72,7 @@ test("rope lists public schemas and describes real versioned output", async () =
     }
 
     const publicSchemas = {
+      inventory: InventoryReportSchema,
       preset: PresetReportSchema,
       "preset add": FixReportSchema,
       "preset adopt": RelocateReportSchema,

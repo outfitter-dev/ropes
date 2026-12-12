@@ -1,22 +1,13 @@
-/** A declared operation, never evidence that a gate ran or covered a file. */
-export interface ScriptStep {
-  readonly chain: readonly string[];
-  readonly command: string;
-  readonly status:
-    | "command"
-    | "opaque"
-    | "missing"
-    | "cycle"
-    | "limit"
-    | "invalid";
-}
+import type { ScriptStep } from "../contracts/inventory.ts";
+
+export type { ScriptStep } from "../contracts/inventory.ts";
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 // Reject shell syntax before splitting. A quoted && must never create a new gate.
 const literal = /^[\w@./: =+-]+$/u;
-const reference = /^bun +run +(?<name>[\w@][\w@:.-]*)$/u;
+const reference = /^bun +run +(?<name>[\w@][\w@:.+-]*)$/u;
 const maxSteps = 256;
 const maxDepth = 32;
 
