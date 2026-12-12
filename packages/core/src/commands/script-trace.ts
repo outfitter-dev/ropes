@@ -89,7 +89,7 @@ export const tracePackageScript = (
           emit(
             chain,
             command,
-            /^bun +run(?: |$)/u.test(command) ? "opaque" : "command"
+            /^bun +(?:run(?: |$)|-)/u.test(command) ? "opaque" : "command"
           );
         } else {
           visit(child, chain, true);

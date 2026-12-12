@@ -99,6 +99,10 @@ test("keeps unsupported shell and forwarded invocation arguments opaque", () => 
     "test -d node_modules || ./scripts/bootstrap.sh",
     "bun run lint --fix",
     "bun run --cwd apps/showcase typecheck",
+    "bun --cwd apps/showcase run typecheck",
+    "bun --filter=web lint",
+    "bun --workspaces run lint",
+    "bun -F web lint",
     "echo $(bun run lint)",
     "bun test | tee report.txt",
     "bun test\nbun test",
@@ -148,4 +152,15 @@ test("bounds chain depth and repeated expansion with a visible limit", () => {
   const steps = tracePackageScript({ scripts: { check, lint: "oxlint ." } });
   expect(steps).toHaveLength(257);
   expect(steps.at(-1)?.status).toBe("limit");
+});
+
+test("keeps a filtered workspace call opaque beside an ordinary command", () => {
+  const scripts = {
+    check: "bun --filter web lint && bun test",
+    lint: "oxlint .",
+  };
+  expect(tracePackageScript({ scripts })).toEqual([
+    { chain: ["check"], command: "bun --filter web lint", status: "opaque" },
+    { chain: ["check"], command: "bun test", status: "command" },
+  ]);
 });
