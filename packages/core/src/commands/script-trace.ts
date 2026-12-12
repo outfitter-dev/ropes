@@ -8,20 +8,26 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 // Reject shell syntax before splitting. A quoted && must never create a new gate.
 const literal = /^[\w@./: =+-]+$/u;
 const reference = /^bun +run +(?<name>[\w@][\w@:.+-]*)$/u;
-const maxSteps = 256;
+export const maxSteps = 256;
 const maxDepth = 32;
 
-/** Trace literal Bun script references in JSON data, without resolving executables. */
-export const tracePackageScript = (
+export const traceManifest = (
   manifest: unknown,
-  name = "check"
+  name: string,
+  directory: string,
+  callers: readonly string[]
 ): readonly ScriptStep[] => {
+  const label = (key: string) => (directory ? `${directory}/${key}` : key);
   if (!isObject(manifest)) {
-    return [{ chain: [name], command: "", status: "invalid" }];
+    return [
+      { chain: [...callers, label(name)], command: "", status: "invalid" },
+    ];
   }
   const scripts = Object.hasOwn(manifest, "scripts") ? manifest.scripts : {};
   if (!isObject(scripts)) {
-    return [{ chain: [name], command: "", status: "invalid" }];
+    return [
+      { chain: [...callers, label(name)], command: "", status: "invalid" },
+    ];
   }
 
   const result: ScriptStep[] = [];
@@ -45,8 +51,8 @@ export const tracePackageScript = (
     if (stopped) {
       return;
     }
-    const chain = [...parents, key];
-    if (parents.includes(key)) {
+    const chain = [...parents, label(key)];
+    if (parents.includes(label(key))) {
       emit(chain, "", "cycle");
       return;
     }
@@ -91,6 +97,12 @@ export const tracePackageScript = (
       visit(`post${key}`, chain, false);
     }
   };
-  visit(name, [], true);
+  visit(name, callers, true);
   return result;
 };
+
+/** Trace literal Bun script references in JSON data, without resolving executables. */
+export const tracePackageScript = (
+  manifest: unknown,
+  name = "check"
+): readonly ScriptStep[] => traceManifest(manifest, name, "", []);

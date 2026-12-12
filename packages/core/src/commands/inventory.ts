@@ -1,12 +1,11 @@
-import { lstat, readFile } from "node:fs/promises";
-import path from "node:path";
-
 import { comparisonCandidate } from "../adapters/registry.ts";
 import type { InventoryReport } from "../contracts/inventory.ts";
-import { SCHEMA_VERSION } from "../contracts/plan.ts";
+import { INVENTORY_VERSION } from "../contracts/inventory.ts";
 import { EXIT_CODE } from "../contracts/result.ts";
 import type { Operation } from "./command.ts";
-import { tracePackageScript } from "./script-trace.ts";
+import { inventoryFile } from "./inventory-files.ts";
+import { obligationsFor } from "./inventory-obligations.ts";
+import { maxSteps, traceManifest } from "./script-trace.ts";
 import type { ScriptStep } from "./script-trace.ts";
 
 const actionFor = (
@@ -31,40 +30,86 @@ const actionFor = (
   return "review";
 };
 
-/** Read only the selected root manifest. A declaration never supplies comparison evidence. */
+const workspace =
+  /^bun +(?:run +--cwd(?: +|=)(?<after>[\w@./+-]+)|--cwd(?: +|=)(?<before>[\w@./+-]+) +run) +(?<script>[\w@][\w@:.+-]*)$/u;
+
+const parsedManifest = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+};
+
+/** Follow explicit directories only. A declaration never supplies comparison evidence. */
 export const inventory = async (
   cwd: string,
   script = "check"
 ): Promise<Operation<InventoryReport>> => {
-  const file = path.join(cwd, "package.json");
-  let manifest: unknown;
-  try {
-    const entry = await lstat(file);
-    if (!entry.isFile()) {
-      return { error: "Expected a regular package.json file.", ok: false };
-    }
-    manifest = JSON.parse(await readFile(file, "utf-8"));
-  } catch {
-    return {
-      error:
-        "Cannot read package.json. Run inventory in a directory with a valid JSON manifest.",
-      ok: false,
-    };
+  const file = await inventoryFile(cwd, "", "package.json");
+  if (!file) {
+    return { error: "Cannot read a regular package.json file.", ok: false };
   }
-  const trace = tracePackageScript(manifest, script);
+  const trace = traceManifest(parsedManifest(file.text), script, "", []);
   if (trace[0]?.status === "invalid" && trace[0].chain.length === 1) {
     return {
       error: `Invalid package.json. Expected a scripts object with a nonempty string for "${script}".`,
       ok: false,
     };
   }
+
+  const steps: InventoryReport["steps"][number][] = [];
+  const expand = async (
+    directory: string,
+    entries: readonly ScriptStep[]
+  ): Promise<void> => {
+    for (const step of entries) {
+      if (steps.length >= maxSteps) {
+        if (steps.length === maxSteps) {
+          steps.push({
+            action: "review",
+            chain: step.chain,
+            command: "",
+            status: "limit",
+          });
+        }
+        return;
+      }
+      const call =
+        step.status === "opaque"
+          ? workspace.exec(step.command)?.groups
+          : undefined;
+      const target = call?.after ?? call?.before;
+      if (target !== undefined && call?.script !== undefined) {
+        // Read only children reached before the shared step limit.
+        const child = await inventoryFile(
+          cwd,
+          directory,
+          `${target}/package.json`
+        );
+        if (!child) {
+          steps.push({ ...step, action: "review", status: "invalid" });
+          continue;
+        }
+        const nested = traceManifest(
+          parsedManifest(child.text),
+          call.script,
+          child.directory,
+          step.chain
+        );
+        // Finish the nested script before the next caller command.
+        await expand(child.directory, nested);
+      } else {
+        // Wrapper reads must also stop at the shared step limit.
+        const hints = await obligationsFor(cwd, directory, step);
+        steps.push({ ...step, ...hints, action: actionFor(step) });
+      }
+    }
+  };
+  await expand("", trace);
   return {
     ok: true,
-    value: {
-      schemaVersion: SCHEMA_VERSION,
-      script,
-      steps: trace.map((step) => ({ ...step, action: actionFor(step) })),
-    },
+    value: { schemaVersion: INVENTORY_VERSION, script, steps },
   };
 };
 

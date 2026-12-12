@@ -23,7 +23,7 @@ test("Climb inventory keeps the declared order and separates obligations", async
     const result = await main.rope(["inventory", "--json"]);
     expect(result.exitCode).toBe(0);
     expect(InventoryReportSchema.parse(json(result))).toEqual({
-      schemaVersion: 8,
+      schemaVersion: 9,
       script: "check",
       steps: [
         {
@@ -121,7 +121,7 @@ test("opaque calls cannot borrow a lint candidate or execute shell substitutions
   await withFixture(async ({ main }) => {
     const scripts = {
       check:
-        "bun run lint --fix && bun --cwd packages/app run lint && bun run shell && bun run lint",
+        "bun run lint --fix && bun --cwd packages/app run lint --fix && bun run shell && bun run lint",
       lint: "oxlint --deny-warnings --no-ignore src tests",
       shell: 'echo "$(touch executed) && bun run lint"',
     };
@@ -136,7 +136,7 @@ test("opaque calls cannot borrow a lint candidate or execute shell substitutions
         { action: "review", command: "bun run lint --fix", status: "opaque" },
         {
           action: "review",
-          command: "bun --cwd packages/app run lint",
+          command: "bun --cwd packages/app run lint --fix",
           status: "opaque",
         },
         { action: "review", command: scripts.shell, status: "opaque" },

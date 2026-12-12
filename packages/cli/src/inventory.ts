@@ -30,9 +30,14 @@ export const inventoryCommand = async (
       ? JSON.stringify(ran.value, null, 2)
       : [
           `package.json · ${script} · declarations only, no coverage established`,
-          ...steps.map(
-            ({ action, chain, command, status }, index) =>
-              `${index + 1}. ${chain.join(" > ")} [${labels[action]} · ${status}] ${JSON.stringify(command)}`
+          ...steps.flatMap(
+            ({ action, chain, command, obligations, status }, index) => [
+              `${index + 1}. ${chain.join(" > ")} [${labels[action]} · ${status}] ${JSON.stringify(command)}`,
+              ...(obligations ?? []).map(
+                ({ kind, line, source }) =>
+                  `   ${kind} (${source}${line === undefined ? "" : `:${line}`})`
+              ),
+            ]
           ),
         ].join("\n")
   );
