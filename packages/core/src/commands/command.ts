@@ -11,6 +11,8 @@ export interface ReadRequest {
   readonly at?: string;
   /** Git diff selector (`uncommitted`, `staged`, `pr`, or `<rev-range>`). */
   readonly changes?: string;
+  /** Require selected files to match staged blobs before planning. */
+  readonly requireStaged?: boolean;
   readonly cwd: string;
   readonly paths: readonly string[];
   /** Enable Rigging deterministic check-placement and suppression checks for this run. */

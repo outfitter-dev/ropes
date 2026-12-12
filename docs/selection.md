@@ -75,3 +75,9 @@ The tool gives the answer, so Ropes cannot name the line that decided it. Ask th
 ## When nothing is selected
 
 A selection that ends up with no files is clean and exits 0. The output says that nothing ran.
+
+## Staged files
+
+`rope check --changes=staged` selects paths from the index and reads working files. Add `--require-staged` to stop with exit 2 when a staged file is missing, unsupported or differs from its staged blob. A staged deletion has no content to check. The same guard works with `explain` and `fix`, including individual files as in `rope fix --require-staged -- notes.md`. Each named file must have a staged change.
+
+This preflight compares literal bytes, so a Git filter that changes line endings can cause a refusal. It checks selected regular files before planning. Other inputs such as tool configs and imported modules still come from the working tree. Avoid concurrent edits during the hook. Ropes leaves the index alone. This repository's pre-commit hook checks the files Lefthook presents without fixing or restaging them.

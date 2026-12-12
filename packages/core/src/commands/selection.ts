@@ -6,6 +6,7 @@ import type { RepoRoot } from "../contracts/root.ts";
 import { affectedProgramAdapters, selectChanges } from "./changes.ts";
 import type { Operation, ReadRequest } from "./command.ts";
 import { filesUnder } from "./files.ts";
+import { stagedProblem } from "./require-staged.ts";
 import { select } from "./select.ts";
 
 export interface GatheredSelection {
@@ -31,6 +32,19 @@ export const gatherSelection = async (
         error: "--changes cannot be combined with explicit paths.",
         ok: false,
       };
+    }
+    if (request.requireStaged === true) {
+      if (request.changes !== "staged") {
+        return {
+          error:
+            "--require-staged expects --changes=staged or individual files.",
+          ok: false,
+        };
+      }
+      const error = await stagedProblem(root);
+      if (error !== undefined) {
+        return { error, ok: false };
+      }
     }
     const diff = await selectChanges(root, request.changes);
     if (!diff.ok) {
@@ -63,6 +77,31 @@ export const gatherSelection = async (
     return { error: selected.error, ok: false };
   }
   const { found: walked, named, selection } = selected.value;
+  if (request.requireStaged === true) {
+    if (named.length === 0 || named.length !== request.paths.length) {
+      return {
+        error: "--require-staged expects individual files or --changes=staged.",
+        ok: false,
+      };
+    }
+    // Ordinary selection follows links. A staged guard must verify the
+    // exact index entry named by the caller, even if its target is staged.
+    const alias = request.paths.find(
+      (file, i) =>
+        path.resolve(root.root, root.startedIn, file) !==
+        path.resolve(root.root, named[i] ?? "")
+    );
+    if (alias !== undefined) {
+      return {
+        error: `Cannot verify staged file through a link: ${alias}`,
+        ok: false,
+      };
+    }
+    const error = await stagedProblem(root, named);
+    if (error !== undefined) {
+      return { error, ok: false };
+    }
+  }
   const kept = selection.kind === "workspace" ? owned : [];
   const everything = selection.kind === "workspace" || !shipsPacks;
   const there = await Promise.all(
