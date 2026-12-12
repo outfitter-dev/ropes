@@ -118,3 +118,23 @@ export const adaptersFor = (
     version: pins.bun,
   }),
 ];
+
+/** Recognize literal check invocations only. Discovery never invokes a tool. */
+export const comparisonCandidate = (command: string): boolean => {
+  const [tool, verb, ...args] = command.split(/ +/u);
+  const options = [verb, ...args];
+  const end = options.indexOf("--");
+  const flags = new Set(end === -1 ? options : options.slice(0, end));
+  if (tool === "oxlint") {
+    return !["--fix", "--fix-suggestions", "--fix-dangerously", "--init"].some(
+      (flag) => flags.has(flag)
+    );
+  }
+  return (
+    (tool === "oxfmt" && flags.has("--check")) ||
+    (tool === "tsc" && flags.has("--noEmit")) ||
+    (tool === "bun" &&
+      flags.has("--no-script") &&
+      (verb === "check" || (verb === "fmt" && flags.has("--check"))))
+  );
+};

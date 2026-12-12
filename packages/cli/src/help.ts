@@ -23,6 +23,7 @@ Usage: rope <explain|check|fix> [path...] [--require-staged] [--changes[=<select
        rope inspect [latest|<runId>] [--list] [--file <path>] [--rule <id>] [--adapter <id>] [--plan] [--json] [--jq <expr>]
        rope codemod --rule <path-or-name> [--dry-run|--apply|--audit] [path...] [--json] [--jq <expr>]
        rope <explain|check> [path...] --at <UTC instant>
+       rope inventory [script] [--json]
        rope compare [path...] [--json] [--strict] [--allow-code <name>...]
          [--require-adapter <id>] [--keep-gate <name>]
        rope doctor [--fix [--dry-run]] [--json] [--strict]
@@ -44,6 +45,7 @@ Usage: rope <explain|check|fix> [path...] [--require-staged] [--changes[=<select
   check     Check the selected files without writing to the repository
   inspect   Query a saved out-of-tree run report without re-running engines
   codemod   Dry-run, apply, or audit deterministic syntax-tree rewrites
+  inventory Trace a package script without running it (default check)
   compare   Set the files each tool checks on its own beside the Ropes plan
   doctor    Inspect setup and active tools, or repair setup with --fix
   init      Preview or apply setup for this repository

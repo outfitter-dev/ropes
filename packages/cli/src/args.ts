@@ -149,6 +149,9 @@ const selectionProblem = (verb: string, values: Values): string | undefined => {
   ) {
     return "--require-staged is only for ordinary explain, check, and fix.";
   }
+  if (verb === "inventory" && values.strict === true) {
+    return "--strict does not apply to inventory.";
+  }
   if (values.rigging === true && !["explain", "check"].includes(verb)) {
     return "--rigging is only for explain and check.";
   }

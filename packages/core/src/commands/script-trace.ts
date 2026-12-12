@@ -1,15 +1,6 @@
-/** A declared operation, never evidence that a gate ran or covered a file. */
-export interface ScriptStep {
-  readonly chain: readonly string[];
-  readonly command: string;
-  readonly status:
-    | "command"
-    | "opaque"
-    | "missing"
-    | "cycle"
-    | "limit"
-    | "invalid";
-}
+import type { ScriptStep } from "../contracts/inventory.ts";
+
+export type { ScriptStep } from "../contracts/inventory.ts";
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

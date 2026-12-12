@@ -14,6 +14,7 @@ test("every command that prints JSON has a schema, and nothing else does", () =>
   expect(documented).toEqual(
     new Set([
       ...commands.filter((name) => name !== "schema"),
+      "inventory",
       "policy",
       "failure",
     ])
