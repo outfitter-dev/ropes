@@ -8,8 +8,14 @@ test("every command that prints JSON has a schema, and nothing else does", () =>
   const documented = new Set(
     Object.keys(OUTPUT_SCHEMAS).map((name) => name.split(" ")[0])
   );
+  // The CLI dispatches policy directly through the public core API.
+  expect(OUTPUT_SCHEMAS["policy impact"]).toBeDefined();
   // `schema` prints JSON Schema itself, and `failure` is not a command.
   expect(documented).toEqual(
-    new Set([...commands.filter((name) => name !== "schema"), "failure"])
+    new Set([
+      ...commands.filter((name) => name !== "schema"),
+      "policy",
+      "failure",
+    ])
   );
 });
