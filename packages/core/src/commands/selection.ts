@@ -84,6 +84,19 @@ export const gatherSelection = async (
         ok: false,
       };
     }
+    // Ordinary selection follows links. A staged guard must verify the
+    // exact index entry named by the caller, even if its target is staged.
+    const alias = request.paths.find(
+      (file, i) =>
+        path.resolve(root.root, root.startedIn, file) !==
+        path.resolve(root.root, named[i] ?? "")
+    );
+    if (alias !== undefined) {
+      return {
+        error: `Cannot verify staged file through a link: ${alias}`,
+        ok: false,
+      };
+    }
     const error = await stagedProblem(root, named);
     if (error !== undefined) {
       return { error, ok: false };

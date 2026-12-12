@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { lstat, readFile } from "node:fs/promises";
+import { lstat, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 
 import type { RepoRoot } from "../contracts/root.ts";
@@ -12,7 +12,7 @@ import { gitOwns } from "./files.ts";
 const matchesBlob = async (file: string, oid: string): Promise<boolean> => {
   try {
     const info = await lstat(file);
-    if (!info.isFile()) {
+    if (!info.isFile() || (await realpath(file)) !== file) {
       return false;
     }
     const bytes = await readFile(file);

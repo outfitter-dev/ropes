@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, unlink } from "node:fs/promises";
+import { mkdtemp, readFile, rm, symlink, unlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -62,6 +62,10 @@ test("guarded checks and fixes refuse split staging before touching any selected
     expect(await exit("check", "a b.md")).toBe(2);
     await unlink(note);
     expect(await exit("check", "--changes=staged")).toBe(2);
+    await symlink("other.md", note);
+    expect(await exit("fix", "a b.md")).toBe(2);
+    expect(await Bun.file(other).text()).toBe("# Also bad   \n");
+    await unlink(note);
     await git("add", "-u");
     expect(await exit("explain", "--changes=staged")).toBe(0);
     expect(await exit("explain", "ropes.toml")).toBe(2);
