@@ -9,11 +9,13 @@ type Parts = Pick<CompareReport, "compared" | "findings" | "rules">;
  * anything Ropes adds. A rule set up differently explains the findings, and
  * is no difference of its own: only rules that could not be compared count.
  */
-export const verdictOf = ({
-  compared,
-  findings,
-  rules,
-}: Parts): CompareVerdict => {
+export const verdictOf = (
+  { compared, findings, rules }: Parts,
+  adoption?: CompareReport["adoption"]
+): CompareVerdict => {
+  if (adoption?.some(({ status }) => status === "unconfirmed") === true) {
+    return "incomplete";
+  }
   if (compared.length + findings.length + rules.length === 0) {
     return "nothing-compared";
   }
@@ -25,6 +27,7 @@ export const verdictOf = ({
     return "incomplete";
   }
   if (
+    adoption?.some(({ status }) => status === "gap") === true ||
     compared.some(({ toolOnly }) => toolOnly.length > 0) ||
     findings.some(({ status }) => status === "differs")
   ) {
@@ -37,9 +40,18 @@ export const verdictOf = ({
 };
 
 /** Exit 0 for a ready verdict, 1 for not ready, 2 for incomplete. */
-export const compareExitCode = ({ verdict }: CompareReport): ExitCode => {
-  if (verdict === "incomplete") {
+export const compareExitCode = ({
+  adoption,
+  verdict,
+}: CompareReport): ExitCode => {
+  if (
+    verdict === "incomplete" ||
+    adoption?.some(({ status }) => status === "unconfirmed") === true
+  ) {
     return EXIT_CODE.incomplete;
   }
-  return verdict === "not-ready" ? EXIT_CODE.findings : EXIT_CODE.clean;
+  return verdict === "not-ready" ||
+    adoption?.some(({ status }) => status === "gap") === true
+    ? EXIT_CODE.findings
+    : EXIT_CODE.clean;
 };

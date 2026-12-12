@@ -12,6 +12,7 @@ import { wantedAt } from "../policy/packs.ts";
 import type { WantedAt } from "../policy/packs.ts";
 import { renderCompare } from "../render/compare.ts";
 import type { Command, Operation, ReadRequest } from "./command.ts";
+import { adoptionGates } from "./compare-adoption.ts";
 import { allowing, NO_NAME } from "./compare-allow.ts";
 import { compareFindings } from "./compare-findings.ts";
 import { unfit } from "./compare-fit.ts";
@@ -124,6 +125,22 @@ export const runCompare = async (
   request: ReadRequest,
   deps: CommandDeps
 ): Promise<Operation<CompareReport>> => {
+  if (
+    [...(request.requireAdapters ?? []), ...(request.keepGates ?? [])].some(
+      (name) => name.trim() === ""
+    ) ||
+    request.requireAdapters?.length === 0 ||
+    request.keepGates?.length === 0
+  ) {
+    return { error: "Adoption gate names must be nonempty.", ok: false };
+  }
+  if (
+    request.requireAdapters?.some(
+      (name) => request.keepGates?.includes(name) === true
+    ) === true
+  ) {
+    return { error: "A gate cannot be both required and retained.", ok: false };
+  }
   if (request.allowCode?.length === 0) {
     return { error: NO_NAME, ok: false };
   }
@@ -174,18 +191,25 @@ export const runCompare = async (
       notCompared.push(answer);
     }
   }
+  const adoption = adoptionGates(request, {
+    compared,
+    findings,
+    notCompared,
+    rules,
+  });
   return {
     ok: true,
     value: {
       ...(request.allowCode === undefined
         ? {}
         : { allowedCode: [...new Set(request.allowCode)] }),
+      ...(adoption === undefined ? {} : { adoption }),
       compared,
       findings,
       notCompared,
       rules,
       schemaVersion: SCHEMA_VERSION,
-      verdict: verdictOf({ compared, findings, rules }),
+      verdict: verdictOf({ compared, findings, rules }, adoption),
     },
   };
 };

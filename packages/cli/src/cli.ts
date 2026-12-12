@@ -29,7 +29,7 @@ import {
 } from "./args.ts";
 import { migrationCommand } from "./cleanup.ts";
 import { codemodCommand } from "./codemod.ts";
-import { comparePaths } from "./compare.ts";
+import { compareOptions, comparePaths } from "./compare.ts";
 import { delegate } from "./delegate.ts";
 import { showExplanation } from "./explain.ts";
 import { HELP, version } from "./help.ts";
@@ -111,7 +111,12 @@ const dispatch = async (
     case "compare": {
       const allowCode = allowedCode(values["allow-code"]);
       return await comparePaths(
-        allowCode === undefined ? request : { ...request, allowCode },
+        compareOptions(
+          request,
+          allowCode,
+          values["require-adapter"],
+          values["keep-gate"]
+        ),
         json
       );
     }

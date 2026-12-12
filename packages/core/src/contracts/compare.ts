@@ -184,6 +184,17 @@ export const CompareVerdictSchema = z.enum([
 ]);
 export type CompareVerdict = z.infer<typeof CompareVerdictSchema>;
 
+/** Evidence for one existing gate named during adoption. */
+export const AdoptionGateSchema = z
+  .object({
+    name: z.string().min(1),
+    reason: z.string().min(1),
+    status: z.enum(["covered", "gap", "unconfirmed", "retained"]),
+  })
+  .readonly();
+
+export type AdoptionGate = z.infer<typeof AdoptionGateSchema>;
+
 /**
  * What `compare` prints: for each tool that can list the files it checks
  * when it runs on its own, how that list differs from the Ropes plan, and
@@ -192,6 +203,7 @@ export type CompareVerdict = z.infer<typeof CompareVerdictSchema>;
  */
 export const CompareReportSchema = z
   .object({
+    adoption: z.array(AdoptionGateSchema).readonly().optional(),
     /**
      * The names given to `--allow-code`. Absent when the run was not allowed
      * to run any of the repository's code.

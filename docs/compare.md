@@ -176,3 +176,16 @@ With `config` allowed, the rules comparison reads the rules a config script expo
 A file only Ropes hands to a tool is an addition and does not fail the comparison, the same as a finding only Ropes reports. The comparison is incomplete when a check is on and its tool's own list could not be read, when the installed tool is not the one `check` would run, when a replaced tool or its replacement could not be run and read, or when a replaced tool's rules could not be compared.
 
 Incomplete takes precedence over a difference, as in [outcomes and exit codes](exit-codes.md).
+
+## Account for existing gates during adoption
+
+Name every adapter whose independent file coverage must be established before retiring an existing gate. Record gates that remain external with `--keep-gate`. Repeat either flag for more names.
+
+```sh
+rope compare --require-adapter oxlint --require-adapter bun-fmt --keep-gate tests
+rope compare --require-adapter rumdl --json
+```
+
+The optional JSON `adoption` array lists each required adapter as `covered`, `gap`, or `unconfirmed`, and each external gate as `retained`. Missing comparison evidence, a comparison with zero files on the old side, or an incomplete comparison is unconfirmed and exits 2. Lost files or findings are gaps and exit 1. Incomplete evidence takes precedence. A retained gate records the caller's decision and makes no claim about its execution. A name cannot be required and retained in the same run.
+
+For adapters that cannot independently list their files, including rumdl and the type check, coverage remains unconfirmed. Keep the existing gate until independent evidence establishes equivalence. When these flags are given, unconfirmed required gates make the verdict incomplete and coverage gaps make it not ready. The adoption inventory covers the gates the caller named, so inventory existing commands before relying on it. Named paths qualify only those paths. No configuration or source files are written.

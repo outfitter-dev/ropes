@@ -24,6 +24,7 @@ Usage: rope <explain|check|fix> [path...] [--require-staged] [--changes[=<select
        rope codemod --rule <path-or-name> [--dry-run|--apply|--audit] [path...] [--json] [--jq <expr>]
        rope <explain|check> [path...] --at <UTC instant>
        rope compare [path...] [--json] [--strict] [--allow-code <name>...]
+         [--require-adapter <id>] [--keep-gate <name>]
        rope doctor [--fix [--dry-run]] [--json] [--strict]
        rope rules [list|adopt [pack...]] [--yes] [--dry-run] [--json]
        rope rules baseline [--yes] [--accept-new] [--json]

@@ -121,10 +121,12 @@ export const invocation = (argv: readonly string[]) =>
       help: { short: "h", type: "boolean" },
       jq: { type: "string" },
       json: { type: "boolean" },
+      "keep-gate": { multiple: true, type: "string" },
       list: { type: "boolean" },
       migration: { type: "string" },
       parent: { type: "string" },
       plan: { type: "boolean" },
+      "require-adapter": { multiple: true, type: "string" },
       "require-staged": { type: "boolean" },
       rigging: { type: "boolean" },
       rule: { type: "string" },
@@ -187,6 +189,13 @@ const misplacedScope = (verb: string, values: Values): string | undefined => {
 const misplaced = (verb: string, values: Values): string | undefined => {
   if (values["accept-new"] === true && verb !== "rules") {
     return "--accept-new is only for rules baseline.";
+  }
+  if (
+    (values["require-adapter"] !== undefined ||
+      values["keep-gate"] !== undefined) &&
+    verb !== "compare"
+  ) {
+    return "--require-adapter and --keep-gate are only for compare.";
   }
   if (values["allow-code"] !== undefined && verb !== "compare") {
     return "--allow-code is only for compare.";

@@ -209,8 +209,26 @@ export const renderCompare = (report: CompareReport): string => {
     ...report.findings.flatMap(findingsOf),
     ...report.rules.flatMap(rulesOf),
     ...unlisted(report),
+    ...(report.adoption?.map(
+      ({ name, status, reason }) =>
+        `Adoption gate ${name}: ${status}. ${reason}`
+    ) ?? []),
   ];
   const allowed = allowedLines(report);
+  const adoption: string[] = [];
+  if (report.adoption !== undefined) {
+    if (report.adoption.some(({ status }) => status === "unconfirmed")) {
+      adoption.push(
+        "Adoption incomplete. Required gate coverage remains unconfirmed."
+      );
+    } else if (report.adoption.some(({ status }) => status === "gap")) {
+      adoption.push("Adoption blocked. Existing gate coverage has gaps.");
+    } else {
+      adoption.push(
+        "Named adoption gates accounted for. Retained gates still run separately."
+      );
+    }
+  }
   return lines.length === 0
     ? [
         "Nothing to compare: no check that is on has a tool that lists its own files, and no replaced tool is still set up.",
@@ -221,5 +239,6 @@ export const renderCompare = (report: CompareReport): string => {
         ...(allowed.length === 0 ? [] : ["", ...allowed]),
         "",
         verdictLine(report),
+        ...adoption,
       ].join("\n");
 };

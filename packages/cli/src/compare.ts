@@ -15,3 +15,16 @@ export const comparePaths = async (
   print(json ? JSON.stringify(ran.value, null, 2) : renderCompare(ran.value));
   return compareExitCode(ran.value);
 };
+
+/** Keep compare-only options out of the shared command request. */
+export const compareOptions = (
+  request: ReadRequest,
+  allowCode: readonly string[] | undefined,
+  requireAdapters: readonly string[] | undefined,
+  keepGates: readonly string[] | undefined
+): ReadRequest => ({
+  ...request,
+  ...(allowCode === undefined ? {} : { allowCode }),
+  ...(requireAdapters === undefined ? {} : { requireAdapters }),
+  ...(keepGates === undefined ? {} : { keepGates }),
+});
