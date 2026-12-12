@@ -48,7 +48,7 @@ Given a path, Ropes resolves one plan: which policy applies, where each value ca
 | `rope inspect [latest\|<runId>]` | Read-only inspection of out-of-tree saved run reports (`--list`, `--file`, `--rule`, `--adapter`, `--plan`, `--json`, `--jq`) |
 | `rope codemod --rule <path-or-name> [path...]` | Deterministic AST codemod workflow (`dry-run` default, `--apply`, `--audit`). See [docs/codemods.md](docs/codemods.md) |
 | `rope fix [path...]` | Fix the repository's own files. `--dry-run` previews without touching the checkout. It never writes a file Ropes manages, and it stops when the setup needs repair. See [docs/fix.md](docs/fix.md) |
-| `rope inventory [script]` | Trace declared Bun steps in the current package.json before choosing gates to compare or keep. Defaults to `check`. See [the inventory guide](docs/compare.md#trace-a-bun-script-before-choosing-gates) |
+| `rope inventory [script]` | Trace declared Bun steps and literal workspace calls from the current package.json before choosing gates to compare or keep. Defaults to `check`. See [the inventory guide](docs/compare.md#trace-a-bun-script-before-choosing-gates) |
 | `rope compare [path...]` | Set the files each tool checks on its own beside the files the plan hands it, and a replaced tool's findings and rules beside its replacement's. It writes nothing. See [docs/compare.md](docs/compare.md) |
 | `rope doctor` | Check managed setup files and pinned tools. `--fix` repairs it, and `--fix --dry-run` previews that. See [docs/doctor.md](docs/doctor.md) |
 | `rope init` | First-time setup. Set up the config and presets a repository needs. It only shows the change. `--yes` writes it. See [docs/presets.md](docs/presets.md) |

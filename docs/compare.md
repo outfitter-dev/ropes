@@ -200,9 +200,11 @@ rope inventory quality --json
 rope schema inventory
 ```
 
-The first command traces `check`. The second selects `quality`. Supply one literal script name without paths or forwarded arguments. Inventory reads a regular manifest as JSON, follows no package.json symlink, and never runs scripts, wrappers or tools. It does not descend into workspaces.
+The first command traces `check`. The second selects `quality`. Supply one literal script name without paths or forwarded arguments. Inventory reads declarations without running scripts, wrappers or tools.
 
-Read the steps in order. Each keeps the script chain and command, including flags and paths. The versioned JSON report has `schemaVersion`, `script` and `steps`. Each step adds an `action` to the trace below.
+Inventory follows literal `bun run --cwd DIR NAME` and `bun --cwd DIR run NAME` calls relative to the calling package. Each directory must stay inside the starting directory, including intermediate segments before `..`. Inventory refuses symlinks and reads only regular files. It does not search for workspace members. Filters, computed paths and forwarded arguments remain unresolved. A chain such as `check > apps/demo/check > packages/ui/build` records where each script is defined. Cycle detection and the depth and step limits apply across packages.
+
+Read the steps in order. Each keeps the script chain and command, including flags and paths. Inventory JSON now uses `schemaVersion: 9` for `script` and `steps`. Update strict v8 inventory readers using `rope schema inventory`. Plans, check results and error diagnostics remain at v8. Each step adds an `action` to the trace below.
 
 | Action | What to do |
 | --- | --- |
@@ -211,7 +213,9 @@ Read the steps in order. Each keeps the script chain and command, including flag
 | `existing` | Inspect an existing `rope check` invocation for its actual scope. |
 | `review` | Resolve unknown commands, wrappers, shell logic and trace gaps manually. A wrapper may prepare files or preserve a scanner's exit code. |
 
-Exit 0 means the declarations were listed, including opaque commands. Missing definitions, cycles, invalid nested definitions and trace limits leave the report on stdout and exit 2. Invalid arguments, unreadable or malformed manifests and invalid root definitions exit 2 with a diagnostic on stderr. No action establishes coverage or supplies options to `rope compare`.
+Optional `obligations` identify work to inspect before replacing a command. A `prepare` hint points to the manifest declaring a pre-hook, `rm -rf`, a possible TypeScript project build or `next typegen`. For literal local shell script paths, inventory looks for a `rope check` pipeline (`report`) and a literal exit using the first captured Bash pipeline status (`preserve-exit`). Each hint includes the source path and, for wrapper evidence, the one-based line. The wrapper stays under review. Inspect the reporter and confirm which status reaches the caller. Missing hints do not rule out other obligations.
+
+Exit 0 means the declarations were listed, including opaque commands. Missing definitions, cycles, invalid nested definitions and trace limits leave the report on stdout and exit 2. Invalid arguments, unreadable or malformed root manifests and invalid root definitions exit 2 with a diagnostic on stderr. No action establishes coverage or supplies options to `rope compare`.
 
 Pass parsed package.json data to `tracePackageScript` from `@ropes/core`. It defaults to the `check` script. It reads no files and executes no commands.
 

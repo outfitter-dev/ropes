@@ -10,6 +10,8 @@ The current shared output version is 8. Ropes-owned finding IDs are `ropes/manag
 
 Version 8 also rejects version 7 plans and results in `parsePlan` / `parseResult` while preserving version 7 observations verbatim in the offline repair reader. Version 8 normalizes `plan.paths` via `policies`, `stepProfiles`, and `profiles` lookup tables and summarizes clean passed batch steps in `passed` (by `plan.batches` index) while preserving 100% lossless per-file completion evidence and `parseResult` / `parsePlan` compatibility. `rope check --summary --json` adds an opt-in, separately versioned summary contract (`schemaVersion: 1`, `rope schema check summary`, `parseSummary`) for bounded agent and log consumption. Consumers upgrading from output version 7 (including Forge qualification tracked in [FOR-116](https://linear.app/outfitter/issue/FOR-116)) must decode normalized schema 8 reports via `parseResult` / `parsePlan` (or `decodeResult` / `decodePlan`) and rerun commands before qualifying results.
 
+[Inventory](compare.md#trace-a-bun-script-before-choosing-gates) uses its own report version 9. Version 8 readers need to account for workspace-qualified script chains and optional obligation evidence. Run `rope schema inventory` to inspect the current contract.
+
 ## Text
 
 The default. It has no color, no cursor movement and no prompt, so it reads the same in a terminal, a pipe and a log. Clean `rope check` runs collapse delegated paths into a grouped summary line and cap repetitive findings per rule with explicit omission counts; repo-wide `rope explain` groups files sharing identical policy and step profiles. Pass `--verbose` (or explicit paths to `explain`) for per-path detail. Text wording may change in any release; scripts should read `--json`.

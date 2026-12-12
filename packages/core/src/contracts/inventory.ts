@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { SCHEMA_VERSION } from "./plan.ts";
+// Inventory evolves separately from persisted check results.
+export const INVENTORY_VERSION = 9;
 
 /** A declared operation, never evidence that a gate ran or covered a file. */
 const ScriptStepSchema = z.strictObject({
@@ -11,12 +12,22 @@ const ScriptStepSchema = z.strictObject({
 
 export const InventoryReportSchema = z
   .strictObject({
-    schemaVersion: z.literal(SCHEMA_VERSION),
+    schemaVersion: z.literal(INVENTORY_VERSION),
     script: z.string().min(1),
     steps: z
       .array(
         ScriptStepSchema.extend({
           action: z.enum(["compare", "keep", "existing", "review"]),
+          obligations: z
+            .array(
+              z.strictObject({
+                kind: z.enum(["prepare", "report", "preserve-exit"]),
+                line: z.number().int().positive().optional(),
+                source: z.string().min(1),
+              })
+            )
+            .readonly()
+            .optional(),
         }).readonly()
       )
       .readonly(),
