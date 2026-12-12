@@ -71,3 +71,60 @@ test("compare is incomplete when a check is on and its tool cannot be asked", as
     );
   });
 });
+
+test("adoption accounts for a retained gate and refuses an omitted required check", async () => {
+  await withFixture(async ({ main, emptyPath }) => {
+    const linter = path.join(main.root, "node_modules/.bin/oxlint");
+    await Promise.all([
+      Bun.write(path.join(main.root, "ropes.toml"), LINT_ON),
+      Bun.write(path.join(main.root, "src/a.ts"), "export {};\n"),
+      Bun.write(linter, LISTER),
+    ]);
+    await chmod(linter, 0o755);
+    const before = await main.files();
+    const ready = await main.rope(
+      [
+        "compare",
+        "src/a.ts",
+        "--require-adapter",
+        "oxlint",
+        "--keep-gate",
+        "tests",
+        "--json",
+      ],
+      { path: emptyPath }
+    );
+    expect(ready.exitCode).toBe(0);
+    expect(json(ready)).toMatchObject({
+      adoption: [
+        { name: "oxlint", status: "covered" },
+        { name: "tests", status: "retained" },
+      ],
+    });
+    const missing = await main.rope(
+      ["compare", "src/a.ts", "--require-adapter", "typecheck", "--json"],
+      { path: emptyPath }
+    );
+    expect(missing.exitCode).toBe(2);
+    expect(json(missing)).toMatchObject({
+      adoption: [{ name: "typecheck", status: "unconfirmed" }],
+      verdict: "incomplete",
+    });
+    expect(await main.files()).toEqual(before);
+  });
+});
+
+test("adoption options require a command unless help or version was requested", async () => {
+  await withFixture(async ({ main }) => {
+    for (const flag of ["--require-adapter", "--keep-gate"]) {
+      const args = [flag, "oxlint"];
+      const missing = await main.rope(args);
+      expect(missing.exitCode).toBe(2);
+      expect(missing.stderr).toContain("only for compare");
+      for (const option of ["--help", "--version"]) {
+        const info = await main.rope([...args, option]);
+        expect(info.exitCode).toBe(0);
+      }
+    }
+  });
+});

@@ -7,6 +7,10 @@ export interface ReadRequest {
    * the command sets it. Nothing in the repository can.
    */
   readonly allowCode?: readonly string[];
+  /** Compare only: adapters whose nonempty coverage must be established. */
+  readonly requireAdapters?: readonly string[];
+  /** Compare only: existing gates intentionally retained outside Ropes. */
+  readonly keepGates?: readonly string[];
   /** Explicit UTC time for a simulated read-only check or explanation. */
   readonly at?: string;
   /** Git diff selector (`uncommitted`, `staged`, `pr`, or `<rev-range>`). */

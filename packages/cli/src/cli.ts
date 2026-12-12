@@ -29,7 +29,7 @@ import {
 } from "./args.ts";
 import { migrationCommand } from "./cleanup.ts";
 import { codemodCommand } from "./codemod.ts";
-import { comparePaths } from "./compare.ts";
+import { compareOptions, comparePaths } from "./compare.ts";
 import { delegate } from "./delegate.ts";
 import { showExplanation } from "./explain.ts";
 import { HELP, version } from "./help.ts";
@@ -111,7 +111,12 @@ const dispatch = async (
     case "compare": {
       const allowCode = allowedCode(values["allow-code"]);
       return await comparePaths(
-        allowCode === undefined ? request : { ...request, allowCode },
+        compareOptions(
+          request,
+          allowCode,
+          values["require-adapter"],
+          values["keep-gate"]
+        ),
         json
       );
     }
@@ -190,6 +195,18 @@ const main = async (argv: readonly string[]): Promise<number> => {
     values["allow-code"] !== undefined
   ) {
     return fail(COMMAND_FIRST, values.json === true);
+  }
+  if (
+    values.help !== true &&
+    verb === undefined &&
+    (values["keep-gate"] !== undefined ||
+      values["require-adapter"] !== undefined ||
+      values["require-staged"] === true)
+  ) {
+    return fail(
+      incompatibleOption("", values) ?? "A command is required.",
+      values.json === true || values.jq !== undefined
+    );
   }
   if (values.help === true || verb === undefined) {
     print(HELP.trimEnd());
