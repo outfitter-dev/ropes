@@ -7,7 +7,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 // Reject shell syntax before splitting. A quoted && must never create a new gate.
 const literal = /^[\w@./: =+-]+$/u;
-const reference = /^bun +run +(?<name>[\w@][\w@:.-]*)$/u;
+const reference = /^bun +run +(?<name>[\w@][\w@:.+-]*)$/u;
 const maxSteps = 256;
 const maxDepth = 32;
 

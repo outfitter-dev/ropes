@@ -10,7 +10,7 @@ export const inventoryCommand = async (
   const [name] = names;
   if (
     names.length > 1 ||
-    (name !== undefined && !/^[\w@][\w@:.-]*$/u.test(name))
+    (name !== undefined && !/^[\w@][\w@:.+-]*$/u.test(name))
   ) {
     return fail("Usage: rope inventory [script] [--json]", json);
   }

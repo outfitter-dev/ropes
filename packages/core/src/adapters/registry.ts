@@ -124,7 +124,14 @@ export const comparisonCandidate = (command: string): boolean => {
   const [tool, verb, ...args] = command.split(/ +/u);
   const options = [verb, ...args];
   const end = options.indexOf("--");
-  const flags = new Set(end === -1 ? options : options.slice(0, end));
+  const beforeEnd = end === -1 ? options : options.slice(0, end);
+  if (tool === "tsc") {
+    const index = beforeEnd.findLastIndex(
+      (flag) => flag?.toLowerCase() === "--noemit"
+    );
+    return index !== -1 && beforeEnd[index + 1] !== "false";
+  }
+  const flags = new Set(beforeEnd);
   if (tool === "oxlint") {
     return !["--fix", "--fix-suggestions", "--fix-dangerously", "--init"].some(
       (flag) => flags.has(flag)
@@ -132,7 +139,6 @@ export const comparisonCandidate = (command: string): boolean => {
   }
   return (
     (tool === "oxfmt" && flags.has("--check")) ||
-    (tool === "tsc" && flags.has("--noEmit")) ||
     (tool === "bun" &&
       flags.has("--no-script") &&
       (verb === "check" || (verb === "fmt" && flags.has("--check"))))

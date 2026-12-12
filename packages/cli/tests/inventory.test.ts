@@ -147,20 +147,33 @@ test("opaque calls cannot borrow a lint candidate or execute shell substitutions
   });
 });
 
-test("inventory leaves Oxlint edits for review and respects the option terminator", async () => {
+test("inventory separates checks from edits through literal plus names", async () => {
   await withFixture(async ({ main }) => {
     const edits = ["--fix", "--fix-suggestions", "--fix-dangerously", "--init"];
-    const commands = edits.map((flag) => `oxlint ${flag} src`);
-    const check = [...commands, "oxlint -- --fix"].join(" && ");
+    const review = [
+      ...edits.map((flag) => `oxlint ${flag} src`),
+      "tsc --noEmit false",
+      "tsc --noEmit --noEmit false",
+    ];
+    const compare = [
+      "oxlint -- --fix",
+      "tsc --noemit",
+      "tsc --noEmit false --noEmit",
+    ];
+    const scripts = {
+      "gates+all": [...review, ...compare].join(" && "),
+      "lint+types": "bun run gates+all",
+    };
     await Bun.write(
       path.join(main.root, "package.json"),
-      JSON.stringify({ scripts: { check } })
+      JSON.stringify({ scripts })
     );
-    const result = await main.rope(["inventory", "--json"]);
+    const result = await main.rope(["inventory", "lint+types", "--json"]);
+    expect(result.exitCode).toBe(0);
     expect(json(result)).toMatchObject({
       steps: [
-        ...commands.map((command) => ({ action: "review", command })),
-        { action: "compare", command: "oxlint -- --fix" },
+        ...review.map((command) => ({ action: "review", command })),
+        ...compare.map((command) => ({ action: "compare", command })),
       ],
     });
   });
