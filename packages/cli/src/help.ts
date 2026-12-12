@@ -18,7 +18,7 @@ Git HEAD and the index must be readable. Track the pin and lockfile:
 
 export const HELP = `rope ${manifest.version}
 
-Usage: rope <explain|check|fix> [path...] [--changes[=<selector>]] [--json] [--jq <expr>] [--strict]
+Usage: rope <explain|check|fix> [path...] [--require-staged] [--changes[=<selector>]] [--json] [--jq <expr>] [--strict]
        rope check [path...] [--changes[=<selector>]] [--rigging] [--summary] [--verbose] [--json] [--jq <expr>] [--strict]
        rope inspect [latest|<runId>] [--list] [--file <path>] [--rule <id>] [--adapter <id>] [--plan] [--json] [--jq <expr>]
        rope codemod --rule <path-or-name> [--dry-run|--apply|--audit] [path...] [--json] [--jq <expr>]

@@ -153,7 +153,7 @@ bun run rope doctor
 
 `bun run check` runs the skills freshness check (`skillset:check`), the [workflow gate](docs/workflows.md), `rope check` on this repository (including Oxlint boundary rules, Knip dead-code analysis, Rigging, and `[terminology]`), then the tests. `rope check` reads the root `ropes.toml` for code linting, type checking and formatting. `bun run fix` is `rope fix`. The check needs the pinned rumdl, Lychee and Taplo on `PATH`. With mise activated in your shell it is. Otherwise run `mise exec -- bun run check`. Without them the step is incomplete and the check fails, which is the point: a check that could not run is not a pass.
 
-The pre-commit hook runs `rope fix` on the files you staged. It stages what it fixed and stops the commit when a finding is left, a type error included, or an engine could not run. It also stops, without fixing anything, when the Ropes setup needs repair, and says to run `rope doctor --fix`. It works on the file in your working tree, so a partly staged file is staged whole.
+The pre-commit hook runs `rope check --require-staged` on selected staged files. Lefthook temporarily hides unstaged hunks. The hook leaves fixes to you so they cannot conflict with those hunks when Lefthook restores them. Run `bun run rope fix --require-staged -- path/to/file` on a fully staged file, review the result and stage the intended changes. See [staged selection](docs/selection.md#staged-files).
 
 [Rollout guidance](docs/rollout.md) describes adoption checks and preserves the dated pilot inventory.
 

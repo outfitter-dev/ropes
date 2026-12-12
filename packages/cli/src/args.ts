@@ -125,6 +125,7 @@ export const invocation = (argv: readonly string[]) =>
       migration: { type: "string" },
       parent: { type: "string" },
       plan: { type: "boolean" },
+      "require-staged": { type: "boolean" },
       rigging: { type: "boolean" },
       rule: { type: "string" },
       strict: { type: "boolean" },
@@ -138,6 +139,23 @@ export const invocation = (argv: readonly string[]) =>
 
 type Values = ReturnType<typeof invocation>["values"];
 
+const selectionProblem = (verb: string, values: Values): string | undefined => {
+  if (
+    values["require-staged"] === true &&
+    (!["check", "fix", "explain"].includes(verb) ||
+      values.migration !== undefined)
+  ) {
+    return "--require-staged is only for ordinary explain, check, and fix.";
+  }
+  if (values.rigging === true && !["explain", "check"].includes(verb)) {
+    return "--rigging is only for explain and check.";
+  }
+  if (values.rigging === true && values.migration !== undefined) {
+    return "--rigging cannot be combined with --migration.";
+  }
+  return undefined;
+};
+
 const misplacedScope = (verb: string, values: Values): string | undefined => {
   if (
     values.changes !== undefined &&
@@ -147,12 +165,6 @@ const misplacedScope = (verb: string, values: Values): string | undefined => {
   }
   if (values.changes !== undefined && values.migration !== undefined) {
     return "--changes cannot be combined with --migration.";
-  }
-  if (values.rigging === true && !["explain", "check"].includes(verb)) {
-    return "--rigging is only for explain and check.";
-  }
-  if (values.rigging === true && values.migration !== undefined) {
-    return "--rigging cannot be combined with --migration.";
   }
   if (values.adapter !== undefined && verb !== "inspect") {
     return "--adapter is only for inspect.";
@@ -191,7 +203,7 @@ const misplaced = (verb: string, values: Values): string | undefined => {
   if (values.summary === true && values.migration !== undefined) {
     return "--summary cannot be combined with --migration.";
   }
-  return misplacedScope(verb, values);
+  return selectionProblem(verb, values) ?? misplacedScope(verb, values);
 };
 
 export const incompatibleOption = (

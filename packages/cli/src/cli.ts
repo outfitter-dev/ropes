@@ -212,6 +212,7 @@ const main = async (argv: readonly string[]): Promise<number> => {
       cwd: process.cwd(),
       paths,
       ...(values.rigging === true ? { rigging: true } : {}),
+      ...(values["require-staged"] === true ? { requireStaged: true } : {}),
       strict: values.strict === true || process.env.CI === "true",
     };
     return await dispatch(verb, request, values, json);
