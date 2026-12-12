@@ -113,3 +113,18 @@ test("adoption accounts for a retained gate and refuses an omitted required chec
     expect(await main.files()).toEqual(before);
   });
 });
+
+test("adoption options require a command unless help or version was requested", async () => {
+  await withFixture(async ({ main }) => {
+    for (const flag of ["--require-adapter", "--keep-gate"]) {
+      const args = [flag, "oxlint"];
+      const missing = await main.rope(args);
+      expect(missing.exitCode).toBe(2);
+      expect(missing.stderr).toContain("only for compare");
+      for (const option of ["--help", "--version"]) {
+        const info = await main.rope([...args, option]);
+        expect(info.exitCode).toBe(0);
+      }
+    }
+  });
+});

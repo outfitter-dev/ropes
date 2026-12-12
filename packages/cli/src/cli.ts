@@ -196,6 +196,18 @@ const main = async (argv: readonly string[]): Promise<number> => {
   ) {
     return fail(COMMAND_FIRST, values.json === true);
   }
+  if (
+    values.help !== true &&
+    verb === undefined &&
+    (values["keep-gate"] !== undefined ||
+      values["require-adapter"] !== undefined ||
+      values["require-staged"] === true)
+  ) {
+    return fail(
+      incompatibleOption("", values) ?? "A command is required.",
+      values.json === true || values.jq !== undefined
+    );
+  }
   if (values.help === true || verb === undefined) {
     print(HELP.trimEnd());
     return EXIT_CODE.clean;
