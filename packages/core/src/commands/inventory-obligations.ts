@@ -40,22 +40,25 @@ const addWrapperHints = (hints: Obligation[], source: string, text: string) => {
 export const obligationsFor = async (
   root: string,
   directory: string,
-  step: ScriptStep
+  step: ScriptStep,
+  hooks: readonly string[]
 ) => {
-  const obligations: Obligation[] = [];
-  const { chain, command, status } = step;
-  const parent = chain.at(-2)?.split("/").at(-1);
-  const name = chain.at(-1)?.split("/").at(-1);
+  const obligations = hooks.map<Obligation>((source) => ({
+    kind: "prepare",
+    source,
+  }));
+  const { command, status } = step;
+  const source = directory ? `${directory}/package.json` : "package.json";
   if (
-    (parent !== undefined && name === `pre${parent}`) ||
-    /^rm +-rf +/u.test(command) ||
-    (/^tsc +(?:-p|--project) +/u.test(command) &&
-      !comparisonCandidate(command)) ||
-    /^next +typegen(?: |$)/u.test(command)
+    !hooks.includes(source) &&
+    (/^rm +-rf +/u.test(command) ||
+      (/^tsc +(?:-p|--project) +/u.test(command) &&
+        !comparisonCandidate(command)) ||
+      /^next +typegen(?: |$)/u.test(command))
   ) {
     obligations.push({
       kind: "prepare",
-      source: directory ? `${directory}/package.json` : "package.json",
+      source,
     });
   }
   const wrapper =

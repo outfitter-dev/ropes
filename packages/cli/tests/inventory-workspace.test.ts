@@ -171,3 +171,23 @@ test("script names and captured reporter statuses cannot prove obligations", asy
     ]);
   });
 });
+
+test("preparation follows a real hook through delegation, never a matching name alone", async () => {
+  await withFixture(async ({ main }) => {
+    await manifest(main.root, {
+      check: "bun run --cwd app precheck",
+      delegate: "bun run --cwd app generate",
+      precheck: "bun run delegate",
+    });
+    await manifest(path.join(main.root, "app"), {
+      generate: "touch generated",
+      precheck: "echo explicit",
+    });
+    const result = await main.rope(["inventory", "--json"]);
+    const { steps } = InventoryReportSchema.parse(json(result));
+    expect(steps.map((step) => step.obligations)).toEqual([
+      [{ kind: "prepare", source: "package.json" }],
+      undefined,
+    ]);
+  });
+});

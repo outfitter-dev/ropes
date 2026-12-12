@@ -11,70 +11,81 @@ const reference = /^bun +run +(?<name>[\w@][\w@:.+-]*)$/u;
 export const maxSteps = 256;
 const maxDepth = 32;
 
+export interface TraceEntry {
+  readonly step: ScriptStep;
+  readonly preHook: boolean;
+}
+
 export const traceManifest = (
   manifest: unknown,
   name: string,
   directory: string,
   callers: readonly string[]
-): readonly ScriptStep[] => {
+): readonly TraceEntry[] => {
   const label = (key: string) => (directory ? `${directory}/${key}` : key);
-  if (!isObject(manifest)) {
+  const scripts =
+    isObject(manifest) && Object.hasOwn(manifest, "scripts")
+      ? manifest.scripts
+      : {};
+  if (!isObject(manifest) || !isObject(scripts)) {
     return [
-      { chain: [...callers, label(name)], command: "", status: "invalid" },
-    ];
-  }
-  const scripts = Object.hasOwn(manifest, "scripts") ? manifest.scripts : {};
-  if (!isObject(scripts)) {
-    return [
-      { chain: [...callers, label(name)], command: "", status: "invalid" },
+      {
+        preHook: false,
+        step: {
+          chain: [...callers, label(name)],
+          command: "",
+          status: "invalid",
+        },
+      },
     ];
   }
 
-  const result: ScriptStep[] = [];
+  const result: TraceEntry[] = [];
   let stopped = false;
-  const emit = (
-    chain: readonly string[],
-    command: string,
-    status: ScriptStep["status"]
+  const visit = (
+    key: string,
+    parents: readonly string[],
+    hooks: boolean,
+    preHook: boolean
   ) => {
     if (stopped) {
       return;
     }
-    if (result.length === maxSteps) {
-      result.push({ chain, command: "", status: "limit" });
-      stopped = true;
-      return;
-    }
-    result.push({ chain, command, status });
-  };
-  const visit = (key: string, parents: readonly string[], hooks: boolean) => {
-    if (stopped) {
-      return;
-    }
     const chain = [...parents, label(key)];
+    const emit = (command: string, status: ScriptStep["status"]) => {
+      if (stopped) {
+        return;
+      }
+      if (result.length === maxSteps) {
+        result.push({ preHook, step: { chain, command: "", status: "limit" } });
+        stopped = true;
+        return;
+      }
+      result.push({ preHook, step: { chain, command, status } });
+    };
     if (parents.includes(label(key))) {
-      emit(chain, "", "cycle");
+      emit("", "cycle");
       return;
     }
     if (chain.length > maxDepth) {
-      emit(chain, "", "limit");
+      emit("", "limit");
       return;
     }
     if (!Object.hasOwn(scripts, key)) {
-      emit(chain, "", "missing");
+      emit("", "missing");
       return;
     }
     const raw = scripts[key];
     if (typeof raw !== "string" || raw.trim() === "") {
-      emit(chain, "", "invalid");
+      emit("", "invalid");
       return;
     }
     if (hooks && Object.hasOwn(scripts, `pre${key}`)) {
-      visit(`pre${key}`, chain, false);
+      visit(`pre${key}`, chain, false, true);
     }
     const parts = raw.split("&&");
     if (parts.some((part) => !literal.test(part) || !part.trim())) {
-      emit(chain, raw, "opaque");
+      emit(raw, "opaque");
     } else {
       for (const part of parts) {
         if (stopped) {
@@ -84,20 +95,19 @@ export const traceManifest = (
         const child = reference.exec(command)?.groups?.name;
         if (child === undefined) {
           emit(
-            chain,
             command,
             /^bun +(?:run(?: |$)|-)/u.test(command) ? "opaque" : "command"
           );
         } else {
-          visit(child, chain, true);
+          visit(child, chain, true, preHook);
         }
       }
     }
     if (hooks && Object.hasOwn(scripts, `post${key}`)) {
-      visit(`post${key}`, chain, false);
+      visit(`post${key}`, chain, false, preHook);
     }
   };
-  visit(name, callers, true);
+  visit(name, callers, true, false);
   return result;
 };
 
@@ -105,4 +115,5 @@ export const traceManifest = (
 export const tracePackageScript = (
   manifest: unknown,
   name = "check"
-): readonly ScriptStep[] => traceManifest(manifest, name, "", []);
+): readonly ScriptStep[] =>
+  traceManifest(manifest, name, "", []).map(({ step }) => step);
