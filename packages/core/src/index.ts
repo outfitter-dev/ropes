@@ -14,6 +14,8 @@ import { runFix } from "./commands/fix.ts";
 import { runInspect } from "./commands/inspect.ts";
 import type { InspectRequest } from "./commands/inspect.ts";
 import { manualMigration } from "./commands/migrate.ts";
+import { runPolicyImpact } from "./commands/policy-impact.ts";
+import type { PolicyImpactRequest } from "./commands/policy-impact.ts";
 import { capturePolicy } from "./commands/policy-preview.ts";
 import type { PresetRequest } from "./commands/preset-operation.ts";
 import { runRopesPreset } from "./commands/preset.ts";
@@ -147,3 +149,9 @@ export const snapshotPolicy = (request: ReadRequest) =>
 export { listRopesSchemas, ropesSchema } from "./commands/schema.ts";
 
 export { prepareRuntime, STANDALONE } from "./runtime.ts";
+
+export type { PolicyImpactRequest } from "./commands/policy-impact.ts";
+export { PolicyImpactSchema } from "./contracts/policy-impact.ts";
+export type { PolicyImpact } from "./contracts/policy-impact.ts";
+export const impactPolicy = (request: PolicyImpactRequest) =>
+  runPolicyImpact(request, deps);

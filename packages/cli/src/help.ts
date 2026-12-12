@@ -38,6 +38,7 @@ Usage: rope <explain|check|fix> [path...] [--require-staged] [--changes[=<select
        rope <explain|check> --migration <commit>:<file> --parent <commit> --candidate <commit>
        rope policy snapshot [path...] [--at <UTC instant>]
        rope policy compare <before.json> <after.json> [--json]
+       rope policy impact <before UTC> <after UTC> [path...] [--json]
 
   explain   Show which checks apply and where the policy comes from
   check     Check the selected files without writing to the repository

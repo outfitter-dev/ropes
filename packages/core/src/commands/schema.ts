@@ -9,6 +9,7 @@ import { FailureSchema } from "../contracts/failure.ts";
 import { FixReportSchema } from "../contracts/fix.ts";
 import { InitReportSchema } from "../contracts/init.ts";
 import { SCHEMA_VERSION } from "../contracts/plan.ts";
+import { PolicyImpactSchema } from "../contracts/policy-impact.ts";
 import { PresetReportSchema } from "../contracts/preset.ts";
 import { RelocateReportSchema } from "../contracts/relocate.ts";
 import { EXIT_CODE } from "../contracts/result.ts";
@@ -36,6 +37,7 @@ export const OUTPUT_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   failure: FailureSchema,
   fix: FixReportSchema,
   init: InitReportSchema,
+  "policy impact": PolicyImpactSchema,
   preset: PresetReportSchema,
   "preset add": FixReportSchema,
   "preset adopt": RelocateReportSchema,

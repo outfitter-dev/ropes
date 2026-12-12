@@ -16,3 +16,11 @@ The snapshot always prints JSON. Omit paths to capture the workspace. The compar
 For example, a report can show a compiler config rule moving from advisory to blocking when its deadline arrives and a direct TypeScript API import rule applying after a package raises its declared support range. The report names the affected package and path, both decisions, the decision sources, and the changed input. A comparison exits 2 when required policy coverage is unresolved.
 
 This is a planning-only report. It records no match counts or finding locations. Use `rope check` to observe findings and engine readiness. Both artifacts must support policy snapshots. The report covers shipped rule identities and their resolved policy. Check changes to a rule's matching implementation and local rule bodies separately.
+
+## Observe the effect of an enforcement deadline
+
+Run `rope policy impact 2027-01-31T00:00:00Z 2027-02-01T00:00:00Z packages/app` to measure scheduled enforcement against current findings. Omit paths for the workspace. Both UTC instants are required and the second must be later. `--json` emits a separate version 1 report, exported as `PolicyImpactSchema` by core.
+
+The operation executes one read-only check at the first instant, then reapplies the plan's scheduled enforcement decisions and baseline to the same diagnostics at the second instant. The report includes totals and groups by file and rule, with blocking, advisory and baseline-held counts before and after. This isolates the enforcement date from source, scope, engine and rule implementation changes. It predicts the effect of the date on the observed findings, and does not predict future edits or run a proposed preset upgrade.
+
+The assessment exits 0 when all checks completed, even when the later policy would block findings. Missing engines and other incomplete steps remain visible and exit 2. Invalid instants or decreasing intervals also exit 2. No repository files or stored run reports are written. Both instants represent simulated policy and provide planning evidence, never protected CI qualification. Findings held by the baseline remain advisory after the deadline, so a policy transition can affect more files than it creates blocking findings.

@@ -41,6 +41,7 @@ test("rope lists public schemas and describes real versioned output", async () =
         "failure",
         "fix",
         "init",
+        "policy impact",
         "preset",
         "preset add",
         "preset adopt",

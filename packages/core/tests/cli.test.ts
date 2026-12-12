@@ -119,6 +119,7 @@ test("schema prints the JSON Schema of a command's --json output", async () => {
       "failure",
       "fix",
       "init",
+      "policy impact",
       "preset",
       "preset add",
       "preset adopt",
