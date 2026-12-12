@@ -189,3 +189,23 @@ rope compare --require-adapter rumdl --json
 The optional JSON `adoption` array lists each required adapter as `covered`, `gap`, or `unconfirmed`, and each external gate as `retained`. Missing comparison evidence, a comparison with zero files on the old side, or an incomplete comparison is unconfirmed and exits 2. Lost files or findings are gaps and exit 1. Incomplete evidence takes precedence. A retained gate records the caller's decision and makes no claim about its execution. A name cannot be required and retained in the same run.
 
 For adapters that cannot independently list their files, including rumdl and the type check, coverage remains unconfirmed. Keep the existing gate until independent evidence establishes equivalence. When these flags are given, unconfirmed required gates make the verdict incomplete and coverage gaps make it not ready. The adoption inventory covers the gates the caller named, so inventory existing commands before relying on it. Named paths qualify only those paths. No configuration or source files are written.
+
+## Trace a Bun script before choosing gates
+
+Pass parsed package.json data to `tracePackageScript` from `@ropes/core`. It defaults to the `check` script. It reads no files and executes no commands.
+
+```ts
+import { tracePackageScript } from "@ropes/core";
+
+const steps = tracePackageScript({
+  scripts: {
+    check: "bun run lint && bun test",
+    lint: "oxlint --deny-warnings .",
+    precheck: "test -d node_modules || ./scripts/bootstrap.sh",
+  },
+});
+```
+
+The trace lists the opaque bootstrap condition, the lint command under `["check", "lint"]`, then the test command. Each step records its script chain, command and status. It describes declared order assuming earlier steps succeed. A `command` can still invoke a wrapper with additional responsibilities. Review each one before choosing which gates to compare or keep.
+
+The trace follows literal `bun run NAME` calls in one manifest, including pre and post hooks and repeated calls. It splits simple commands joined with `&&`. Quoting, conditional alternatives and other unsupported shell syntax leave the script body `opaque`. Forwarded arguments and workspace invocations also stay opaque. Missing references, malformed values and recursion produce `missing`, `invalid` and `cycle` respectively. A chain deeper than 32 entries or expansion beyond 256 steps produces a `limit` marker. Resolve these gaps separately. No trace establishes coverage or changes a comparison verdict.
