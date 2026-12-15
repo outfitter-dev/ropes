@@ -1,14 +1,24 @@
 import { expect, test } from "bun:test";
 import path from "node:path";
 
-import { bunCheckAdapter } from "../src/adapters/bun-check/adapter.ts";
+import { adaptersFor } from "../src/adapters/registry.ts";
+import {
+  PRESET_PATH,
+  ROOT_PATH,
+  tsconfigPreset,
+} from "../src/adapters/tsconfig/preset.ts";
 import { createCommands } from "../src/commands/registry.ts";
 import { CompareReportSchema } from "../src/contracts/compare.ts";
 import { fixtureGit, withFixture } from "./acceptance-repo.ts";
 import { snapshot } from "./repo-bench.ts";
 
-const adapter = bunCheckAdapter({ configFile: "tsconfig.json" });
-const commands = createCommands({ adapters: () => [adapter] });
+const commands = createCommands({
+  adapters: () =>
+    adaptersFor({}).filter(
+      (a) =>
+        a.descriptor.id === "bun-check" || a.descriptor.id === "tsconfig-preset"
+    ),
+});
 const config = `pilot = 0
 exclude = ["node_modules/**"]
 [typescript]
@@ -127,6 +137,75 @@ projectTest(
     const result = await check(root);
     expect(result.report.adoption?.[0]?.status).toBe("unconfirmed");
     expect(result.report.compared[0]?.reason).toContain("other/tsconfig.json");
+    expect(result.code).toBe(2);
+  }
+);
+
+projectTest(
+  "an enabled comparison reports every input omitted by policy",
+  async (root) => {
+    await Bun.write(
+      path.join(root, "ropes.toml"),
+      config.replace("node_modules/**", "src/**")
+    );
+    const result = await check(root);
+    expect(result.report.adoption?.[0]?.status).toBe("gap");
+    expect(
+      result.report.compared[0]?.toolOnly.map((input) => input.path)
+    ).toEqual(["src/nested/a.ts"]);
+    expect(result.code).toBe(1);
+  }
+);
+
+projectTest(
+  "only the inherited and unmodified compiler preset is setup",
+  async (root) => {
+    const native = path.join(root, ROOT_PATH);
+    const kept = path.join(root, PRESET_PATH);
+    const inputs = project(["src/nested/a.ts"]);
+    const setup = await tsconfigPreset().fix({
+      package: ".",
+      paths: [PRESET_PATH, ROOT_PATH],
+      root,
+    });
+    expect(setup.map((file) => file.status)).toEqual(["fixed", "fixed"]);
+    await fixtureGit(root, "add", "--force", "--", PRESET_PATH);
+    await Bun.write(
+      path.join(root, "ropes.toml"),
+      config.replace("preset = false", "preset = true")
+    );
+    const inherited = await Bun.file(native).text();
+    const covered = await check(root);
+    expect(covered.code).toBe(0);
+    expect(covered.report.adoption?.[0]?.status).toBe("covered");
+    await Bun.write(native, inputs);
+    const unlinked = await check(root);
+    expect(unlinked.report.compared[0]?.reason).toContain(PRESET_PATH);
+    await Bun.write(native, inherited);
+    await Bun.write(kept, '{"compilerOptions":{},"include":["src"]}');
+    const changed = await check(root);
+    expect(changed.report.adoption?.[0]?.status).toBe("unconfirmed");
+    expect(changed.code).toBe(2);
+  }
+);
+
+projectTest(
+  "missing generated types take precedence over a policy exclusion",
+  async (root) => {
+    await Bun.write(
+      path.join(root, "ropes.toml"),
+      config.replace("node_modules/**", "src/**")
+    );
+    await Bun.write(
+      path.join(root, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: { types: [] },
+        include: ["src/**/*.ts", ".next/types/**/*.ts"],
+      })
+    );
+    const result = await check(root);
+    expect(result.report.adoption?.[0]?.status).toBe("unconfirmed");
+    expect(result.report.compared[0]?.reason).toContain(".next/types");
     expect(result.code).toBe(2);
   }
 );

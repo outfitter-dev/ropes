@@ -86,13 +86,17 @@ export const otherProject = async (
   root: string,
   configFile: string,
   present: readonly string[],
-  inputs: readonly string[]
+  inputs: readonly string[],
+  preset: string | undefined
 ): Promise<string | undefined> => {
   const stem = path.parse(configFile).name.toLowerCase();
   const matches = (file: string) => {
     const name = path.posix.basename(file).toLowerCase();
     return (
-      file !== configFile && name.startsWith(stem) && name.endsWith(".json")
+      file !== configFile &&
+      file !== preset &&
+      name.startsWith(stem) &&
+      name.endsWith(".json")
     );
   };
   const visible = present.find(matches);

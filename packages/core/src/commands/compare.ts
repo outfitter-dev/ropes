@@ -89,13 +89,10 @@ const compareOne = async (
     on && request.requireAdapters?.includes(id) === true
       ? adapter.projectCoverage
       : undefined;
-  if (
-    project !== undefined &&
-    (plan.selection.kind !== "workspace" || mine.size === 0)
-  ) {
+  if (project !== undefined && plan.selection.kind !== "workspace") {
     return unread(
       adapter.descriptor,
-      "Project coverage requires a whole workspace with selected files."
+      "Project coverage requires the whole workspace."
     );
   }
   const list =

@@ -4,6 +4,7 @@ import path from "node:path";
 import type { Covered } from "../../../adapter.ts";
 import { exec } from "../../../exec.ts";
 import type { Exit } from "../../../exec.ts";
+import { missingCodegenReason } from "../../codegen.ts";
 import {
   configRefusal,
   findTscBinary,
@@ -93,7 +94,11 @@ const inputs = async (
 
 /** Compare native project lists, separately from file-mode check selection. */
 export const compilerCoverage =
-  (command: string, configFile: string) =>
+  (
+    command: string,
+    configFile: string,
+    inheritedPreset?: (root: string) => Promise<string | undefined>
+  ) =>
   async (root: string, present: readonly string[]): Promise<Covered> => {
     const config = path.join(root, configFile);
     const canonical = await realpath(root);
@@ -118,6 +123,10 @@ export const compilerCoverage =
       (!Array.isArray(parsed.references) || parsed.references.length > 0)
     ) {
       return incomplete("Compare each referenced TypeScript project directly");
+    }
+    const missing = await missingCodegenReason(root, configFile);
+    if (missing !== null) {
+      return incomplete(missing);
     }
     const tsc = await findTscBinary(root);
     const bun = Bun.which(command);
@@ -164,7 +173,8 @@ export const compilerCoverage =
         canonical,
         configFile,
         present,
-        before.files
+        before.files,
+        await inheritedPreset?.(canonical)
       );
       return other === undefined
         ? before
