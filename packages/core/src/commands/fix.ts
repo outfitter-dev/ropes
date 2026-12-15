@@ -16,7 +16,7 @@ import type {
 } from "./command.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps, Prepared, PrepareResult } from "./prepare.ts";
-import { collectPreviewInputs } from "./preview-inputs.ts";
+import { collectPreviewInputs, previewPaths } from "./preview-inputs.ts";
 import { CopyError, withCopy } from "./scratch.ts";
 import { setupLinkProblem } from "./setup-links.ts";
 import { prepareSetup } from "./setup.ts";
@@ -87,6 +87,15 @@ const respond = (
 
 export type FixRun = Operation<FixReport>;
 
+export const combinedRepairs = (
+  first: FixReport,
+  next: FixReport
+): FixReport => ({
+  ...next,
+  changed: [...new Set([...first.changed, ...next.changed])],
+  diff: first.diff + next.diff,
+});
+
 export interface WriteOptions {
   readonly dryRun: boolean;
   readonly mode: WriteMode;
@@ -95,7 +104,8 @@ export interface WriteOptions {
   /** Checks on a repaired setup need their own inputs in the copy. */
   readonly afterPreview?: {
     readonly prepare: () => Promise<PrepareResult>;
-    readonly inspect: (copy: string) => Promise<void>;
+    /** True if the inspection changed an input to the setup plan. */
+    readonly inspect: (copy: string, changed: boolean) => Promise<boolean>;
   };
 }
 
@@ -121,17 +131,6 @@ export const writePlan = async (
     };
   }
   try {
-    // A file an adapter reads beside its own decides what it writes, so the
-    // copy holds it even where git ignores it. A missing one is left out.
-    const beside = prepared.adapters.flatMap(
-      ({ descriptor }) => descriptor.beside ?? []
-    );
-    const paths = [
-      ...plan.paths.map((entry) => entry.path),
-      ...also,
-      ...beside,
-      ...(prepared.protectedPaths?.keys() ?? []),
-    ];
     const checks = await options.afterPreview?.prepare();
     if (checks?.ok === false) {
       return checks;
@@ -140,19 +139,27 @@ export const writePlan = async (
     const uniqueInputs = [
       ...new Map(inputs.map((input) => [input.path, input])).values(),
     ];
-    const report = await withCopy(
+    return await withCopy<FixRun>(
       root,
-      paths,
+      previewPaths(prepared, also),
       async (copy) => {
         const preview = await apply(prepared, copy, { dryRun, mode });
-        if (preview.changed.length > 0) {
-          await options.afterPreview?.inspect(copy);
+        const update = await options.afterPreview?.inspect(
+          copy,
+          preview.changed.length > 0
+        );
+        if (update !== true) {
+          return { ok: true, value: preview };
         }
-        return preview;
+        const problem = await setupLinkProblem({ ...plan, root: copy });
+        if (problem !== null) {
+          return { error: problem, ok: false };
+        }
+        const refreshed = await apply(prepared, copy, { dryRun, mode });
+        return { ok: true, value: combinedRepairs(preview, refreshed) };
       },
       uniqueInputs
     );
-    return { ok: true, value: report };
   } catch (error) {
     if (error instanceof CopyError) {
       return { error: error.message, ok: false };

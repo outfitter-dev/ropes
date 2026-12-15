@@ -14,7 +14,7 @@ import type {
   Operation,
   ReadRequest,
 } from "./command.ts";
-import { baselineUpkeep, refreshAfterBaseline } from "./doctor-baseline.ts";
+import { doctorBaseline, refreshAfterBaseline } from "./doctor-baseline.ts";
 import { writePlan } from "./fix.ts";
 import type { FixRun } from "./fix.ts";
 import { idleOf } from "./idle.ts";
@@ -156,34 +156,20 @@ const inspectDoctor = async (
   const old = fixing
     ? await oldConfigs(setup.adapters, setup.plan, root, setup.config)
     : null;
-  const upkeep = (previewRoot?: string) =>
-    baselineUpkeep(
-      root,
-      {
-        dryRun: request.dryRun === true,
-        fix: fixing,
-        ...(previewRoot === undefined ? {} : { previewRoot }),
-        strict: request.strict === true,
-      },
-      deps
-    );
-  let preview: { baseline: DoctorReport["baseline"] } | undefined;
+  const record = doctorBaseline(
+    setup,
+    {
+      dryRun: request.dryRun === true,
+      fix: fixing,
+      strict: request.strict === true,
+    },
+    deps
+  );
   const ran: FixRun = fixing
     ? await writePlan(setup, {
         ...(setup.plan.baseline === undefined
           ? {}
-          : {
-              afterPreview: {
-                inspect: async (copy: string) => {
-                  preview = { baseline: await upkeep(copy) };
-                },
-                prepare: () =>
-                  prepare(
-                    { cwd: root, paths: [], strict: request.strict === true },
-                    deps
-                  ),
-              },
-            }),
+          : { afterPreview: record.preview }),
         also: old?.files ?? [],
         dryRun: request.dryRun === true,
         mode: "doctor",
@@ -201,15 +187,8 @@ const inspectDoctor = async (
   if (typeof found === "string") {
     return { error: found, ok: false };
   }
-  const baseline = preview === undefined ? await upkeep() : preview.baseline;
-  // If baseline upkeep lowered ceilings in `.ropes/baseline.json`, re-project
-  // managed tool configs in the same run so overrides reflect the new limits.
-  const synced = await refreshAfterBaseline(
-    setup,
-    ran.value,
-    old?.files ?? [],
-    baseline
-  );
+  const baseline = await record.result();
+  const synced = await refreshAfterBaseline(setup, ran.value, baseline);
   if (!synced.ok) {
     return { error: synced.error, ok: false };
   }

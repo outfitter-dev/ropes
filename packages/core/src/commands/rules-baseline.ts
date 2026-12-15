@@ -173,7 +173,9 @@ export const settleBaseline = async (
     totalLowered,
     allDropped.length
   );
-  const wrote = await emitted(target, next.entries, settledCeilings.ceilings, {
+  const wrote = await emitted(target, next.entries, settledCeilings, {
+    config,
+    previewRoot: plan.root === root.root ? undefined : plan.root,
     same,
     write: request.yes === true,
   });

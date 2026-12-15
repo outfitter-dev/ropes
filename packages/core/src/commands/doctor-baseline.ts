@@ -4,7 +4,8 @@ import type { FixReport } from "../contracts/fix.ts";
 import { absentFrom, strayBaseline } from "./baseline-paths.ts";
 import { readBaseline } from "./baseline.ts";
 import type { Operation } from "./command.ts";
-import { writePlan } from "./fix.ts";
+import { combinedRepairs, writePlan } from "./fix.ts";
+import { prepare } from "./prepare.ts";
 import type { CommandDeps, Prepared } from "./prepare.ts";
 import { prepareBaseline, settleBaseline } from "./rules-baseline.ts";
 
@@ -38,7 +39,7 @@ const report = async (root: string): Promise<BaselineUpkeep | undefined> => {
  * a finding, and it leaves a count under a rule Ropes does not ship to
  * `rope rules baseline`, where a person sees the change first.
  */
-export const baselineUpkeep = async (
+const baselineUpkeep = async (
   root: string,
   on: {
     readonly dryRun: boolean;
@@ -85,17 +86,48 @@ export const baselineUpkeep = async (
   };
 };
 
+/** Reuse the one whole-workspace observation made against the repaired copy. */
+export const doctorBaseline = (
+  setup: Prepared,
+  on: {
+    readonly dryRun: boolean;
+    readonly fix: boolean;
+    readonly strict: boolean;
+  },
+  deps: CommandDeps
+) => {
+  const { root } = setup.root;
+  let observed: Promise<BaselineUpkeep | undefined> | undefined;
+  return {
+    preview: {
+      inspect: async (copy: string, changed: boolean) => {
+        // A current setup can still need a new projection after a source file shrinks.
+        if (!changed && (setup.plan.maxLines?.ceilings.length ?? 0) === 0) {
+          return false;
+        }
+        observed = baselineUpkeep(root, { ...on, previewRoot: copy }, deps);
+        const record = await observed;
+        return (
+          setup.plan.maxLines !== undefined &&
+          record !== undefined &&
+          record.diff !== ""
+        );
+      },
+      prepare: () => prepare({ cwd: root, paths: [], strict: on.strict }, deps),
+    },
+    result: () => observed ?? baselineUpkeep(root, on, deps),
+  };
+};
+
 export const refreshAfterBaseline = async (
   setup: Prepared,
   first: FixReport,
-  also: readonly string[],
   baseline: BaselineUpkeep | undefined
 ): Promise<Operation<FixReport>> => {
   if (first.dryRun || baseline?.written !== true) {
     return { ok: true, value: first };
   }
   const refreshed = await writePlan(setup, {
-    also,
     dryRun: false,
     mode: "doctor",
   });
@@ -104,10 +136,6 @@ export const refreshAfterBaseline = async (
   }
   return {
     ok: true,
-    value: {
-      ...refreshed.value,
-      changed: [...new Set([...first.changed, ...refreshed.value.changed])],
-      diff: `${first.diff}${refreshed.value.diff}`,
-    },
+    value: combinedRepairs(first, refreshed.value),
   };
 };
