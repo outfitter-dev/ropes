@@ -4,6 +4,25 @@ Run `rope schema` to list the available schemas. `rope schema explain`, `rope sc
 
 Commands print plain text for people or one structured document with `--json`. `policy snapshot` always prints its JSON artifact. Output can be piped without a terminal.
 
+## Compatibility
+
+Config and JSON formats remain provisional. Publishing a package does not freeze either format. Pin matching versions of `@ropes/cli` and `@ropes/core` and validate each report against the schema from that version.
+
+Keep `pilot = 0` in `ropes.toml`. A missing or unknown marker in a policy file stops commands that load the policy with exit 2. You can still run `rope schema` to inspect the expected format. With no policy file, documented defaults apply. The marker identifies the config format independently of any report version.
+
+Choose the schema by command and options before checking `schemaVersion`. The reports below share version 8 but answer different questions. Keeping their fields in place lets existing readers continue to extract a result, a setup diagnosis, a rule list or a comparison without a migration.
+
+| Command | Fields to read | Schema command |
+| --- | --- | --- |
+| `rope check --json` | `outcome`, `plan`, `steps`, `passed` | `rope schema check` |
+| `rope doctor --json` | `result`, `settings`, `tools` | `rope schema doctor` |
+| `rope rules list --json` | `packs`, `enabled` | `rope schema rules list` |
+| `rope compare --json` | `verdict`, `compared`, `notCompared` | `rope schema compare` |
+
+Reject an unsupported version even if familiar fields are present. When upgrading, run the command again with the pinned CLI and validate the fresh report. Keep archived evidence in its original format.
+
+## Report versions
+
 The current shared output version is 8. Ropes-owned finding IDs are `ropes/managed-file`, `ropes/preset-dependency`, `ropes/fix-conflict`, `ropes/unused-disable`, and `ropes/unknown-disable`. Plans identify Ropes’ built-in setup steps with `tool: "ropes"`.
 
 `parsePlan` and `parseResult` reject older versions, including version 6, version 5 and version 4 plans and results and version 3 results with `cinch/` finding IDs. Rerun the command to produce current qualification evidence. The offline repair reader preserves version 6, version 5, version 4, version 3 and version 2 observations and their original IDs verbatim. New repair submissions require current results. Repair records and policy snapshots retain their own version 1 envelopes. Cleanup reports use envelope version 1 and require the current output version for nested plans and results. Rerun cleanup to replace an older report before qualification.
