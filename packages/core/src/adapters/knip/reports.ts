@@ -5,7 +5,11 @@ import { normalizePath, parseKnipOutput } from "./output.ts";
 const HEADING = /^(?<title>[A-Za-z ]+) \((?<count>[1-9]\d*)\)$/u;
 const ANNOTATION =
   /^::(?<level>error|warning|notice) file=(?<file>.+?),line=\d+,endLine=\d+,col=\d+,endColumn=\d+,title=✂️ Knip \/ (?<title>[A-Za-z ]+)::(?<message>.+)$/u;
-const HINTS = "Configuration hints";
+const HINT_RULES = new Map([
+  ["Configuration hints", "configuration-hint"],
+  ["Tag hints", "tag-hint"],
+]);
+
 const parseAnnotation = (line: string) => {
   const groups = ANNOTATION.exec(line)?.groups;
   if (groups?.file === undefined || groups.message === undefined) {
@@ -21,9 +25,9 @@ const malformed: ParsedKnip = {
 };
 
 /**
- * Knip's JSON omits configuration hints. Its second reporter prints the
- * original issues again, then a counted group of hints with error or notice
- * levels. Only use that group and never forward workflow commands to stdout.
+ * Knip's JSON omits hints. Its second reporter prints the original issues
+ * again, then independently counted groups of configuration and tag hints.
+ * Consume the levels here without forwarding workflow commands to stdout.
  */
 export const parseKnipReports = (
   stdout: string,
@@ -36,13 +40,13 @@ export const parseKnipReports = (
   }
 
   const findings: Finding[] = [...report.findings];
-  let remaining: number | undefined;
+  let group: string | undefined;
+  let remaining = 0;
   for (const line of lines) {
     const heading = HEADING.exec(line)?.groups;
-    if (heading && remaining === undefined) {
-      if (heading.title === HINTS) {
-        remaining = Number(heading.count);
-      }
+    if (heading && remaining === 0) {
+      group = HINT_RULES.get(heading.title ?? "");
+      remaining = group === undefined ? 0 : Number(heading.count);
       continue;
     }
     const match = parseAnnotation(line);
@@ -50,12 +54,13 @@ export const parseKnipReports = (
       return malformed;
     }
     const { level, file, title, message } = match;
-    if (title !== HINTS && remaining === undefined) {
+    const rule = HINT_RULES.get(title ?? "");
+    if (rule === undefined && remaining === 0) {
       continue;
     }
     if (
-      title !== HINTS ||
-      remaining === undefined ||
+      rule === undefined ||
+      rule !== group ||
       remaining === 0 ||
       level === "warning"
     ) {
@@ -68,13 +73,11 @@ export const parseKnipReports = (
         message,
         path: normalizePath(file),
         range: { start: { column: 1, line: 1 } },
-        rule: "configuration-hint",
+        rule,
         severity: "error",
         source,
       });
     }
   }
-  return remaining !== undefined && remaining > 0
-    ? malformed
-    : { findings, ok: true };
+  return remaining > 0 ? malformed : { findings, ok: true };
 };
