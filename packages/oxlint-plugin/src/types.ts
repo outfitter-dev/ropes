@@ -1,4 +1,5 @@
 export interface AstNode {
+  readonly parent?: AstNode | null;
   readonly range: readonly [number, number];
   readonly type: string;
 }
@@ -18,6 +19,11 @@ export interface TemplateLiteralNode extends AstNode {
   readonly expressions: readonly AstNode[];
   readonly quasis: readonly TemplateElementNode[];
   readonly type: "TemplateLiteral";
+}
+
+export interface TaggedTemplateNode extends AstNode {
+  readonly tag: AstNode;
+  readonly quasi: TemplateLiteralNode;
 }
 
 export interface StringLiteralNode extends AstNode {
