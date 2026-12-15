@@ -186,6 +186,35 @@ export const bindCall = (
   return { defaults, local };
 };
 
+export const isBlock = (
+  node: AstNode | undefined
+): node is AstNode & { readonly body: readonly AstNode[] } =>
+  node?.type === "BlockStatement";
+
+// A straight-line factory may name its returned callback before returning it.
+// Leave factories with conditional exits or arbitrary statements unresolved.
+const returnedValue = (body: AstNode | undefined): AstNode | undefined => {
+  if (!isBlock(body)) {
+    return body;
+  }
+  for (const step of body.body) {
+    if (
+      step.type === "ReturnStatement" &&
+      "argument" in step &&
+      isNode(step.argument)
+    ) {
+      return step.argument;
+    }
+    if (
+      step.type !== "VariableDeclaration" &&
+      step.type !== "FunctionDeclaration"
+    ) {
+      return undefined;
+    }
+  }
+  return undefined;
+};
+
 export const invokedFunction = (
   site: CallSite,
   input: AstNode | undefined
@@ -204,7 +233,7 @@ export const invokedFunction = (
       factory.generator !== true
     ) {
       const { local } = bindCall(site, factory, callee.arguments ?? []);
-      const result = valueAt(local, factory.body);
+      const result = valueAt(local, returnedValue(factory.body));
       if (isFunctionLike(result)) {
         return { fn: result, site: local };
       }

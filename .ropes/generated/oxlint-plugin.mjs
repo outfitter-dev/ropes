@@ -856,6 +856,21 @@ const bindCall = (site, fn, args) => {
   }
   return { defaults, local };
 };
+const isBlock = (node) => node?.type === "BlockStatement";
+const returnedValue = (body) => {
+  if (!isBlock(body)) {
+    return body;
+  }
+  for (const step of body.body) {
+    if (step.type === "ReturnStatement" && "argument" in step && isNode(step.argument)) {
+      return step.argument;
+    }
+    if (step.type !== "VariableDeclaration" && step.type !== "FunctionDeclaration") {
+      return;
+    }
+  }
+  return;
+};
 const invokedFunction = (site, input) => {
   const callee = valueAt(site, input);
   if (isFunctionLike(callee)) {
@@ -865,7 +880,7 @@ const invokedFunction = (site, input) => {
     const factory = valueAt(site, callee.callee);
     if (isFunctionLike(factory) && factory.async !== true && factory.generator !== true) {
       const { local } = bindCall(site, factory, callee.arguments ?? []);
-      const result = valueAt(local, factory.body);
+      const result = valueAt(local, returnedValue(factory.body));
       if (isFunctionLike(result)) {
         return { fn: result, site: local };
       }
@@ -903,11 +918,14 @@ const shortCircuits = (operator, value) => {
   }
   return value !== undefined && value !== null;
 };
-const evaluatedChildren = (site, node) => {
+const knownCondition = (site, node) => {
+  const value = valueAt(site, node);
+  return value === null || isLiteral2(value) ? Boolean(value?.value) : undefined;
+};
+const conditionalChildren = (site, node) => {
   if ((node.type === "IfStatement" || node.type === "ConditionalExpression") && "test" in node && isNode(node.test) && "consequent" in node && "alternate" in node) {
-    const test = valueAt(site, node.test);
-    if (test === null || isLiteral2(test)) {
-      const truthy = Boolean(test?.value);
+    const truthy = knownCondition(site, node.test);
+    if (truthy !== undefined) {
       const branch = truthy ? node.consequent : node.alternate;
       return isNode(branch) ? [node.test, branch] : [node.test];
     }
@@ -918,7 +936,23 @@ const evaluatedChildren = (site, node) => {
       return [node.left];
     }
   }
-  return childrenOf(node);
+  return;
+};
+const terminators = new Set([
+  "BreakStatement",
+  "ContinueStatement",
+  "ReturnStatement",
+  "ThrowStatement"
+]);
+const evaluatedChildren = (site, node) => {
+  if (isBlock(node)) {
+    const last = node.body.findIndex((step) => terminators.has(step.type));
+    return node.body.slice(0, last === -1 ? undefined : last + 1);
+  }
+  if ((node.type === "WhileStatement" || node.type === "ForStatement") && "test" in node && isNode(node.test) && knownCondition(site, node.test) === false) {
+    return "init" in node && isNode(node.init) ? [node.init, node.test] : [node.test];
+  }
+  return conditionalChildren(site, node) ?? childrenOf(node);
 };
 const callHistory = () => {
   const visited = new Map;
