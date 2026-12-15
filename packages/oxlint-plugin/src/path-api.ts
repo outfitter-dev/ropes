@@ -2,11 +2,12 @@ import {
   isIdentifier,
   isMemberExpression,
   staticString,
+  unwrapExpr,
 } from "./ast-helpers.ts";
 import type { Source } from "./bindings.ts";
 import { bindingOf, stableValue } from "./bindings.ts";
-import { moduleReference } from "./module-reference.ts";
-import type { AstNode } from "./types.ts";
+import { moduleReference, selectedMember } from "./module-reference.ts";
+import type { AstNode, ImportExpressionNode } from "./types.ts";
 
 type Family = "fs" | "path";
 const moduleFamily = (name: string): Family | undefined => {
@@ -27,6 +28,21 @@ const variant = (
     ? name === "win32" || name === "posix"
     : family === "fs" && name === "promises";
 
+const isImport = (node: AstNode): node is ImportExpressionNode =>
+  node.type === "ImportExpression";
+
+// Only the fulfilled namespace exposes path APIs. Ignore a bare promise.
+const awaited = (node: AstNode): boolean => {
+  let { parent } = node;
+  while (parent && unwrapExpr(parent) === node) {
+    if (parent.type === "AwaitExpression") {
+      return true;
+    }
+    ({ parent } = parent);
+  }
+  return false;
+};
+
 const namespace = (
   source: Source,
   node: AstNode | undefined
@@ -36,6 +52,10 @@ const namespace = (
   }
   if (isIdentifier(node) && bindingOf(source, node)?.defs[0] === undefined) {
     return node.name === "fs" || node.name === "path" ? node.name : undefined;
+  }
+  if (isImport(node)) {
+    const name = staticString(node.source);
+    return name !== undefined && awaited(node) ? moduleFamily(name) : undefined;
   }
   const ref = moduleReference(source, node);
   if (!ref) {
@@ -86,8 +106,13 @@ export const pathApi = (
 ): string | undefined => {
   const node = stableValue(source, input);
   if (isIdentifier(node)) {
-    if (bindingOf(source, node)?.defs[0] === undefined) {
+    const def = bindingOf(source, node)?.defs[0];
+    if (def === undefined) {
       return node.name;
+    }
+    if (def.type === "Variable") {
+      const name = selectedMember(def.node.id, node.name);
+      return supported(receiver(source, def.node.init ?? undefined), name);
     }
     const ref = moduleReference(source, node);
     return ref && supported(moduleFamily(ref.module), ref.member);

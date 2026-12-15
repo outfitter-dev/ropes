@@ -488,7 +488,12 @@ const pathFlow = (source) => {
       "ForInStatement:exit": join,
       "ForOfStatement > .body": optional,
       "ForOfStatement:exit": join,
-      "ForStatement > .body": optional,
+      "ForStatement > .body"(node) {
+        if (node.parent) {
+          join(node.parent);
+          fork(node.parent);
+        }
+      },
       "ForStatement > .update": optional,
       "ForStatement:exit": join,
       FunctionDeclaration: fork,
@@ -572,12 +577,27 @@ const moduleFamily = (name) => {
   return;
 };
 const variant = (family, name) => family === "path" ? name === "win32" || name === "posix" : family === "fs" && name === "promises";
+const isImport = (node) => node.type === "ImportExpression";
+const awaited = (node) => {
+  let { parent } = node;
+  while (parent && unwrapExpr(parent) === node) {
+    if (parent.type === "AwaitExpression") {
+      return true;
+    }
+    ({ parent } = parent);
+  }
+  return false;
+};
 const namespace = (source, node) => {
   if (!node) {
     return;
   }
   if (isIdentifier(node) && bindingOf(source, node)?.defs[0] === undefined) {
     return node.name === "fs" || node.name === "path" ? node.name : undefined;
+  }
+  if (isImport(node)) {
+    const name = staticString2(node.source);
+    return name !== undefined && awaited(node) ? moduleFamily(name) : undefined;
   }
   const ref = moduleReference(source, node);
   if (!ref) {
@@ -606,8 +626,13 @@ const supported = (family, name) => {
 const pathApi = (source, input) => {
   const node = stableValue(source, input);
   if (isIdentifier(node)) {
-    if (bindingOf(source, node)?.defs[0] === undefined) {
+    const def = bindingOf(source, node)?.defs[0];
+    if (def === undefined) {
       return node.name;
+    }
+    if (def.type === "Variable") {
+      const name = selectedMember(def.node.id, node.name);
+      return supported(receiver(source, def.node.init ?? undefined), name);
     }
     const ref = moduleReference(source, node);
     return ref && supported(moduleFamily(ref.module), ref.member);
@@ -1313,7 +1338,7 @@ const fromOs = (source) => {
   const name = staticString2(source);
   return name === "os" || name === "node:os";
 };
-const isImport = (node) => node.type === "ImportExpression";
+const isImport2 = (node) => node.type === "ImportExpression";
 const isPattern = (node) => node?.type === "ObjectPattern";
 const hasDefault = (node) => node?.type === "AssignmentPattern";
 const destructuredKey = (pattern, name) => {
@@ -1349,7 +1374,7 @@ const imported = (binding) => {
   return name === "tmpdir" ? "tmpdir" : undefined;
 };
 const loaded = (source, node) => {
-  if (isImport(node)) {
+  if (isImport2(node)) {
     return fromOs(node.source) ? "namespace" : undefined;
   }
   if (!isCallExpression(node)) {

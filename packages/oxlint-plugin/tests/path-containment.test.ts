@@ -142,3 +142,59 @@ withOxlint(
     );
   }
 );
+
+withOxlint(
+  "destructured Node namespaces and static awaited imports retain provenance",
+  async () => {
+    await expectReports(
+      config,
+      {
+        "common-namespace.cjs":
+          'const ns=require("node:path");const {relative:diff}=ns;diff(a,b).startsWith("../");',
+        "default.ts":
+          'import path from "node:path";const {relative}=path;relative(a,b).startsWith("../");',
+        "dynamic.ts":
+          'const path=await import("node:path");path.relative(root,file).startsWith("../");',
+        "filesystem.ts":
+          'const {realpath:canonical}=await import("node:fs/promises");(await canonical(file)).startsWith(base+"/");',
+        "posix.ts":
+          'import * as ns from "node:path";const p=ns.posix; const {relative:diff,sep:s}=p;diff(a,b).startsWith(".."+s);',
+        "variant.ts":
+          'const p=await import("path");const {relative:diff}=p.win32;diff(a,b)==="..";',
+      },
+      {
+        "cycle.ts": 'const {relative:r}=p, p=r;r(a,b).startsWith("../");',
+        "foreign.ts":
+          'const {relative}=await import("./labels");relative(a,b).startsWith("../");',
+        "mutable.ts":
+          'import p from "path";let {relative}=p;relative=label;relative(a,b)==="..";',
+        "shadow.ts":
+          'import p from "path";function f(p){const {relative}=p; relative(a,b)==="..";}',
+        "unawaited.ts": 'const p=import("node:path");p.relative(a,b)==="..";',
+        "unknown.ts": 'const p=await import(specifier);p.relative(a,b)==="..";',
+      }
+    );
+  }
+);
+
+withOxlint(
+  "for loops preserve both initial and subsequent path evidence",
+  async () => {
+    await expectReports(
+      config,
+      {
+        "first.ts":
+          'for(let dir=path.relative(root,file);dir;dir=path.dirname(dir)){if(dir==="..")break;}',
+        "later.ts":
+          'for(let dir=label;go();dir=path.relative(root,file)){if(dir==="..")break;}',
+        "optional.ts":
+          'let dir=path.relative(root,file);for(;go();dir=label){dir=other;}dir==="..";',
+      },
+      {
+        "cleared.ts":
+          'for(let dir=relative(a,b);go();dir=relative(c,d)){dir=label;dir==="..";}',
+        "safe.ts": 'for(let dir=label;go();dir=path.dirname(dir)){dir==="..";}',
+      }
+    );
+  }
+);

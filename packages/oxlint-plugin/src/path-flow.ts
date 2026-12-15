@@ -104,7 +104,14 @@ export const pathFlow = (source: Source) => {
       "ForInStatement:exit": join,
       "ForOfStatement > .body": optional,
       "ForOfStatement:exit": join,
-      "ForStatement > .body": optional,
+      // Oxlint visits the update before the body. Its writes are possible
+      // on later iterations only. Keep the initial inputs for the first one.
+      "ForStatement > .body"(node: AstNode) {
+        if (node.parent) {
+          join(node.parent);
+          fork(node.parent);
+        }
+      },
       "ForStatement > .update": optional,
       "ForStatement:exit": join,
       FunctionDeclaration: fork,
