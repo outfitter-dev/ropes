@@ -1,7 +1,8 @@
 import path from "node:path";
 
 import { exec } from "../../../exec.ts";
-import type { RanCode } from "../../../replaced.ts";
+import type { AllowedCode, RanCode } from "../../../replaced.ts";
+import { authorizeEntry } from "./authorization.ts";
 import type { ScriptReader } from "./names.ts";
 
 /** Stands before the config in what the script's process prints. */
@@ -55,16 +56,34 @@ const load = async (root: string, name: string): Promise<unknown> => {
  * it exports, as data. Each script runs once, and is added to `ran` before
  * it starts, so a script that fails is still named.
  */
-export const scriptReader = (ran: RanCode[]): ScriptReader => {
+export interface ScriptAccess {
+  readonly read: ScriptReader;
+  readonly refusal: () => string | undefined;
+}
+
+export const scriptReader = (
+  ran: RanCode[],
+  allowed: AllowedCode
+): ScriptAccess => {
   const read = new Map<string, Promise<unknown>>();
-  return (root, name) => {
+  let refusal: string | undefined;
+  const reader: ScriptReader = (root, name) => {
     const known = read.get(name);
     if (known !== undefined) {
       return known;
     }
-    ran.push({ file: name, kind: "config" });
-    const loading = load(root, name);
+    const loading = authorizeEntry(root, name, "config", allowed).then(
+      async (leave) => {
+        if (!leave.ok) {
+          refusal = leave.reason;
+          return null;
+        }
+        ran.push({ file: name, kind: "config" });
+        return await load(root, name);
+      }
+    );
     read.set(name, loading);
     return loading;
   };
+  return { read: reader, refusal: () => refusal };
 };

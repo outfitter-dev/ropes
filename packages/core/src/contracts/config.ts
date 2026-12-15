@@ -43,8 +43,21 @@ export interface Delegate {
   };
 }
 
+/** Exact repository-relative entry files for one replaced tool. */
+export interface CodeFiles {
+  readonly config?: readonly string[] | undefined;
+  readonly extensions?: readonly string[] | undefined;
+}
+
+/** Comparison bundle name, then the tool that owns each set of entry files. */
+export type NamedCode = Readonly<
+  Record<string, Readonly<Record<string, CodeFiles>>>
+>;
+
 /** What the loader hands to the resolver. Later overrides win. */
 export interface RopesConfig {
+  /** Inert until a caller selects a name for a single comparison. */
+  readonly compare?: { readonly "allow-code": NamedCode };
   readonly delegates?: readonly Delegate[];
   /**
    * The facts about text files the config states. Absent when the file has

@@ -13,6 +13,7 @@ import type { EnforcementSetting } from "../contracts/enforcement.ts";
 import { InstallSchema } from "../contracts/install.ts";
 import type { PolicyValue, Provenance } from "../contracts/plan.ts";
 import { TerminologySettingsSchema } from "../contracts/terminology.ts";
+import { CompareSchema } from "./compare-code.ts";
 import { DelegatesSchema } from "./delegates.ts";
 import {
   Globs,
@@ -44,6 +45,7 @@ const OverrideSchema = z.strictObject({
  * The loader and the published JSON Schema both come from this definition.
  */
 export const ConfigFileSchema = z.strictObject({
+  compare: CompareSchema.optional(),
   css: OPT_IN.css.optional(),
   deadcode: OPT_IN.deadcode.optional(),
   delegates: DelegatesSchema.optional(),
@@ -163,6 +165,10 @@ const enforcementSettings = (
     value,
   }));
 
+const compareOf = (
+  compare: z.infer<typeof CompareSchema> | undefined
+): Pick<RopesConfig, "compare"> => (compare === undefined ? {} : { compare });
+
 const build = (
   table: z.infer<typeof ConfigFileSchema>,
   origin: TableOrigin
@@ -222,6 +228,7 @@ const build = (
     }
   );
   return {
+    ...compareOf(table.compare),
     ...(table.delegates === undefined
       ? {}
       : {
