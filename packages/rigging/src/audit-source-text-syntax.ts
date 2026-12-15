@@ -4,10 +4,7 @@ import { functionLike, readKind } from "./audit-read-bindings.ts";
 
 export { readKind } from "./audit-read-bindings.ts";
 export type { ReadKind } from "./audit-read-bindings.ts";
-export type ConsumerMatcher =
-  | "includes"
-  | "match-all"
-  | "regex-test"
+export type ExpectMatcher =
   | "to-be"
   | "to-contain"
   | "to-end-with"
@@ -16,6 +13,11 @@ export type ConsumerMatcher =
   | "to-match-inline-snapshot"
   | "to-match-object"
   | "to-match-snapshot";
+export type ConsumerMatcher =
+  | ExpectMatcher
+  | "includes"
+  | "match-all"
+  | "regex-test";
 
 export interface Scope {
   readonly end: number;
@@ -116,7 +118,7 @@ const rootedInExpectCall = (node: ts.Expression): boolean => {
     : false;
 };
 
-const expectMatchers = new Map<string, ConsumerMatcher>([
+const expectMatchers = new Map<string, ExpectMatcher>([
   ["toBe", "to-be"],
   ["toContain", "to-contain"],
   ["toEndWith", "to-end-with"],
@@ -152,6 +154,19 @@ const regexReceiver = (node: ts.Expression): boolean => {
   );
 };
 
+/** Direct expect matchers are a narrower set than general text consumers. */
+export const expectMatcherKind = (
+  call: ts.CallExpression
+): ExpectMatcher | "other-expect" | undefined => {
+  if (
+    !ts.isPropertyAccessExpression(call.expression) ||
+    !rootedInExpectCall(call.expression.expression)
+  ) {
+    return undefined;
+  }
+  return expectMatchers.get(call.expression.name.text) ?? "other-expect";
+};
+
 export const matcherKind = (
   call: ts.CallExpression
 ): ConsumerMatcher | undefined => {
@@ -159,8 +174,8 @@ export const matcherKind = (
     return undefined;
   }
   const name = call.expression.name.text;
-  const expect = expectMatchers.get(name);
-  if (expect !== undefined && rootedInExpectCall(call.expression.expression)) {
+  const expect = expectMatcherKind(call);
+  if (expect !== undefined && expect !== "other-expect") {
     return expect;
   }
   if (name === "test") {
