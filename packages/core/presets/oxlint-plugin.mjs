@@ -352,7 +352,7 @@ const unwrapExpr = (node) => {
       current = current.argument;
       continue;
     }
-    if ((current.type === "TSAsExpression" || current.type === "TSSatisfiesExpression" || current.type === "TSNonNullExpression" || current.type === "ChainExpression" || current.type === "ParenthesizedExpression") && hasExpression(current) && current.expression !== undefined) {
+    if ((current.type === "TSAsExpression" || current.type === "TSSatisfiesExpression" || current.type === "TSTypeAssertion" || current.type === "TSNonNullExpression" || current.type === "ChainExpression" || current.type === "ParenthesizedExpression") && hasExpression(current) && current.expression !== undefined) {
       current = current.expression;
       continue;
     }
@@ -691,142 +691,231 @@ const noNestedBarrelRule = {
   }
 };
 
-// packages/oxlint-plugin/src/no-one-shot-process-gone.ts
-const isProcessKillZero = (node) => {
-  const expr = unwrapExpr(node);
-  if (!isCallExpression(expr)) {
-    return false;
+// packages/oxlint-plugin/src/bindings.ts
+const bindingOf = (source, node) => {
+  let scope = source.getScope(node);
+  while (scope !== null) {
+    const binding = scope.set.get(node.name);
+    if (binding !== undefined) {
+      return binding;
+    }
+    scope = scope.upper;
   }
-  const callee = unwrapExpr(expr.callee);
-  if (!isMemberExpression(callee) || callee.computed === true || !isIdentifier(callee.object) || callee.object.name !== "process" || !isIdentifier(callee.property) || callee.property.name !== "kill") {
-    return false;
-  }
-  const signalArg = unwrapExpr(expr.arguments?.[1]);
-  return isLiteral2(signalArg) && signalArg.value === 0;
+  return;
 };
-const isAstNode = (value) => typeof value === "object" && value !== null && ("type" in value) && typeof value.type === "string";
-const containsProcessKillZero = (node, depth = 0) => {
-  if (node === null || node === undefined || depth > 12) {
+
+// packages/oxlint-plugin/src/process-callbacks.ts
+const isNode = (value) => typeof value === "object" && value !== null && ("type" in value) && typeof value.type === "string";
+const valueAt = (site, input) => {
+  let node = unwrapExpr(input);
+  const seen = new Set;
+  while (isIdentifier(node)) {
+    const binding = bindingOf(site.source, node);
+    if (!binding || binding.defs.length === 0) {
+      return node;
+    }
+    if (seen.has(binding) || binding.references.some((r) => r.isWrite() && r.init !== true)) {
+      return;
+    }
+    seen.add(binding);
+    const definitions = binding.defs.filter((d) => d.type !== "FunctionName" || d.node.type !== "TSDeclareFunction");
+    const [definition] = definitions;
+    if (definitions.length !== 1) {
+      return;
+    }
+    if (definition?.type === "Parameter") {
+      return site.parameters.get(binding);
+    }
+    if (definition?.type === "ImportBinding") {
+      return node;
+    }
+    if (definition?.type === "FunctionName") {
+      return definition.node;
+    }
+    if (definition?.type !== "Variable" || !isIdentifier(definition.node.id)) {
+      return;
+    }
+    node = unwrapExpr(definition.node.init);
+  }
+  return node;
+};
+const testModules = new Set([
+  "bun:test",
+  "vitest",
+  "@jest/globals",
+  "expect",
+  "@playwright/test"
+]);
+const isRuntimeName = (site, input, name) => {
+  const node = valueAt(site, input);
+  if (!isIdentifier(node)) {
     return false;
   }
-  if (isProcessKillZero(node)) {
-    return true;
+  const def = bindingOf(site.source, node)?.defs[0];
+  if (!def) {
+    return node.name === name;
   }
+  if (def.type !== "ImportBinding" || !("source" in def.parent)) {
+    return false;
+  }
+  const mod = staticString2(def.parent.source);
+  const imported = "imported" in def.node ? def.node.imported?.name : undefined;
+  if (name === "process") {
+    return (mod === "node:process" || mod === "process") && (imported === undefined || imported === "default");
+  }
+  return mod !== undefined && testModules.has(mod) && (imported === "expect" || mod === "expect" && def.node.type === "ImportDefaultSpecifier");
+};
+const isUndefined = (site, input) => {
+  const value = valueAt(site, input);
+  return isIdentifier(value) && value.name === "undefined" && bindingOf(site.source, value)?.defs[0] === undefined || value?.type === "UnaryExpression" && "operator" in value && value.operator === "void";
+};
+const invokedFunction = (site, input) => {
+  const callee = valueAt(site, input);
+  if (isFunctionLike(callee)) {
+    return callee;
+  }
+  if (isCallExpression(callee)) {
+    const factory = valueAt(site, callee.callee);
+    if (isFunctionLike(factory) && factory.async !== true && factory.generator !== true) {
+      const result = valueAt(site, factory.body);
+      if (isFunctionLike(result)) {
+        return result;
+      }
+    }
+  }
+  return;
+};
+const bindCall = (site, fn, args) => {
+  const outer = site.owner;
+  const nested = outer !== undefined && fn.range[0] > outer.range[0] && fn.range[1] <= outer.range[1];
+  const parameters = new Map(nested ? site.parameters : []);
+  const local = { owner: fn, parameters, source: site.source };
+  const defaults = [];
+  for (const [index, param] of (fn.params ?? []).entries()) {
+    const arg = args[index];
+    if (isSpreadElement(arg)) {
+      break;
+    }
+    let name = param;
+    let supplied = arg;
+    if (param.type === "AssignmentPattern" && "left" in param && isNode(param.left) && "right" in param && isNode(param.right)) {
+      name = param.left;
+      if (arg === undefined || isUndefined(site, arg)) {
+        defaults.push(param.right);
+        supplied = param.right;
+      }
+    }
+    if (isIdentifier(name)) {
+      const binding = bindingOf(site.source, name);
+      const value = valueAt(supplied === arg ? site : local, supplied);
+      if (binding && value) {
+        parameters.set(binding, value);
+      }
+    }
+  }
+  return { defaults, local };
+};
+
+// packages/oxlint-plugin/src/no-one-shot-process-gone.ts
+const isProcessKillZero = (site, call) => {
+  const callee = unwrapExpr(call.callee);
+  if (!isMemberExpression(callee) || callee.computed === true || !isIdentifier(callee.property) || callee.property.name !== "kill") {
+    return false;
+  }
+  const signal = valueAt(site, call.arguments?.[1]);
+  return isLiteral2(signal) && signal.value === 0 && isRuntimeName(site, callee.object, "process");
+};
+const expectedCallback = (site, call) => {
+  const callee = unwrapExpr(call.callee);
+  if (!isMemberExpression(callee) || callee.computed === true || !isIdentifier(callee.property) || callee.property.name !== "toThrow" && callee.property.name !== "toThrowError") {
+    return;
+  }
+  const receiver = unwrapExpr(callee.object);
+  return isCallExpression(receiver) && isRuntimeName(site, receiver.callee, "expect") ? receiver.arguments?.[0] : undefined;
+};
+const childrenOf = (node) => {
+  const children = [];
   for (const [key, value] of Object.entries(node)) {
     if (key === "parent" || key === "loc" || key === "range") {
       continue;
     }
     if (Array.isArray(value)) {
-      for (const item of value) {
-        if (isAstNode(item) && containsProcessKillZero(item, depth + 1)) {
-          return true;
+      for (const child of value) {
+        if (isNode(child)) {
+          children.push(child);
         }
       }
-    } else if (isAstNode(value) && containsProcessKillZero(value, depth + 1)) {
-      return true;
+    } else if (isNode(value)) {
+      children.push(value);
+    }
+  }
+  return children;
+};
+const invokesProbe = (root, assertion) => {
+  const pending = [];
+  const visited = new Set;
+  const enqueue = (site, fn, args) => {
+    const { defaults, local } = bindCall(site, fn, args);
+    const inputs = Array.from(local.parameters, ([binding, value]) => `${binding.name}=${value.range[0]}`);
+    const key = `${fn.range[0]}:${inputs.join(",")}:${defaults.map((n) => n.range[0]).join(",")}`;
+    if (visited.has(key)) {
+      return;
+    }
+    visited.add(key);
+    for (const node of defaults) {
+      pending.push({ node, site: local });
+    }
+    if (fn.generator !== true && fn.body !== undefined) {
+      pending.push({ node: fn.body, site: local });
+    }
+  };
+  enqueue(root, assertion, []);
+  while (pending.length > 0) {
+    const next = pending.pop();
+    if (!next || isFunctionLike(next.node)) {
+      continue;
+    }
+    const { node, site } = next;
+    if (isCallExpression(node)) {
+      if (isProcessKillZero(site, node)) {
+        return true;
+      }
+      const invoked = invokedFunction(site, node.callee);
+      if (invoked) {
+        enqueue(site, invoked, node.arguments ?? []);
+      }
+    }
+    for (const child of childrenOf(node)) {
+      pending.push({ node: child, site });
     }
   }
   return false;
 };
-const isExpectToThrow = (node) => {
-  const callee = unwrapExpr(node.callee);
-  if (!isMemberExpression(callee) || callee.computed === true || !isIdentifier(callee.property) || callee.property.name !== "toThrow") {
-    return;
-  }
-  const receiver = unwrapExpr(callee.object);
-  if (!isCallExpression(receiver)) {
-    return;
-  }
-  const expectCallee = unwrapExpr(receiver.callee);
-  if (!isIdentifier(expectCallee) || expectCallee.name !== "expect") {
-    return;
-  }
-  return receiver.arguments?.[0];
-};
 const noOneShotProcessGoneRule = {
   create(context) {
-    const scopes = [
-      new Map
-    ];
-    const lookupFn = (name) => {
-      for (let index = scopes.length - 1;index >= 0; index -= 1) {
-        const scope = scopes[index];
-        if (scope !== undefined && scope.has(name)) {
-          return scope.get(name);
-        }
-      }
-      return;
-    };
-    const pushBlock = () => {
-      scopes.push(new Map);
-    };
-    const pushFnScope = (node) => {
-      const scope = new Map;
-      for (const param of node.params ?? []) {
-        if (isIdentifier(param)) {
-          scope.set(param.name, null);
-        }
-      }
-      scopes.push(scope);
-    };
-    const popScope = () => {
-      if (scopes.length > 1) {
-        scopes.pop();
-      }
-    };
-    const resolvesToKillZero = (arg) => {
-      const expr = unwrapExpr(arg);
-      if (expr === undefined) {
-        return false;
-      }
-      if (isFunctionLike(expr)) {
-        return containsProcessKillZero(expr.body);
-      }
-      if (isIdentifier(expr)) {
-        const decl = lookupFn(expr.name);
-        return decl !== undefined && decl !== null && containsProcessKillZero(decl);
-      }
-      return false;
+    const site = {
+      parameters: new Map,
+      source: context.sourceCode
     };
     return {
-      ArrowFunctionExpression: pushFnScope,
-      "ArrowFunctionExpression:exit": popScope,
-      BlockStatement: pushBlock,
-      "BlockStatement:exit": popScope,
       CallExpression(node) {
-        const expectArg = isExpectToThrow(node);
-        if (expectArg !== undefined && resolvesToKillZero(expectArg)) {
-          context.report({ messageId: "oneShotProcessGone", node });
-        }
-      },
-      FunctionDeclaration(node) {
-        if (node.id !== null && node.id !== undefined && node.body !== undefined) {
-          scopes.at(-1)?.set(node.id.name, node.body);
-        }
-        pushFnScope(node);
-      },
-      "FunctionDeclaration:exit": popScope,
-      FunctionExpression: pushFnScope,
-      "FunctionExpression:exit": popScope,
-      VariableDeclarator(node) {
-        if (!isIdentifier(node.id)) {
+        const arg = expectedCallback(site, node);
+        if (arg === undefined) {
           return;
         }
-        const init = unwrapExpr(node.init);
-        if (isFunctionLike(init) && init.body !== undefined) {
-          scopes.at(-1)?.set(node.id.name, init.body);
-        } else {
-          scopes.at(-1)?.set(node.id.name, null);
+        const assertion = invokedFunction(site, arg);
+        if (assertion && invokesProbe(site, assertion)) {
+          context.report({ messageId: "oneShotProcessGone", node });
         }
       }
     };
   },
   meta: {
     docs: {
-      description: "Disallow one-shot `expect(() => process.kill(pid, 0)).toThrow()` assertions in favor of polling helpers."
+      description: "Disallow one-shot process-exit assertions in favor of polling helpers."
     },
     messages: {
-      oneShotProcessGone: "Avoid one-shot `process.kill(pid, 0)` inside `expect(...).toThrow()`; poll until ESRCH (e.g. `expectProcessGone`) to avoid teardown races."
+      oneShotProcessGone: "Avoid a one-shot `process.kill(pid, 0)` in a throw assertion. Poll until ESRCH or a deadline to avoid teardown races."
     },
     schema: [],
     type: "problem"
@@ -837,17 +926,6 @@ const noOneShotProcessGoneRule = {
 const fromOs = (source) => {
   const name = staticString2(source);
   return name === "os" || name === "node:os";
-};
-const definition = (source, node) => {
-  let scope = source.getScope(node);
-  while (scope !== null) {
-    const binding = scope.set.get(node.name);
-    if (binding !== undefined) {
-      return binding.defs[0];
-    }
-    scope = scope.upper;
-  }
-  return;
 };
 const isImport = (node) => node.type === "ImportExpression";
 const isPattern = (node) => node?.type === "ObjectPattern";
@@ -892,7 +970,7 @@ const loaded = (source, node) => {
     return;
   }
   const callee = unwrapExpr(node.callee);
-  return isIdentifier(callee) && callee.name === "require" && node.arguments?.length === 1 && fromOs(node.arguments[0]) && definition(source, callee) === undefined ? "os" : undefined;
+  return isIdentifier(callee) && callee.name === "require" && node.arguments?.length === 1 && fromOs(node.arguments[0]) && bindingOf(source, callee)?.defs[0] === undefined ? "os" : undefined;
 };
 const matches = (target, actual) => actual === target || target === "os" && actual === "namespace";
 const receiver = (target, key) => {
@@ -915,7 +993,7 @@ const callsTmpdir = (source, callee) => {
     if (!isIdentifier(node)) {
       return matches(target, loaded(source, node));
     }
-    const binding = definition(source, node);
+    const binding = bindingOf(source, node)?.defs[0];
     if (binding?.type === "ImportBinding") {
       return matches(target, imported(binding));
     }

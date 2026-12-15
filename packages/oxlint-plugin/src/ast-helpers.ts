@@ -80,6 +80,7 @@ export const unwrapExpr = (
     if (
       (current.type === "TSAsExpression" ||
         current.type === "TSSatisfiesExpression" ||
+        current.type === "TSTypeAssertion" ||
         current.type === "TSNonNullExpression" ||
         current.type === "ChainExpression" ||
         current.type === "ParenthesizedExpression") &&
