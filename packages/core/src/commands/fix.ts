@@ -16,7 +16,8 @@ import type {
 } from "./command.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps, Prepared, PrepareResult } from "./prepare.ts";
-import { collectPreviewInputs, previewProjects } from "./preview-inputs.ts";
+import { collectPreviewInputs } from "./preview-inputs.ts";
+import { previewProjects } from "./project-inputs.ts";
 import { CopyError, withCopy } from "./scratch.ts";
 import { setupLinkProblem } from "./setup-links.ts";
 import { prepareSetup } from "./setup.ts";

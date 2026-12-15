@@ -11,7 +11,7 @@ import {
   replacesTsc,
 } from "./migrate/typescript-compiler/index.ts";
 import type { Program } from "./program.ts";
-import { listProgram } from "./program.ts";
+import { listProgram, previewProgram } from "./program.ts";
 import { checkProject } from "./run-project.ts";
 import { checkBatch } from "./run.ts";
 
@@ -96,6 +96,8 @@ export const bunCheckAdapter = (options: BunCheckOptions = {}): Adapter => {
               ...typescript.projects,
               ...typescript.requiredInputs,
             ],
+            preview: (root, present) =>
+              previewProgram(command, options.configFile, root, present),
             resolve: async (root, present, checkout) => {
               const file = options.configFile;
               if (

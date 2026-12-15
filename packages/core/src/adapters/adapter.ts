@@ -202,8 +202,13 @@ export interface Adapter {
   /** An explicit project lists its own inputs before the resolver plans it. */
   readonly project?: (config: RopesConfig) =>
     | {
-        /** Known before setup repairs make compiler discovery possible. */
+        /** Known even if the current setup is broken. */
         readonly prerequisites: readonly string[];
+        /** Additional local paths to copy before validating the repaired project. */
+        readonly preview: (
+          root: string,
+          present: readonly string[]
+        ) => Promise<Covered>;
         readonly resolve: (
           root: string,
           present: readonly string[],

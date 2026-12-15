@@ -1,8 +1,11 @@
 import type { Adapter } from "../adapters/adapter.ts";
+import { toRootRelative } from "../config/root.ts";
 import type { RopesConfig } from "../contracts/config.ts";
 import type { Plan } from "../contracts/plan.ts";
 import { probeAdapter, versionProblem } from "../runner/ready.ts";
 import type { Operation } from "./command.ts";
+import type { Prepared } from "./prepare.ts";
+import { CopyError } from "./scratch.ts";
 import type { GatheredSelection } from "./selection.ts";
 
 interface ProjectSelection {
@@ -20,6 +23,67 @@ export const unlistedProject = (
       adapter.descriptor.project === undefined &&
       adapter.project?.(config) !== undefined
   );
+
+const toolProblem = async (
+  adapter: Adapter,
+  root: string,
+  tolerates?: string
+) => {
+  const { tool, versionRange } = adapter.descriptor;
+  const probe = await probeAdapter(adapter, process.platform, root);
+  return (
+    probe.problem ??
+    versionProblem(tool, probe.version, versionRange, tolerates)
+  );
+};
+
+/** Setup can repair a missing preset. Leave compiler validation to the repaired copy. */
+export const previewProjects = async ({
+  adapters,
+  config,
+  plan,
+  root,
+  present,
+}: Prepared) => {
+  const files = new Set<string>();
+  let active = false;
+  for (const adapter of adapters) {
+    const project = adapter.project?.(config);
+    if (project === undefined) {
+      continue;
+    }
+    active = true;
+    for (const file of project.prerequisites) {
+      const local = await toRootRelative(root.root, root.root, file);
+      if (!local.ok || local.value !== file) {
+        throw new CopyError(file);
+      }
+      files.add(file);
+    }
+    const batch = plan.batches.find(
+      ({ adapter: id }) => id === adapter.descriptor.id
+    );
+    if (
+      (await toolProblem(adapter, root.root, batch?.tolerates)) !== undefined
+    ) {
+      continue;
+    }
+    const inputs = await project
+      .preview(root.root, present)
+      .catch((error: unknown) => {
+        throw new CopyError(
+          `inputs for ${adapter.descriptor.id} (${String(error)})`
+        );
+      });
+    if (!inputs.ok) {
+      throw new CopyError(inputs.reason);
+    }
+    for (const file of inputs.files) {
+      files.add(file);
+    }
+  }
+  return { active, files };
+};
 
 /** Bind explicit projects to their inputs without widening the Git selection for other engines. */
 export const projectInputs = async (
@@ -51,15 +115,11 @@ export const projectInputs = async (
       };
     }
     const { descriptor } = adapter;
-    const probe = await probeAdapter(adapter, process.platform, options.root);
-    const problem =
-      probe.problem ??
-      versionProblem(
-        descriptor.tool,
-        probe.version,
-        descriptor.versionRange,
-        options.strict ? undefined : descriptor.tested
-      );
+    const problem = await toolProblem(
+      adapter,
+      options.root,
+      options.strict ? undefined : descriptor.tested
+    );
     if (problem !== undefined) {
       return { error: problem, ok: false };
     }

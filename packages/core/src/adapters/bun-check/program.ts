@@ -9,7 +9,7 @@ import {
   otherProject,
   readCompilerConfig,
 } from "./migrate/typescript-compiler/project.ts";
-import { listedInputs } from "./program-inputs.ts";
+import { listedInputs, localInputs } from "./program-inputs.ts";
 
 export interface Program {
   readonly checkout?: string;
@@ -89,6 +89,34 @@ export const listCommand = (bun: string, config: string) => [
   "-p",
   config,
 ];
+
+/**
+ * A missing managed preset can produce a diagnostic alongside the file list.
+ * Use absolute paths only as copy hints. The repaired config must still pass
+ * normal discovery and checking, including the required input checks.
+ */
+export const previewProgram = async (
+  command: string,
+  file: string | undefined,
+  root: string,
+  present: readonly string[]
+): Promise<Covered> => {
+  const binary = Bun.which(command);
+  if (
+    binary === null ||
+    file === undefined ||
+    (await projectProblem(root, file)) !== null
+  ) {
+    return { files: [], ok: true };
+  }
+  const run = await exec(listCommand(binary, file), root);
+  const paths = run.stdout
+    .split(/\r?\n/u)
+    .filter((line) => path.isAbsolute(line));
+  return paths.length === 0
+    ? { files: [], ok: true }
+    : await localInputs(root, paths, "bun", new Set(present), true);
+};
 
 /** A regular project check needs only Bun. Native comparison asks both compilers. */
 export const listProgram = async (

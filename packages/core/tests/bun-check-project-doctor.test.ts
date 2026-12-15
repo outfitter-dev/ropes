@@ -3,6 +3,8 @@ import { mkdir, symlink } from "node:fs/promises";
 import path from "node:path";
 
 import { runDoctor } from "../src/commands/doctor.ts";
+import { prepare } from "../src/commands/prepare.ts";
+import { previewProjects } from "../src/commands/project-inputs.ts";
 import {
   config,
   deps,
@@ -71,6 +73,36 @@ projectTest(
     expect(fixed.ok && fixed.value.changed).toEqual(
       preview.ok && preview.value.changed
     );
+  }
+);
+
+projectTest(
+  "repair snapshots include ignored compiler inputs discovered through a glob before the preset exists",
+  async ({ root }) => {
+    await write(
+      root,
+      "ropes.toml",
+      config.replace(
+        'required_inputs = ["dist/generated.d.ts"]',
+        "preset = true"
+      )
+    );
+    await write(
+      root,
+      "tsconfig.json",
+      JSON.stringify({
+        ...project,
+        extends: "./.ropes/generated/presets/tsconfig.json",
+      })
+    );
+    await write(root, "dist/unrelated.txt", "Do not copy a directory.");
+    const checks = await prepare({ cwd: root, paths: [] }, deps);
+    if (!checks.ok) {
+      throw new Error(checks.error);
+    }
+    const preview = await previewProjects(checks.value);
+    expect(preview.files.has("dist/generated.d.ts")).toBe(true);
+    expect(preview.files.has("dist/unrelated.txt")).toBe(false);
   }
 );
 
