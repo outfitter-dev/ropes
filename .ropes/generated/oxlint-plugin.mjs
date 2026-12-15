@@ -705,6 +705,26 @@ const bindingOf = (source, node) => {
   }
   return;
 };
+const stableValue = (source, input) => {
+  let node = unwrapExpr(input);
+  const seen = new Set;
+  while (isIdentifier(node)) {
+    const binding = bindingOf(source, node);
+    if (!binding || binding.defs.length === 0) {
+      return node;
+    }
+    if (seen.has(binding) || binding.defs.length !== 1 || binding.references.some((ref) => ref.isWrite() && ref.init !== true)) {
+      return;
+    }
+    seen.add(binding);
+    const [def] = binding.defs;
+    if (def?.type !== "Variable" || !isIdentifier(def.node.id)) {
+      return node;
+    }
+    node = unwrapExpr(def.node.init);
+  }
+  return node;
+};
 
 // packages/oxlint-plugin/src/module-reference.ts
 const requiredModule = (source, input) => {
@@ -1288,7 +1308,114 @@ const noSharedTmpdirInTestsRule = {
 };
 
 // packages/oxlint-plugin/src/git-env-analysis.ts
-const SPAWN_CALLEES = new Set([
+const spreadParts = function* spreadParts(source, input) {
+  const pending = [input];
+  const active = new Set;
+  const complete = new Set;
+  while (pending.length > 0) {
+    const step = pending.pop();
+    if (step && "leave" in step) {
+      active.delete(step.leave);
+      complete.add(step.leave);
+      continue;
+    }
+    if (isProperty(step)) {
+      yield step;
+      continue;
+    }
+    const node = stableValue(source, isSpreadElement(step) ? step.argument : step);
+    if (!isObjectExpression(node)) {
+      yield node;
+      continue;
+    }
+    if (active.has(node)) {
+      yield;
+      return;
+    }
+    if (complete.has(node)) {
+      continue;
+    }
+    active.add(node);
+    yield node;
+    pending.push({ leave: node });
+    for (const prop of node.properties ?? []) {
+      pending.push(prop);
+    }
+  }
+};
+const lastProperty = (source, input, name) => {
+  for (const part of spreadParts(source, input)) {
+    if (isObjectExpression(part)) {
+      continue;
+    }
+    if (!isProperty(part)) {
+      return;
+    }
+    const key = propertyName(part);
+    if (key === undefined) {
+      return;
+    }
+    if (key === name) {
+      return part.value;
+    }
+  }
+  return;
+};
+const sanitizerCall = (source, callee, names) => {
+  const node = stableValue(source, callee);
+  if (isIdentifier(node)) {
+    const def = bindingOf(source, node)?.defs[0];
+    if (!def || def.type === "FunctionName" && def.node.type === "TSDeclareFunction") {
+      return names.has(node.name);
+    }
+    const member = moduleReference(source, node)?.member;
+    return member !== undefined && names.has(member === "default" ? node.name : member);
+  }
+  if (isMemberExpression(node) && node.computed !== true && isIdentifier(node.property) && names.has(node.property.name)) {
+    const receiver = stableValue(source, node.object);
+    if (!receiver) {
+      return false;
+    }
+    const ref = moduleReference(source, receiver);
+    return ref !== undefined && (ref.member === undefined || ref.member === "default");
+  }
+  return false;
+};
+const safeOverride = (property) => {
+  const name = propertyName(property)?.toUpperCase();
+  if (name === undefined) {
+    return false;
+  }
+  if (!name.startsWith("GIT_") || /^GIT_(?:AUTHOR|COMMITTER)_(?:NAME|EMAIL)$/u.test(name)) {
+    return true;
+  }
+  const value = staticString2(property.value);
+  if (name === "GIT_PAGER") {
+    return value === "cat";
+  }
+  return (name === "GIT_NO_LAZY_FETCH" || name === "GIT_OPTIONAL_LOCKS") && (value === "0" || value === "1");
+};
+const isSanitizedEnv = (source, input, names) => {
+  let found = false;
+  for (const part of spreadParts(source, input)) {
+    if (isCallExpression(part)) {
+      if (!sanitizerCall(source, part.callee, names)) {
+        return false;
+      }
+      found = true;
+    } else if (isObjectExpression(part)) {
+      if (part.properties?.some(isSpreadElement) !== true) {
+        return false;
+      }
+    } else if (!isProperty(part) || !safeOverride(part)) {
+      return false;
+    }
+  }
+  return found;
+};
+
+// packages/oxlint-plugin/src/git-launcher.ts
+const launchers = new Set([
   "exec",
   "execFile",
   "execFileAsync",
@@ -1297,169 +1424,163 @@ const SPAWN_CALLEES = new Set([
   "spawn",
   "spawnSync"
 ]);
-const SHELL_CALLEES = new Set(["exec", "execAsync", "execSync"]);
-const lookupScope = (scopes, name) => {
-  for (let index = scopes.length - 1;index >= 0; index -= 1) {
-    const scope = scopes[index];
-    if (scope !== undefined && scope.has(name)) {
-      return scope.get(name);
-    }
+const childNames = new Set(["child", "child_process", "childProcess", "cp"]);
+const globalReceiver = (module, name) => {
+  if (module === "child_process") {
+    return childNames.has(name);
   }
-  return;
+  return name === (module === "bun" ? "Bun" : module);
 };
-const resolveObject = (node, scopes, seenBindings = new Set) => {
-  const expr = unwrapExpr(node);
-  if (isObjectExpression(expr)) {
-    return { node: expr, scopes };
+const fromModule = (mod, expected) => mod === expected || mod === `node:${expected}`;
+const apiMember = (source, input, mod) => {
+  const node = stableValue(source, input);
+  if (!node) {
+    return;
   }
-  if (isIdentifier(expr)) {
-    const binding = lookupScope(scopes, expr.name);
-    if (binding !== undefined && binding.init !== null && !seenBindings.has(binding)) {
-      seenBindings.add(binding);
-      return resolveObject(binding.init, binding.scopes, seenBindings);
+  if (isIdentifier(node)) {
+    if (bindingOf(source, node)?.defs[0] === undefined) {
+      return mod === "bun" ? undefined : node.name;
     }
+    const ref = moduleReference(source, node);
+    return ref && fromModule(ref.module, mod) ? ref.member : undefined;
   }
-  return;
+  if (!isMemberExpression(node)) {
+    return;
+  }
+  const object = stableValue(source, node.object);
+  if (!object) {
+    return;
+  }
+  const name = node.computed !== true && isIdentifier(node.property) ? node.property.name : staticString2(node.property);
+  if (isIdentifier(object) && bindingOf(source, object)?.defs[0] === undefined) {
+    return globalReceiver(mod, object.name) ? name : undefined;
+  }
+  const ref = moduleReference(source, object);
+  return ref && fromModule(ref.module, mod) && (ref.member === undefined || ref.member === "default") ? name : undefined;
 };
-const findPropertyOutcome = (obj, name, scopes = [], seenObjects = new Set, seenBindings = new Set) => {
-  if (seenObjects.has(obj)) {
-    return { kind: "unknown" };
+const launcher = (source, input) => {
+  let node = stableValue(source, input);
+  const seen = new Set;
+  while (isCallExpression(node)) {
+    if (seen.has(node) || apiMember(source, node.callee, "util") !== "promisify") {
+      return;
+    }
+    seen.add(node);
+    node = stableValue(source, node.arguments?.[0]);
   }
-  const nextSeenObjects = new Set([...seenObjects, obj]);
-  let state = { kind: "absent" };
-  for (const prop of obj.properties ?? []) {
-    if (isProperty(prop) && propertyName(prop) === name) {
-      state = prop.value === undefined ? { kind: "unknown" } : { kind: "found", scopes, value: prop.value };
+  const child = apiMember(source, node, "child_process");
+  if (child !== undefined && launchers.has(child)) {
+    return child;
+  }
+  const bun = apiMember(source, node, "bun");
+  return bun === "spawn" || bun === "spawnSync" ? bun : undefined;
+};
+const executable = /^git(?:\.exe)?$/iu;
+const shellCommand = /^\s*(?:git(?:\.exe)?|"git(?:\.exe)?"|'git(?:\.exe)?')(?=\s|$)/iu;
+const isGitShellText = (node) => {
+  if (isTemplateLiteral2(node) && node.expressions.length > 0) {
+    const prefix = node.quasis[0]?.value.cooked;
+    return typeof prefix === "string" && shellCommand.test(`${prefix}?`);
+  }
+  const text = staticString2(node);
+  return text !== undefined && shellCommand.test(text);
+};
+const gitArgv = (source, input) => {
+  let node = stableValue(source, input);
+  const seen = new Set;
+  if (isObjectExpression(node)) {
+    node = stableValue(source, lastProperty(source, node, "cmd"));
+  }
+  while (isArrayExpression(node)) {
+    if (seen.has(node)) {
+      return false;
+    }
+    seen.add(node);
+    const first = unwrapExpr(node.elements?.[0]);
+    if (!isSpreadElement(first)) {
+      return executable.test(staticString2(stableValue(source, first)) ?? "");
+    }
+    node = stableValue(source, first.argument);
+  }
+  return executable.test(staticString2(node) ?? "");
+};
+const gitInvocation = (source, call) => {
+  const api = launcher(source, call.callee);
+  if (api === undefined) {
+    return;
+  }
+  const [command, second, third] = call.arguments ?? [];
+  const first = stableValue(source, command);
+  const shell = api === "exec" || api === "execSync";
+  if (!(shell ? isGitShellText(first) : gitArgv(source, first))) {
+    return;
+  }
+  if (isObjectExpression(first)) {
+    return { env: lastProperty(source, first, "env") };
+  }
+  const options = shell || isObjectExpression(stableValue(source, second)) ? second : third;
+  return { env: lastProperty(source, options, "env") };
+};
+
+// packages/oxlint-plugin/src/git-shell.ts
+const chainMethods = new Set(["env", "cwd", "quiet", "nothrow", "throws"]);
+const methodName = (node) => {
+  if (!isMemberExpression(node)) {
+    return;
+  }
+  const name = node.computed !== true && isIdentifier(node.property) ? node.property.name : staticString2(node.property);
+  return name !== undefined && chainMethods.has(name) ? name : undefined;
+};
+const defaults = (source, tag) => {
+  let current = stableValue(source, tag);
+  let chosen;
+  const seen = new Set;
+  while (isCallExpression(current)) {
+    const callee = unwrapExpr(current.callee);
+    const method = methodName(callee);
+    if (method === undefined || !isMemberExpression(callee) || seen.has(current)) {
+      return;
+    }
+    seen.add(current);
+    if (method === "env" && !chosen) {
+      chosen = { env: current.arguments?.[0] };
+    }
+    current = stableValue(source, callee.object);
+  }
+  if (apiMember(source, current, "bun") !== "$") {
+    return;
+  }
+  return chosen ?? { env: undefined };
+};
+const gitShell = (source, node) => {
+  if (!isGitShellText(node.quasi)) {
+    return;
+  }
+  let effective = defaults(source, node.tag);
+  if (!effective) {
+    return;
+  }
+  let receiver = node;
+  while (receiver.parent) {
+    const access = receiver.parent;
+    if (access.type === "ChainExpression" || access.type === "TSAsExpression" || access.type === "TSNonNullExpression" || access.type === "ParenthesizedExpression") {
+      receiver = access;
       continue;
     }
-    if (isSpreadElement(prop)) {
-      const spreadSeen = new Set(seenBindings);
-      const spreadObj = resolveObject(prop.argument, scopes, spreadSeen);
-      if (spreadObj === undefined) {
-        state = { kind: "unknown" };
-      } else {
-        const nested = findPropertyOutcome(spreadObj.node, name, spreadObj.scopes, nextSeenObjects, spreadSeen);
-        if (nested.kind !== "absent") {
-          state = nested;
-        }
-      }
+    const call = access.parent;
+    const method = methodName(access);
+    if (method === undefined || !isMemberExpression(access) || access.object !== receiver || !isCallExpression(call) || call.callee !== access) {
+      break;
     }
-  }
-  return state;
-};
-const findProperty = (obj, name, scopes = []) => {
-  const outcome = findPropertyOutcome(obj, name, scopes);
-  return outcome.kind === "found" ? { scopes: outcome.scopes, value: outcome.value } : undefined;
-};
-const isShellSpawn = (apiName) => SHELL_CALLEES.has(apiName);
-const startsWithGit = (node, scopes, shellApi = false, seenBindings = new Set) => {
-  const expr = unwrapExpr(node);
-  if (expr === undefined) {
-    return false;
-  }
-  const literal = staticString2(expr);
-  if (literal !== undefined) {
-    return literal === "git" || /^git(?:\s|$)/u.test(literal.trim());
-  }
-  if (shellApi && isTemplateLiteral2(expr)) {
-    const head = expr.quasis[0]?.value.cooked ?? "";
-    return /^git(?:\s|$)/u.test(head.trimStart());
-  }
-  if (isArrayExpression(expr)) {
-    return staticString2(expr.elements?.[0]) === "git";
-  }
-  if (isObjectExpression(expr)) {
-    const cmd = findProperty(expr, "cmd", scopes);
-    return cmd !== undefined && startsWithGit(cmd.value, cmd.scopes, shellApi, seenBindings);
-  }
-  if (isIdentifier(expr)) {
-    const binding = lookupScope(scopes, expr.name);
-    if (binding !== undefined && binding.init !== null && !seenBindings.has(binding)) {
-      seenBindings.add(binding);
-      return startsWithGit(binding.init, binding.scopes, shellApi, seenBindings);
+    if (method === "env") {
+      effective = { env: call.arguments?.[0] };
     }
+    receiver = call;
   }
-  return false;
-};
-const isSanitizedEnv = (node, sanitizers, scopes, seenBindings = new Set) => {
-  const expr = unwrapExpr(node);
-  if (expr === undefined) {
-    return false;
-  }
-  if (isCallExpression(expr)) {
-    const name = calleeName(expr);
-    return name !== undefined && sanitizers.has(name);
-  }
-  if (isIdentifier(expr)) {
-    if (sanitizers.has(expr.name)) {
-      return true;
-    }
-    const binding = lookupScope(scopes, expr.name);
-    if (binding !== undefined && binding.init !== null && !seenBindings.has(binding)) {
-      seenBindings.add(binding);
-      return isSanitizedEnv(binding.init, sanitizers, binding.scopes, seenBindings);
-    }
-    return false;
-  }
-  if (isObjectExpression(expr)) {
-    let hasSanitizerSpread = false;
-    for (const prop of expr.properties ?? []) {
-      if (isSpreadElement(prop)) {
-        if (!isSanitizedEnv(prop.argument, sanitizers, scopes, new Set(seenBindings))) {
-          return false;
-        }
-        hasSanitizerSpread = true;
-      } else if (isProperty(prop)) {
-        const key = propertyName(prop);
-        if (key === undefined || key.startsWith("GIT_")) {
-          return false;
-        }
-      }
-    }
-    return hasSanitizerSpread;
-  }
-  return false;
-};
-const optionsFor = (node, scopes) => {
-  const args = node.arguments ?? [];
-  for (let index = args.length - 1;index >= 0; index -= 1) {
-    const resolved = resolveObject(args[index], scopes);
-    if (resolved !== undefined) {
-      return resolved;
-    }
-  }
-  return;
-};
-const spawnApiOf = (node, childProcessNamespaces, spawnAliases) => {
-  const callee = unwrapExpr(node.callee);
-  if (isIdentifier(callee)) {
-    const aliased = spawnAliases.get(callee.name);
-    if (aliased !== undefined) {
-      return aliased;
-    }
-    return SPAWN_CALLEES.has(callee.name) ? callee.name : undefined;
-  }
-  if (isMemberExpression(callee) && callee.computed !== true && isIdentifier(callee.property) && SPAWN_CALLEES.has(callee.property.name)) {
-    const receiver = unwrapExpr(callee.object);
-    if (isIdentifier(receiver) && (receiver.name === "Bun" || childProcessNamespaces.has(receiver.name))) {
-      return callee.property.name;
-    }
-  }
-  return;
-};
-const pushFunctionScope = (scopes, node) => {
-  const scope = new Map;
-  const snapshot = [...scopes, scope];
-  for (const param of node.params ?? []) {
-    if (isIdentifier(param)) {
-      scope.set(param.name, { init: null, scopes: snapshot });
-    }
-  }
-  scopes.push(scope);
+  return effective;
 };
 
 // packages/oxlint-plugin/src/no-unsanitized-git-env.ts
-const CHILD_PROCESS_MODULES = new Set(["child_process", "node:child_process"]);
 const DEFAULT_SANITIZERS = ["gitReadOnlyEnv", "gitSafeEnv", "testGitEnv"];
 const parseSanitizers = (options) => {
   const [first] = options;
@@ -1474,75 +1595,21 @@ const parseSanitizers = (options) => {
 const noUnsanitizedGitEnvRule = {
   create(context) {
     const sanitizers = parseSanitizers(context.options);
-    const scopes = [new Map];
-    const childProcessNamespaces = new Set;
-    const spawnAliases = new Map;
-    const pushBlock = () => {
-      scopes.push(new Map);
-    };
-    const popScope = () => {
-      if (scopes.length > 1) {
-        scopes.pop();
-      }
-    };
-    return {
-      ArrowFunctionExpression(node) {
-        pushFunctionScope(scopes, node);
-      },
-      "ArrowFunctionExpression:exit": popScope,
-      BlockStatement: pushBlock,
-      "BlockStatement:exit": popScope,
-      CallExpression(node) {
-        const api = spawnApiOf(node, childProcessNamespaces, spawnAliases);
-        if (api === undefined) {
-          return;
-        }
-        if (!startsWithGit(node.arguments?.[0], scopes, isShellSpawn(api))) {
-          return;
-        }
-        const options = optionsFor(node, scopes);
-        const envFound = options === undefined ? undefined : findProperty(options.node, "env", options.scopes);
-        if (envFound !== undefined && isSanitizedEnv(envFound.value, sanitizers, envFound.scopes)) {
-          return;
-        }
+    const check = (node, call) => {
+      if (call && !isSanitizedEnv(context.sourceCode, call.env, sanitizers)) {
         context.report({
           data: { sanitizers: [...sanitizers].join(", ") },
           messageId: "unsanitizedGitEnv",
           node
         });
+      }
+    };
+    return {
+      CallExpression(node) {
+        check(node, gitInvocation(context.sourceCode, node));
       },
-      FunctionDeclaration(node) {
-        pushFunctionScope(scopes, node);
-      },
-      "FunctionDeclaration:exit": popScope,
-      FunctionExpression(node) {
-        pushFunctionScope(scopes, node);
-      },
-      "FunctionExpression:exit": popScope,
-      ImportDeclaration(node) {
-        const mod = staticString2(node.source);
-        if (mod === undefined || !CHILD_PROCESS_MODULES.has(mod)) {
-          return;
-        }
-        for (const spec of node.specifiers ?? []) {
-          if (spec.local === undefined) {
-            continue;
-          }
-          if (spec.type === "ImportNamespaceSpecifier" || spec.type === "ImportDefaultSpecifier") {
-            childProcessNamespaces.add(spec.local.name);
-          } else if (spec.imported !== undefined && SPAWN_CALLEES.has(spec.imported.name)) {
-            spawnAliases.set(spec.local.name, spec.imported.name);
-          }
-        }
-      },
-      VariableDeclarator(node) {
-        if (isIdentifier(node.id)) {
-          const snapshot = [...scopes];
-          scopes.at(-1)?.set(node.id.name, {
-            init: node.init ?? null,
-            scopes: snapshot
-          });
-        }
+      TaggedTemplateExpression(node) {
+        check(node, gitShell(context.sourceCode, node));
       }
     };
   },

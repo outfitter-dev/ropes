@@ -1,4 +1,6 @@
+import { isIdentifier, unwrapExpr } from "./ast-helpers.ts";
 import type {
+  AstNode,
   Binding,
   IdentifierNode,
   LexicalScope,
@@ -20,4 +22,36 @@ export const bindingOf = (
     scope = scope.upper;
   }
   return undefined;
+};
+
+export type Source = RuleContext["sourceCode"];
+
+// Retain the originating identifier for imports and destructured bindings.
+// Resolve every alias in its own scope, never through a later assignment.
+export const stableValue = (
+  source: Source,
+  input: AstNode | null | undefined
+): AstNode | undefined => {
+  let node = unwrapExpr(input);
+  const seen = new Set<Binding>();
+  while (isIdentifier(node)) {
+    const binding = bindingOf(source, node);
+    if (!binding || binding.defs.length === 0) {
+      return node;
+    }
+    if (
+      seen.has(binding) ||
+      binding.defs.length !== 1 ||
+      binding.references.some((ref) => ref.isWrite() && ref.init !== true)
+    ) {
+      return undefined;
+    }
+    seen.add(binding);
+    const [def] = binding.defs;
+    if (def?.type !== "Variable" || !isIdentifier(def.node.id)) {
+      return node;
+    }
+    node = unwrapExpr(def.node.init);
+  }
+  return node;
 };
