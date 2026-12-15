@@ -1,6 +1,9 @@
 import ts from "typescript-parser";
 
-export type ReadKind = "bun-file" | "read-file" | "read-file-sync";
+import { functionLike, readKind } from "./audit-read-bindings.ts";
+
+export { readKind } from "./audit-read-bindings.ts";
+export type { ReadKind } from "./audit-read-bindings.ts";
 export type ConsumerMatcher =
   | "includes"
   | "match-all"
@@ -19,23 +22,6 @@ export interface Scope {
   readonly start: number;
 }
 
-export const readKind = (call: ts.CallExpression): ReadKind | undefined => {
-  if (ts.isIdentifier(call.expression)) {
-    if (call.expression.text === "readFile") {
-      return "read-file";
-    }
-    if (call.expression.text === "readFileSync") {
-      return "read-file-sync";
-    }
-  }
-  return ts.isPropertyAccessExpression(call.expression) &&
-    ts.isIdentifier(call.expression.expression) &&
-    call.expression.expression.text === "Bun" &&
-    call.expression.name.text === "file"
-    ? "bun-file"
-    : undefined;
-};
-
 export const callAt = (
   source: ts.SourceFile,
   line: number,
@@ -46,9 +32,16 @@ export const callAt = (
     if (found !== undefined) {
       return;
     }
-    if (ts.isCallExpression(node) && readKind(node) !== undefined) {
-      const point = source.getLineAndCharacterOfPosition(node.getStart(source));
-      if (point.line + 1 === line && point.character + 1 === column) {
+    if (ts.isCallExpression(node)) {
+      const positions = [node.getStart(source)];
+      if (ts.isPropertyAccessExpression(node.expression)) {
+        positions.push(node.expression.name.getStart(source));
+      }
+      const matches = positions.some((position) => {
+        const point = source.getLineAndCharacterOfPosition(position);
+        return point.line + 1 === line && point.character + 1 === column;
+      });
+      if (matches && readKind(source, node) !== undefined) {
         found = node;
         return;
       }
@@ -80,10 +73,7 @@ const collectScopes = (
   const scopes: Scope[] = [];
   const visit = (node: ts.Node): void => {
     if (
-      (ts.isArrowFunction(node) ||
-        ts.isFunctionDeclaration(node) ||
-        ts.isFunctionExpression(node) ||
-        ts.isMethodDeclaration(node)) &&
+      functionLike(node) &&
       (!onlyTests ||
         (ts.isCallExpression(node.parent) &&
           containsTestApi(node.parent.expression)))

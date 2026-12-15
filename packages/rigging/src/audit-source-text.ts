@@ -87,7 +87,7 @@ const inspectFinding = (
   if (read === undefined) {
     return unavailable(finding, "read-call-unmatched");
   }
-  const kind = readKind(read);
+  const kind = readKind(source, read);
   if (kind === undefined) {
     return unavailable(finding, "read-kind-unknown");
   }
