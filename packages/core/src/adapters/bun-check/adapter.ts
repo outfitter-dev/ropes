@@ -120,7 +120,6 @@ export const bunCheckAdapter = (options: BunCheckOptions = {}): Adapter => {
                 check,
                 descriptor: {
                   ...descriptor,
-                  extensions: [...descriptor.extensions, ".json"],
                   project: { file, inputs: new Set(listed.files) },
                   unit: "workspace",
                 },

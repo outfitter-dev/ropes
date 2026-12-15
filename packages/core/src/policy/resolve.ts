@@ -138,6 +138,12 @@ export const resolvePlan = (given: ResolveInput): Plan => {
   const projects = input.descriptors.filter(
     (descriptor) => descriptor.project !== undefined
   );
+  const defaultDescriptors =
+    projects.length === 0
+      ? input.descriptors
+      : input.descriptors.map(
+          ({ project: _project, ...descriptor }) => descriptor
+        );
   const planned = [
     ...paths.filter((path) => kept.has(path)),
     ...paths.filter((path) => !kept.has(path)),
@@ -167,6 +173,7 @@ export const resolvePlan = (given: ResolveInput): Plan => {
         path,
         {
           ...input,
+          defaultDescriptors: onlyProject ? [] : defaultDescriptors,
           descriptors,
           ...(onlyProject && member !== undefined
             ? { presentFiles: member.inputs }

@@ -12,6 +12,8 @@ import { targetSteps } from "./targets.ts";
 export interface PathPlanInput {
   readonly protectedPaths?: ReadonlyMap<string, readonly Protected[]>;
   readonly config: RopesConfig;
+  /** File-mode readers determine default scope independently of project membership. */
+  readonly defaultDescriptors?: readonly AdapterDescriptor[];
   /** In execution order. */
   readonly descriptors: readonly AdapterDescriptor[];
   /**
@@ -93,7 +95,8 @@ const stepsFor = (
   const on = keysSet(true);
   const selected = inRunOrder(descriptors).filter(
     (descriptor) =>
-      (descriptor.extensions.includes("*") ||
+      (descriptor.project?.inputs.has(path) === true ||
+        descriptor.extensions.includes("*") ||
         descriptor.extensions.includes(extension) ||
         descriptor.owns?.includes(path) === true) &&
       (descriptor.pathPrefixes === undefined ||
@@ -158,7 +161,7 @@ const isRead = (
   stepsFor(
     path,
     policy,
-    input.descriptors.filter(
+    (input.defaultDescriptors ?? input.descriptors).filter(
       (descriptor) =>
         (!descriptor.extensions.includes("*") ||
           descriptor.contributesDefaultScope === true) &&
@@ -194,6 +197,10 @@ const isNonSourceOwned = (
     )
   ).length > 0;
 
+const projectIncludes = (path: string, input: PathPlanInput): boolean =>
+  input.config.include.source.kind === "default" &&
+  input.descriptors.some(({ project }) => project?.inputs.has(path) === true);
+
 export const planPath = (
   path: string,
   input: PathPlanInput,
@@ -224,7 +231,13 @@ export const planPath = (
     scope.included(path) ||
     (input.config.include.source.kind === "default" &&
       isRead(path, policy, input));
-  if (delegated.length === 0 && protectedBy.length === 0 && !included) {
+  const projectIncluded = projectIncludes(path, input);
+  if (
+    delegated.length === 0 &&
+    protectedBy.length === 0 &&
+    !included &&
+    !projectIncluded
+  ) {
     return {
       package: inPackage,
       path,
@@ -241,7 +254,7 @@ export const planPath = (
       policy,
       input.descriptors.filter(
         (descriptor) =>
-          included &&
+          (included || (projectIncluded && descriptor.project !== undefined)) &&
           (!nonSourceOwned || descriptor.setup === true) &&
           !delegatedAdapter(descriptor, delegated) &&
           !(protectedBy.length > 0 && descriptor.setup === true) &&
