@@ -86,6 +86,8 @@ withOxlint(
         "const invoke = (f) => f(); const probe = () => process.kill(pid, 0); expect(() => { invoke(safe); invoke(probe); }).toThrow();",
       "default.ts":
         "const probe = (signal = 0) => process.kill(pid, signal); expect(probe).toThrow();",
+      "factory-capture.ts":
+        "const make = cb => () => cb(); expect(() => make(() => process.kill(pid, 0))()).toThrow();",
       "factory.ts":
         "const make = () => () => process.kill(pid, 0); expect(() => make()()).toThrow();",
       "imports.ts":
@@ -114,5 +116,25 @@ withOxlint(
     expect(
       result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
     ).toEqual(Object.keys(invalid).toSorted());
+  }
+);
+
+withOxlint(
+  "recursive argument swaps do not enumerate permutations",
+  async () => {
+    const params = Array.from({ length: 12 }, (_, i) => `p${i}`);
+    const calls = params.slice(1).map((name, index) => {
+      const args = [...params];
+      args[index + 1] = params[index] ?? "";
+      args[index] = name;
+      return `permute(${args.join(",")});`;
+    });
+    const body = `function permute(${params.join(",")}) { ${calls.join("\n")} }`;
+    const invoke = `expect(() => permute(${params.map((_, i) => i).join(",")})).toThrow();`;
+    const result = await lintFiles(config, {
+      "permutations.ts": `${body}\n${invoke}`,
+    });
+    expect(result.exitCode).toBe(0);
+    expect(result.diagnostics).toEqual([]);
   }
 );

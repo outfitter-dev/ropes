@@ -86,23 +86,28 @@ const childrenOf = (node: AstNode): AstNode[] => {
 // through calls, so declaring or returning a probe does not trigger this rule.
 const invokesProbe = (root: CallSite, assertion: FunctionLikeNode): boolean => {
   const pending: { node: AstNode; site: CallSite }[] = [];
-  const visited = new Set<string>();
+  const visited = new Map<FunctionLikeNode, Set<string>>();
   const enqueue = (
     site: CallSite,
     fn: FunctionLikeNode,
     args: readonly AstNode[]
   ) => {
     const { defaults, local } = bindCall(site, fn, args);
-    // Revisit a helper with distinct inputs, but stop local call cycles.
-    const inputs = Array.from(
-      local.parameters,
-      ([binding, value]) => `${binding.name}=${value.range[0]}`
-    );
-    const key = `${fn.range[0]}:${inputs.join(",")}:${defaults.map((n) => n.range[0]).join(",")}`;
-    if (visited.has(key)) {
+    // Revisit for a new value at a parameter, not every permutation of
+    // arguments in a recursive call graph.
+    const known = visited.get(fn) ?? new Set<string>();
+    const before = known.size;
+    known.add("called");
+    for (const [binding, value] of local.parameters) {
+      known.add(`${binding.name}=${value.range[0]}`);
+    }
+    for (const node of defaults) {
+      known.add(`default:${node.range[0]}`);
+    }
+    if (known.size === before) {
       return;
     }
-    visited.add(key);
+    visited.set(fn, known);
     for (const node of defaults) {
       pending.push({ node, site: local });
     }
@@ -124,7 +129,7 @@ const invokesProbe = (root: CallSite, assertion: FunctionLikeNode): boolean => {
       }
       const invoked = invokedFunction(site, node.callee);
       if (invoked) {
-        enqueue(site, invoked, node.arguments ?? []);
+        enqueue(invoked.site, invoked.fn, node.arguments ?? []);
       }
     }
     for (const child of childrenOf(node)) {
@@ -147,7 +152,7 @@ export const noOneShotProcessGoneRule: Rule = {
           return;
         }
         const assertion = invokedFunction(site, arg);
-        if (assertion && invokesProbe(site, assertion)) {
+        if (assertion && invokesProbe(assertion.site, assertion.fn)) {
           context.report({ messageId: "oneShotProcessGone", node });
         }
       },

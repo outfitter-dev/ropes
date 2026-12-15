@@ -769,22 +769,6 @@ const isUndefined = (site, input) => {
   const value = valueAt(site, input);
   return isIdentifier(value) && value.name === "undefined" && bindingOf(site.source, value)?.defs[0] === undefined || value?.type === "UnaryExpression" && "operator" in value && value.operator === "void";
 };
-const invokedFunction = (site, input) => {
-  const callee = valueAt(site, input);
-  if (isFunctionLike(callee)) {
-    return callee;
-  }
-  if (isCallExpression(callee)) {
-    const factory = valueAt(site, callee.callee);
-    if (isFunctionLike(factory) && factory.async !== true && factory.generator !== true) {
-      const result = valueAt(site, factory.body);
-      if (isFunctionLike(result)) {
-        return result;
-      }
-    }
-  }
-  return;
-};
 const bindCall = (site, fn, args) => {
   const outer = site.owner;
   const nested = outer !== undefined && fn.range[0] > outer.range[0] && fn.range[1] <= outer.range[1];
@@ -814,6 +798,23 @@ const bindCall = (site, fn, args) => {
     }
   }
   return { defaults, local };
+};
+const invokedFunction = (site, input) => {
+  const callee = valueAt(site, input);
+  if (isFunctionLike(callee)) {
+    return { fn: callee, site };
+  }
+  if (isCallExpression(callee)) {
+    const factory = valueAt(site, callee.callee);
+    if (isFunctionLike(factory) && factory.async !== true && factory.generator !== true) {
+      const { local } = bindCall(site, factory, callee.arguments ?? []);
+      const result = valueAt(local, factory.body);
+      if (isFunctionLike(result)) {
+        return { fn: result, site: local };
+      }
+    }
+  }
+  return;
 };
 
 // packages/oxlint-plugin/src/no-one-shot-process-gone.ts
@@ -853,15 +854,22 @@ const childrenOf = (node) => {
 };
 const invokesProbe = (root, assertion) => {
   const pending = [];
-  const visited = new Set;
+  const visited = new Map;
   const enqueue = (site, fn, args) => {
     const { defaults, local } = bindCall(site, fn, args);
-    const inputs = Array.from(local.parameters, ([binding, value]) => `${binding.name}=${value.range[0]}`);
-    const key = `${fn.range[0]}:${inputs.join(",")}:${defaults.map((n) => n.range[0]).join(",")}`;
-    if (visited.has(key)) {
+    const known = visited.get(fn) ?? new Set;
+    const before = known.size;
+    known.add("called");
+    for (const [binding, value] of local.parameters) {
+      known.add(`${binding.name}=${value.range[0]}`);
+    }
+    for (const node of defaults) {
+      known.add(`default:${node.range[0]}`);
+    }
+    if (known.size === before) {
       return;
     }
-    visited.add(key);
+    visited.set(fn, known);
     for (const node of defaults) {
       pending.push({ node, site: local });
     }
@@ -882,7 +890,7 @@ const invokesProbe = (root, assertion) => {
       }
       const invoked = invokedFunction(site, node.callee);
       if (invoked) {
-        enqueue(site, invoked, node.arguments ?? []);
+        enqueue(invoked.site, invoked.fn, node.arguments ?? []);
       }
     }
     for (const child of childrenOf(node)) {
@@ -904,7 +912,7 @@ const noOneShotProcessGoneRule = {
           return;
         }
         const assertion = invokedFunction(site, arg);
-        if (assertion && invokesProbe(site, assertion)) {
+        if (assertion && invokesProbe(assertion.site, assertion.fn)) {
           context.report({ messageId: "oneShotProcessGone", node });
         }
       }

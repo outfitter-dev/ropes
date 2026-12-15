@@ -122,32 +122,6 @@ const isUndefined = (site: CallSite, input: AstNode): boolean => {
   );
 };
 
-export const invokedFunction = (
-  site: CallSite,
-  input: AstNode | undefined
-): FunctionLikeNode | undefined => {
-  const callee = valueAt(site, input);
-  if (isFunctionLike(callee)) {
-    return callee;
-  }
-  // A direct factory call can return a callback. Only enter that callback
-  // if this result is itself called or passed to a throw assertion.
-  if (isCallExpression(callee)) {
-    const factory = valueAt(site, callee.callee);
-    if (
-      isFunctionLike(factory) &&
-      factory.async !== true &&
-      factory.generator !== true
-    ) {
-      const result = valueAt(site, factory.body);
-      if (isFunctionLike(result)) {
-        return result;
-      }
-    }
-  }
-  return undefined;
-};
-
 export const bindCall = (
   site: CallSite,
   fn: FunctionLikeNode,
@@ -190,4 +164,31 @@ export const bindCall = (
     }
   }
   return { defaults, local };
+};
+
+export const invokedFunction = (
+  site: CallSite,
+  input: AstNode | undefined
+): { fn: FunctionLikeNode; site: CallSite } | undefined => {
+  const callee = valueAt(site, input);
+  if (isFunctionLike(callee)) {
+    return { fn: callee, site };
+  }
+  // A direct factory call can return a callback. Only enter that callback
+  // if this result is itself called or passed to a throw assertion.
+  if (isCallExpression(callee)) {
+    const factory = valueAt(site, callee.callee);
+    if (
+      isFunctionLike(factory) &&
+      factory.async !== true &&
+      factory.generator !== true
+    ) {
+      const { local } = bindCall(site, factory, callee.arguments ?? []);
+      const result = valueAt(local, factory.body);
+      if (isFunctionLike(result)) {
+        return { fn: result, site: local };
+      }
+    }
+  }
+  return undefined;
 };
