@@ -42,18 +42,18 @@ export const emitted = async (
     readonly same: boolean;
     readonly write: boolean;
   }
-): Promise<Operation<{ diff: string; written: boolean }>> => {
+): Promise<
+  Operation<{ diff: string; written: boolean; reproject: boolean }>
+> => {
   if (on.same) {
-    return { ok: true, value: { diff: "", written: false } };
+    return { ok: true, value: { diff: "", reproject: false, written: false } };
   }
   try {
     // Changed ceilings feed the second setup pass. Only materialize the
     // proposed record in the disposable copy, under the same write guards.
+    const changed = settled.lowered > 0 || settled.dropped.length > 0;
     let output = on.write ? target : undefined;
-    if (
-      on.previewRoot !== undefined &&
-      (settled.lowered > 0 || settled.dropped.length > 0)
-    ) {
+    if (changed && on.previewRoot !== undefined) {
       output = path.join(on.previewRoot, BASELINE_FILE);
       const problem = await blocked(on.previewRoot, output, on.config);
       if (problem !== undefined) {
@@ -61,7 +61,14 @@ export const emitted = async (
       }
     }
     const diff = await emit(target, entries, settled.ceilings, output);
-    return { ok: true, value: { diff, written: output === target } };
+    return {
+      ok: true,
+      value: {
+        diff,
+        reproject: changed && output !== undefined,
+        written: output === target,
+      },
+    };
   } catch (error) {
     return {
       error: `${BASELINE_FILE} could not be read or written. ${error instanceof Error ? error.message : String(error)}`,

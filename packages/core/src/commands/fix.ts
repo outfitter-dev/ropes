@@ -53,27 +53,45 @@ const snapshot = (
 const apply = async (
   { adapters, plan }: Prepared,
   root: string,
-  run: { readonly dryRun: boolean; readonly mode: WriteMode }
-): Promise<FixReport> => {
+  run: WriteOptions
+): Promise<FixRun> => {
   const before = await snapshot(root, plan, run.mode);
-  const ran = await runPlan({ ...plan, root }, adapters, {
-    changeAt,
-    mode: run.mode,
-    ...(run.dryRun ? { sourceRoot: plan.root } : {}),
-  });
-  const after = await snapshot(root, plan, run.mode);
+  const execute = () =>
+    runPlan({ ...plan, root }, adapters, {
+      changeAt,
+      mode: run.mode,
+      ...(run.dryRun ? { sourceRoot: plan.root } : {}),
+    });
+  let ran = await execute();
+  let after = await snapshot(root, plan, run.mode);
+  const reproject = await run.afterSetup?.inspect(
+    run.dryRun ? root : undefined,
+    before.some((value, i) => value !== after[i])
+  );
+  if (reproject === true) {
+    const problem = await setupLinkProblem({ ...plan, root });
+    if (problem !== null) {
+      return { error: problem, ok: false };
+    }
+    ran = await execute();
+    after = await snapshot(root, plan, run.mode);
+  }
   const diffs = plan.paths.map((entry, index) =>
     unifiedDiff(entry.path, before[index] ?? "", after[index] ?? "")
   );
   const notices = [...(ran.notices ?? []), ...selectionNotices(plan.selection)];
   return {
-    changed: plan.paths
-      .filter((_, index) => before[index] !== after[index])
-      .map((entry) => entry.path),
-    diff: diffs.join(""),
-    dryRun: run.dryRun,
-    result: notices.length === 0 ? { ...ran, plan } : { ...ran, notices, plan },
-    schemaVersion: plan.schemaVersion,
+    ok: true,
+    value: {
+      changed: plan.paths
+        .filter((_, index) => before[index] !== after[index])
+        .map((entry) => entry.path),
+      diff: diffs.join(""),
+      dryRun: run.dryRun,
+      result:
+        notices.length === 0 ? { ...ran, plan } : { ...ran, notices, plan },
+      schemaVersion: plan.schemaVersion,
+    },
   };
 };
 
@@ -87,25 +105,19 @@ const respond = (
 
 export type FixRun = Operation<FixReport>;
 
-export const combinedRepairs = (
-  first: FixReport,
-  next: FixReport
-): FixReport => ({
-  ...next,
-  changed: [...new Set([...first.changed, ...next.changed])],
-  diff: first.diff + next.diff,
-});
-
 export interface WriteOptions {
   readonly dryRun: boolean;
   readonly mode: WriteMode;
   /** Files a dry run's copy must hold even when git ignores them. */
   readonly also?: readonly string[];
-  /** Checks on a repaired setup need their own inputs in the copy. */
-  readonly afterPreview?: {
+  /** Run upkeep on the repaired setup before measuring its final diff. */
+  readonly afterSetup?: {
     readonly prepare: () => Promise<PrepareResult>;
     /** True if the inspection changed an input to the setup plan. */
-    readonly inspect: (copy: string, changed: boolean) => Promise<boolean>;
+    readonly inspect: (
+      copy: string | undefined,
+      changed: boolean
+    ) => Promise<boolean>;
   };
 }
 
@@ -119,19 +131,16 @@ export const writePlan = async (
   options: WriteOptions
 ): Promise<FixRun> => {
   const { plan, root } = prepared;
-  const { also = [], dryRun, mode } = options;
+  const { also = [], dryRun } = options;
   const linked = await setupLinkProblem(plan);
   if (linked !== null) {
     return { error: linked, ok: false };
   }
   if (!dryRun) {
-    return {
-      ok: true,
-      value: await apply(prepared, root.root, { dryRun, mode }),
-    };
+    return await apply(prepared, root.root, options);
   }
   try {
-    const checks = await options.afterPreview?.prepare();
+    const checks = await options.afterSetup?.prepare();
     if (checks?.ok === false) {
       return checks;
     }
@@ -142,22 +151,7 @@ export const writePlan = async (
     return await withCopy<FixRun>(
       root,
       previewPaths(prepared, also),
-      async (copy) => {
-        const preview = await apply(prepared, copy, { dryRun, mode });
-        const update = await options.afterPreview?.inspect(
-          copy,
-          preview.changed.length > 0
-        );
-        if (update !== true) {
-          return { ok: true, value: preview };
-        }
-        const problem = await setupLinkProblem({ ...plan, root: copy });
-        if (problem !== null) {
-          return { error: problem, ok: false };
-        }
-        const refreshed = await apply(prepared, copy, { dryRun, mode });
-        return { ok: true, value: combinedRepairs(preview, refreshed) };
-      },
+      (copy) => apply(prepared, copy, options),
       uniqueInputs
     );
   } catch (error) {

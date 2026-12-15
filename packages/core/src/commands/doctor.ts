@@ -14,7 +14,7 @@ import type {
   Operation,
   ReadRequest,
 } from "./command.ts";
-import { doctorBaseline, refreshAfterBaseline } from "./doctor-baseline.ts";
+import { doctorBaseline } from "./doctor-baseline.ts";
 import { writePlan } from "./fix.ts";
 import type { FixRun } from "./fix.ts";
 import { idleOf } from "./idle.ts";
@@ -169,7 +169,7 @@ const inspectDoctor = async (
     ? await writePlan(setup, {
         ...(setup.plan.baseline === undefined
           ? {}
-          : { afterPreview: record.preview }),
+          : { afterSetup: record.afterSetup }),
         also: old?.files ?? [],
         dryRun: request.dryRun === true,
         mode: "doctor",
@@ -188,11 +188,7 @@ const inspectDoctor = async (
     return { error: found, ok: false };
   }
   const baseline = await record.result();
-  const synced = await refreshAfterBaseline(setup, ran.value, baseline);
-  if (!synced.ok) {
-    return { error: synced.error, ok: false };
-  }
-  const finalRan = synced.value;
+  const finalRan = ran.value;
   const moved = baseline !== undefined && baseline.diff !== "";
   // A repository that states rules are off has made its choice.
   const report: DoctorReport = {

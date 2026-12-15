@@ -1,10 +1,7 @@
 import { BASELINE_FILE } from "../contracts/baseline.ts";
 import type { BaselineUpkeep } from "../contracts/doctor.ts";
-import type { FixReport } from "../contracts/fix.ts";
 import { absentFrom, strayBaseline } from "./baseline-paths.ts";
 import { readBaseline } from "./baseline.ts";
-import type { Operation } from "./command.ts";
-import { combinedRepairs, writePlan } from "./fix.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps, Prepared } from "./prepare.ts";
 import { prepareBaseline, settleBaseline } from "./rules-baseline.ts";
@@ -32,6 +29,11 @@ const report = async (root: string): Promise<BaselineUpkeep | undefined> => {
   return { ...NOTHING, dropped };
 };
 
+interface Observation {
+  readonly baseline: BaselineUpkeep | undefined;
+  readonly reproject?: boolean;
+}
+
 /**
  * What `doctor` does about the record of unfixed findings, when there is
  * one. A plain `doctor` runs no check. `--fix` checks the whole repository
@@ -43,46 +45,62 @@ const baselineUpkeep = async (
   root: string,
   on: {
     readonly dryRun: boolean;
-    readonly previewRoot?: string;
+    readonly preview?: { readonly root: string; readonly changed: boolean };
     readonly fix: boolean;
     readonly strict: boolean;
   },
   deps: CommandDeps
-): Promise<BaselineUpkeep | undefined> => {
+): Promise<Observation> => {
   const astray = await strayBaseline(root);
   if (astray !== undefined) {
-    return { ...NOTHING, problem: astray };
+    return { baseline: { ...NOTHING, problem: astray } };
   }
   if (!on.fix) {
-    return await report(root);
+    return { baseline: await report(root) };
   }
   const request = { cwd: root, paths: [], strict: on.strict, yes: !on.dryRun };
-  const prepared = await prepareBaseline(request, deps, on.previewRoot);
+  // A current setup can read local inputs that Git ignores. Use the copy
+  // for checks only if it holds a repair the checkout does not have yet.
+  const prepared = await prepareBaseline(
+    request,
+    deps,
+    on.preview?.changed === true ? on.preview.root : undefined
+  );
   if (!prepared.ok) {
-    return { ...NOTHING, problem: prepared.error };
+    return { baseline: { ...NOTHING, problem: prepared.error } };
   }
   if (prepared.value.plan.baseline === undefined) {
-    return undefined;
+    return { baseline: undefined };
   }
-  const ran = await settleBaseline(request, prepared.value, "upkeep");
+  // New limits always belong in the copy during a dry run, even when the
+  // tools read unchanged setup from the original checkout.
+  const ran = await settleBaseline(
+    request,
+    prepared.value,
+    "upkeep",
+    on.preview?.root
+  );
   if (!ran.ok) {
-    return { ...NOTHING, problem: ran.error };
+    return { baseline: { ...NOTHING, problem: ran.error } };
   }
   const { report: settled, skipped } = ran.value;
   return {
-    checked: true,
-    diff: settled.diff,
-    dropped: [...settled.dropped],
-    file: settled.file,
-    incomplete: settled.incomplete,
-    lowered: settled.lowered,
-    notes: settled.incomplete
-      ? [
-          "A step could not run, so no count is lowered for it. `rope check` says which.",
-        ]
-      : [],
-    skipped,
-    written: settled.written,
+    baseline: {
+      checked: true,
+      diff: settled.diff,
+      dropped: [...settled.dropped],
+      file: settled.file,
+      incomplete: settled.incomplete,
+      lowered: settled.lowered,
+      notes: settled.incomplete
+        ? [
+            "A step could not run, so no count is lowered for it. `rope check` says which.",
+          ]
+        : [],
+      skipped,
+      written: settled.written,
+    },
+    reproject: ran.value.reproject,
   };
 };
 
@@ -97,45 +115,22 @@ export const doctorBaseline = (
   deps: CommandDeps
 ) => {
   const { root } = setup.root;
-  let observed: Promise<BaselineUpkeep | undefined> | undefined;
+  let observed: Observation | undefined;
   return {
-    preview: {
-      inspect: async (copy: string, changed: boolean) => {
-        // A current setup can still need a new projection after a source file shrinks.
-        if (!changed && (setup.plan.maxLines?.ceilings.length ?? 0) === 0) {
-          return false;
-        }
-        observed = baselineUpkeep(root, { ...on, previewRoot: copy }, deps);
-        const record = await observed;
-        return (
-          setup.plan.maxLines !== undefined &&
-          record !== undefined &&
-          record.diff !== ""
+    afterSetup: {
+      inspect: async (copy: string | undefined, changed: boolean) => {
+        observed = await baselineUpkeep(
+          root,
+          copy === undefined ? on : { ...on, preview: { changed, root: copy } },
+          deps
         );
+        return observed.reproject === true;
       },
       prepare: () => prepare({ cwd: root, paths: [], strict: on.strict }, deps),
     },
-    result: () => observed ?? baselineUpkeep(root, on, deps),
-  };
-};
-
-export const refreshAfterBaseline = async (
-  setup: Prepared,
-  first: FixReport,
-  baseline: BaselineUpkeep | undefined
-): Promise<Operation<FixReport>> => {
-  if (first.dryRun || baseline?.written !== true) {
-    return { ok: true, value: first };
-  }
-  const refreshed = await writePlan(setup, {
-    dryRun: false,
-    mode: "doctor",
-  });
-  if (!refreshed.ok) {
-    return refreshed;
-  }
-  return {
-    ok: true,
-    value: combinedRepairs(first, refreshed.value),
+    result: async () => {
+      const record = observed ?? (await baselineUpkeep(root, on, deps));
+      return record.baseline;
+    },
   };
 };
