@@ -1,5 +1,5 @@
 diff --git a/dist/cli.js b/dist/cli.js
-index daff35da1dafe16715ac065b53aaca1ee56d9e49..ee51ec395883ae01aa62f70159f9b9ede810d5eb 100755
+index daff35da1dafe16715ac065b53aaca1ee56d9e49..d08069457017d301fb863df21696cdac0feb72e5 100755
 --- a/dist/cli.js
 +++ b/dist/cli.js
 @@ -41559,7 +41559,7 @@ function pushSkillRenderedFile2(rendered, file, targetSkillDir, renderedRelative
@@ -11,6 +11,33 @@ index daff35da1dafe16715ac065b53aaca1ee56d9e49..ee51ec395883ae01aa62f70159f9b9ed
  }
  function normalizeRenderedRelativePath(path5) {
    return path5.replaceAll("\\", "/");
+@@ -41848,7 +41848,7 @@ async function renderLockFiles(graph, lockRoots) {
+       sourceRoot: graph.sourceRoot,
+       target: lock.target
+     };
+-    rendered.push(textFile(join26(outputRoot, "skillset.lock"), renderValidatedJson(withLockProvenance(value), `${outputRoot}/skillset.lock`)));
++    rendered.push(textFile(join26(outputRoot, "skillset.lock").split(sep6).join("/"), renderValidatedJson(withLockProvenance(value), `${outputRoot}/skillset.lock`)));
+   }
+   return rendered;
+ }
+@@ -42129,7 +42129,7 @@ function stripUndefinedLockItem(item) {
+     skillReferences: item.skillReferences === undefined ? undefined : item.skillReferences.map((reference) => ({ ...reference })),
+     sourceHash: item.sourceHash,
+     sourceOrigin: item.sourceOrigin === undefined ? undefined : sourceOriginRecord(item.sourceOrigin),
+-    sourcePath: item.sourcePath,
++    sourcePath: item.sourcePath.split(sep6).join("/"),
+     sourcePointer: item.sourcePointer,
+     sourceUnit: item.sourceUnit,
+     selectionRule: item.selectionRule,
+@@ -42143,7 +42143,7 @@ function stripUndefinedLockItem(item) {
+ }
+ function sourceOriginRecord(origin) {
+   return {
+-    path: origin.path,
++    path: origin.path.split(sep6).join("/"),
+     ...origin.ref === undefined ? {} : { ref: origin.ref },
+     ...origin.repo === undefined ? {} : { repo: origin.repo }
+   };
 @@ -42260,7 +42260,7 @@ async function hashPluginFeatureSource(feature2) {
    } else {
      hash.update("dir\x00");
