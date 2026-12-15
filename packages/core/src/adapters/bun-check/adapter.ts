@@ -91,48 +91,54 @@ export const bunCheckAdapter = (options: BunCheckOptions = {}): Adapter => {
     project: ({ typescript }) =>
       typescript === undefined
         ? undefined
-        : async (root, present, checkout) => {
-            const file = options.configFile;
-            if (
-              file === undefined ||
-              typescript.projects.length !== 1 ||
-              typescript.projects[0] !== file
-            ) {
-              return {
-                message: `TypeScript project checking requires a single root project${file === undefined ? "" : ` (${file})`}.`,
-                ok: false,
+        : {
+            prerequisites: [
+              ...typescript.projects,
+              ...typescript.requiredInputs,
+            ],
+            resolve: async (root, present, checkout) => {
+              const file = options.configFile;
+              if (
+                file === undefined ||
+                typescript.projects.length !== 1 ||
+                typescript.projects[0] !== file
+              ) {
+                return {
+                  message: `TypeScript project checking requires a single root project${file === undefined ? "" : ` (${file})`}.`,
+                  ok: false,
+                };
+              }
+              const project = {
+                checkout,
+                file,
+                inheritedPreset: options.inheritedPreset,
+                requiredInputs: typescript.requiredInputs,
               };
-            }
-            const project = {
-              checkout,
-              file,
-              inheritedPreset: options.inheritedPreset,
-              requiredInputs: typescript.requiredInputs,
-            };
-            const listed = await listProgram(command, project, root, present);
-            if (!listed.ok) {
-              return { message: listed.reason, ok: false };
-            }
-            const check = (input: StepInput) => run(input, project);
-            return {
-              adapter: {
-                ...adapter,
-                check,
-                descriptor: {
-                  ...descriptor,
-                  project: { file, inputs: new Set(listed.files) },
-                  unit: "workspace",
+              const listed = await listProgram(command, project, root, present);
+              if (!listed.ok) {
+                return { message: listed.reason, ok: false };
+              }
+              const check = (input: StepInput) => run(input, project);
+              return {
+                adapter: {
+                  ...adapter,
+                  check,
+                  descriptor: {
+                    ...descriptor,
+                    project: { file, inputs: new Set(listed.files) },
+                    unit: "workspace",
+                  },
+                  fix: check,
+                  projectCoverage: compilerCoverage(
+                    command,
+                    file,
+                    options.inheritedPreset,
+                    true
+                  ),
                 },
-                fix: check,
-                projectCoverage: compilerCoverage(
-                  command,
-                  file,
-                  options.inheritedPreset,
-                  true
-                ),
-              },
-              ok: true,
-            };
+                ok: true,
+              };
+            },
           },
     ...(options.configFile === undefined
       ? {}

@@ -200,14 +200,16 @@ export interface Adapter {
    */
   readonly settled?: (root: string) => Promise<Settled>;
   /** An explicit project lists its own inputs before the resolver plans it. */
-  readonly project?: (
-    config: RopesConfig
-  ) =>
-    | ((
-        root: string,
-        present: readonly string[],
-        checkout: string
-      ) => Promise<Settled>)
+  readonly project?: (config: RopesConfig) =>
+    | {
+        /** Known before setup repairs make compiler discovery possible. */
+        readonly prerequisites: readonly string[];
+        readonly resolve: (
+          root: string,
+          present: readonly string[],
+          checkout: string
+        ) => Promise<Settled>;
+      }
     | undefined;
   /**
    * The files the tool itself would check from the root with no Ropes plan:

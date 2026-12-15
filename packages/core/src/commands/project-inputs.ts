@@ -36,7 +36,9 @@ export const projectInputs = async (
   const result: Adapter[] = [];
   const all = new Set(selection.all);
   for (const adapter of adapters) {
-    const resolve = options.ask ? adapter.project?.(config) : undefined;
+    const resolve = options.ask
+      ? adapter.project?.(config)?.resolve
+      : undefined;
     if (resolve === undefined) {
       result.push(adapter);
       continue;
