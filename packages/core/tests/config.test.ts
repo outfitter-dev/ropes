@@ -2,11 +2,12 @@ import { expect, test } from "bun:test";
 import { chmod, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { loadConfig } from "../src/config/load.ts";
 import { DEFAULT_CONFIG } from "../src/contracts/config.ts";
 
-const REPO_ROOT = new URL("../../../", import.meta.url).pathname;
+const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
 const withFiles = async <T>(
   files: Readonly<Record<string, string>>,
@@ -165,6 +166,12 @@ test("malformed TOML is reported with the file", async () => {
 });
 
 test("a config file that cannot be read is an error, not a throw", async () => {
+  if (process.platform === "win32") {
+    console.warn(
+      "skipped: Windows chmod does not make a file unreadable, so this POSIX permission proof is ineffective"
+    );
+    return;
+  }
   if (process.getuid?.() === 0) {
     console.warn("skipped: root can read any file, so nothing is unreadable");
     return;

@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 
 import { Glob } from "bun";
 
+import { toPosix } from "../contracts/root.ts";
+
 /**
  * The files this Ropes ships. The standalone build puts them here, because
  * a compiled executable has no package folder to read: a preset by its file
@@ -39,7 +41,8 @@ export const shippedFolder = async (
     );
   }
   const files = await Array.fromAsync(
-    new Glob("**/*").scan({ cwd: fileURLToPath(folder) })
+    new Glob("**/*").scan({ cwd: fileURLToPath(folder) }),
+    toPosix
   );
   const texts = await Promise.all(
     files.map((file) => Bun.file(new URL(file, folder)).text())

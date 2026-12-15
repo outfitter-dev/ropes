@@ -1,5 +1,3 @@
-import { devNull } from "node:os";
-
 /**
  * Git environment variables that redirect `-C <dir>` or `cwd` discovery
  * onto an enclosing repository (for example inside `lefthook` hooks).
@@ -25,6 +23,9 @@ export const REPO_TARGETING_GIT_ENV_VARS = [
 const REPO_TARGETING_SET: ReadonlySet<string> = new Set(
   REPO_TARGETING_GIT_ENV_VARS
 );
+
+/** The null path Git accepts on every supported platform, including Git for Windows. */
+export const GIT_NULL_DEVICE = "/dev/null";
 
 /**
  * Returns a copy of `process.env` with repository-targeting `GIT_*` variables
@@ -53,7 +54,7 @@ export const gitReadOnlyEnv = (
   ...Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))
   ),
-  GIT_CONFIG_GLOBAL: devNull,
+  GIT_CONFIG_GLOBAL: GIT_NULL_DEVICE,
   GIT_CONFIG_NOSYSTEM: "1",
   ...overrides,
 });

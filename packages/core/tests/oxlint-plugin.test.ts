@@ -3,23 +3,19 @@ import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import { localBin } from "../../../tests/local-bin.ts";
 import { check, doctor } from "../src/index.ts";
 import { runTestGit } from "./git-env.ts";
 
 const WORKSPACE_ROOT = path.resolve(import.meta.dir, "../../..");
 const WORKSPACE_NODE_MODULES = path.join(WORKSPACE_ROOT, "node_modules");
-const OXLINT_BIN = path.join(WORKSPACE_NODE_MODULES, ".bin/oxlint");
-const hasOxlint = await Bun.file(OXLINT_BIN).exists();
+const OXLINT_BIN = localBin(WORKSPACE_ROOT, "oxlint");
 const withOxlint = (name: string, body: () => Promise<void>) => {
-  test(name, async () => {
-    if (!hasOxlint) {
-      console.warn(
-        `skipped: oxlint is not installed at ${OXLINT_BIN}, so "${name}" did not run`
-      );
-      return;
-    }
-    await body();
-  });
+  if (OXLINT_BIN.available) {
+    test(name, body);
+  } else {
+    test.skip(`${name} (${OXLINT_BIN.reason})`, body);
+  }
 };
 
 const makeScratch = async (files: Record<string, string>): Promise<string> => {

@@ -1,31 +1,31 @@
 import { expect, test } from "bun:test";
-import { chmod, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { runBatch } from "../src/adapters/rumdl/run.ts";
+import { fakeCommand } from "./fake-command.ts";
 
 /**
  * Stands in for an engine that exits 1 with no finding in its JSON, and
  * prints on stderr whatever the `warns` file beside it holds.
  */
-const ENGINE = `#!/bin/sh
-cat "$(dirname "$0")/warns" >&2
-echo "[]"
-exit 1
+const ENGINE = `import { readFileSync } from "node:fs";
+import path from "node:path";
+process.stderr.write(readFileSync(path.join(import.meta.dir, "warns"), "utf8"));
+console.log("[]");
+process.exit(1);
 `;
 
 const run = async (warns: string) => {
   const root = await mkdtemp(path.join(tmpdir(), "ropes-exit-one-"));
   try {
-    const command = path.join(root, "engine");
+    const command = await fakeCommand(path.join(root, "engine"), ENGINE);
     await Promise.all([
-      Bun.write(command, ENGINE),
       Bun.write(path.join(root, "warns"), warns),
       Bun.write(path.join(root, "a.md"), "# A\n"),
       Bun.write(path.join(root, "b.md"), "# B\n"),
     ]);
-    await chmod(command, 0o755);
     return await runBatch(
       command,
       { package: ".", paths: ["a.md", "b.md"], root },
@@ -63,9 +63,10 @@ test("exit 1 with only a fence warning gives that file its own reason", async ()
 test("a file that is gone when its comments are read is incomplete, never passed", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "ropes-exit-one-"));
   try {
-    const command = path.join(root, "engine");
-    await Bun.write(command, '#!/bin/sh\necho "[]"\n');
-    await chmod(command, 0o755);
+    const command = await fakeCommand(
+      path.join(root, "engine"),
+      'console.log("[]");\n'
+    );
     const outcomes = await runBatch(
       command,
       { package: ".", paths: ["gone.md"], root },

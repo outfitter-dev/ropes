@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
-import { devNull, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { filesUnder } from "../src/commands/files.ts";
@@ -89,14 +89,14 @@ test("gitSafeEnv, gitReadOnlyEnv, and testGitEnv strip hook-targeting GIT_* vari
       for (const name of REPO_TARGETING_GIT_ENV_VARS) {
         expect(readOnly[name]).toBeUndefined();
       }
-      expect(readOnly.GIT_CONFIG_GLOBAL).toBe(devNull);
+      expect(readOnly.GIT_CONFIG_GLOBAL).toBe("/dev/null");
       expect(readOnly.GIT_CONFIG_NOSYSTEM).toBe("1");
 
       const testEnv = testGitEnv({ GIT_AUTHOR_NAME: "Override" });
       for (const name of REPO_TARGETING_GIT_ENV_VARS) {
         expect(testEnv[name]).toBeUndefined();
       }
-      expect(testEnv.GIT_CONFIG_GLOBAL).toBe(devNull);
+      expect(testEnv.GIT_CONFIG_GLOBAL).toBe("/dev/null");
       expect(testEnv.GIT_CONFIG_NOSYSTEM).toBe("1");
       expect(testEnv.GIT_AUTHOR_NAME).toBe("Override");
     }

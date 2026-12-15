@@ -2,6 +2,7 @@ import { lstat } from "node:fs/promises";
 import path from "node:path";
 
 import type { Plan } from "../contracts/plan.ts";
+import { toPosix } from "../contracts/root.ts";
 
 /** Setup owns lexical paths, so a link cannot substitute another file. */
 export const setupLinkProblem = async (plan: Plan): Promise<string | null> => {
@@ -15,7 +16,7 @@ export const setupLinkProblem = async (plan: Plan): Promise<string | null> => {
       try {
         const found = await lstat(current);
         if (found.isSymbolicLink()) {
-          const link = path.relative(plan.root, current);
+          const link = toPosix(path.relative(plan.root, current));
           return `Setup path ${file.path} uses symbolic link ${link}. Replace the link with a regular file or directory before repairing setup.`;
         }
       } catch (error) {

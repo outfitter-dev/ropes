@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { readProject } from "../src/adapters/ast-grep/project.ts";
 import { DEFAULT_CONFIG } from "../src/contracts/config.ts";
@@ -11,7 +12,7 @@ import { resolvePlan } from "../src/policy/resolve.ts";
 import { describeFake } from "./fake-adapter.ts";
 import { testGitEnv } from "./git-env.ts";
 
-const CLI = new URL("../../cli/src/cli.ts", import.meta.url).pathname;
+const CLI = fileURLToPath(new URL("../../cli/src/cli.ts", import.meta.url));
 const ENGINE = "ast-grep";
 const PROJECT = "sgconfig.yml";
 const STATED: Provenance = {

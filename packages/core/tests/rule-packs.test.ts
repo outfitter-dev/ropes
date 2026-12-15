@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { Glob } from "bun";
 
@@ -18,7 +19,7 @@ import { rulesBlock } from "../src/render/rules.ts";
 import { describeFake } from "./fake-adapter.ts";
 import { testGitEnv } from "./git-env.ts";
 
-const CLI = new URL("../../cli/src/cli.ts", import.meta.url).pathname;
+const CLI = fileURLToPath(new URL("../../cli/src/cli.ts", import.meta.url));
 const RULES = path.join(import.meta.dir, "..", "rules");
 const ORIGIN = { file: "ropes.toml", prefix: "" };
 const OFF: Provenance = { file: "ropes.toml", key: "rules.off", kind: "file" };
@@ -175,7 +176,9 @@ test("the loader reads the names turned off, and a wrong one is found", () => {
 
 test("every shipped rule sits in a pack that has a manifest", async () => {
   const files = await Array.fromAsync(new Glob("*/*.yml").scan({ cwd: RULES }));
-  const ids = files.map((file) => file.replace(/\.yml$/u, "")).toSorted();
+  const ids = files
+    .map((file) => file.replaceAll(path.sep, "/").replace(/\.yml$/u, ""))
+    .toSorted();
   expect(shippedPacks.flatMap((pack) => pack.rules).toSorted()).toEqual(ids);
   for (const pack of shippedPacks) {
     expect(pack.about).toMatch(/\.$/u);

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { symlink } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { parseResult } from "@ropes/core";
 
@@ -9,15 +10,12 @@ import {
   runEntry,
   withFixture,
 } from "../../core/tests/acceptance-repo.ts";
-import { CONFIG } from "./local-links-fixture.ts";
+import { CONFIG, requireLocalLinkEngine } from "./local-links-fixture.ts";
 
 const ROPE = new URL("../src/cli.ts", import.meta.url);
 
 test("literal source paths containing glob syntax cannot be skipped", async () => {
-  if (Bun.which("lychee") === null) {
-    console.warn(
-      "skipped: lychee is not on PATH, so literal sources were not checked"
-    );
+  if (!requireLocalLinkEngine("literal sources were not checked")) {
     return;
   }
   await withFixture(async ({ main }) => {
@@ -56,10 +54,7 @@ test("literal source paths containing glob syntax cannot be skipped", async () =
 });
 
 test("an unreadable fragment target is incomplete even with inherited logging disabled", async () => {
-  if (Bun.which("lychee") === null) {
-    console.warn(
-      "skipped: lychee is not on PATH, so skipped fragment warnings were not checked"
-    );
+  if (!requireLocalLinkEngine("skipped fragment warnings were not checked")) {
     return;
   }
   await withFixture(async ({ main }) => {
@@ -70,7 +65,7 @@ test("an unreadable fragment target is incomplete even with inherited logging di
     );
     await Bun.write(path.join(main.root, "bad.md"), new Uint8Array([255, 254]));
     const child = Bun.spawn(
-      [process.execPath, ROPE.pathname, "check", "index.md", "--json"],
+      [process.execPath, fileURLToPath(ROPE), "check", "index.md", "--json"],
       {
         cwd: main.root,
         env: { ...process.env, RUST_LOG: "off" },
@@ -105,7 +100,7 @@ test("existing Markdown consumers do not need or plan the opt-in link engine", a
     return;
   }
   await withFixture(async ({ main, emptyPath }) => {
-    await symlink(rumdl, path.join(emptyPath, "rumdl"));
+    await symlink(rumdl, path.join(emptyPath, path.basename(rumdl)));
     await Bun.write(
       path.join(main.root, "ropes.toml"),
       CONFIG.replace("links = true\n", "")

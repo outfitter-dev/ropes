@@ -105,7 +105,18 @@ test.each([source, output])(
   "an executable flip in %s remains visible",
   async (relative) => {
     const root = await fixture();
-    await chmod(path.join(root, relative), 0o755);
+    const target = path.join(root, relative);
+    if (process.platform === "win32") {
+      const before = await lstat(target);
+      await chmod(target, 0o755);
+      const after = await lstat(target);
+      // Windows chmod has no executable bit, so there is no executable-intent
+      // change for Skillset to observe in this checkout.
+      // eslint-disable-next-line no-bitwise -- compare the owner executable bit
+      expect(after.mode & 0o100).toBe(before.mode & 0o100);
+      return;
+    }
+    await chmod(target, 0o755);
     expect(await checkSkills(root)).toBe(1);
   }
 );

@@ -1,4 +1,4 @@
-import { devNull } from "node:os";
+const GIT_NULL_DEVICE = "/dev/null";
 
 export const run = async (
   command: readonly string[],
@@ -11,7 +11,7 @@ export const run = async (
       ...Object.fromEntries(
         Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))
       ),
-      GIT_CONFIG_GLOBAL: devNull,
+      GIT_CONFIG_GLOBAL: GIT_NULL_DEVICE,
       GIT_CONFIG_NOSYSTEM: "1",
       ...(options.searchPath === undefined ? {} : { PATH: options.searchPath }),
     },

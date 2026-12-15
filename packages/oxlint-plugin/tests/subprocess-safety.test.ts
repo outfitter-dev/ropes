@@ -4,20 +4,20 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { localBin } from "../../../tests/local-bin.ts";
+
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
-const OXLINT_BIN = path.join(REPO_ROOT, "node_modules/.bin/oxlint");
+const OXLINT_BIN = localBin(REPO_ROOT, "oxlint");
 const PLUGIN_PATH = path.join(
   REPO_ROOT,
   "packages/core/presets/oxlint-plugin.mjs"
 );
 
-const hasOxlint = await Bun.file(OXLINT_BIN).exists();
-
 const withOxlint = (name: string, body: () => Promise<void>): void => {
-  if (hasOxlint) {
+  if (OXLINT_BIN.available) {
     test(name, body);
   } else {
-    test.skip(`${name} (skipped: pinned oxlint is not installed)`, body);
+    test.skip(`${name} (${OXLINT_BIN.reason})`, body);
   }
 };
 
@@ -47,7 +47,7 @@ const lintFiles = async (
     );
     const proc = Bun.spawn(
       [
-        OXLINT_BIN,
+        OXLINT_BIN.command,
         "-c",
         ".oxlintrc.json",
         "--format",

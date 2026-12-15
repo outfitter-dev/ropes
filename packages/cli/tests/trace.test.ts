@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { chmod } from "node:fs/promises";
 import path from "node:path";
 
 import { parsePlan, parseResult, trace } from "@ropes/core";
@@ -9,6 +8,7 @@ import {
   runEntry,
   withFixture,
 } from "../../core/tests/acceptance-repo.ts";
+import { fakeCommand } from "../../core/tests/fake-command.ts";
 import { FILES, PATHS, RATIONALE } from "./trace-fixture.ts";
 
 const ROPE = new URL("../src/cli.ts", import.meta.url);
@@ -28,19 +28,23 @@ test("trace predicts the local convention's check without starting the engine", 
       )
     );
     const log = path.join(main.root, "../engine.log");
-    const wrapper = path.join(main.root, "bin/ast-grep");
-    await Bun.write(
-      wrapper,
-      `#!${process.execPath}
+    // A cmd shim cannot preserve the multiline inline-rule argument byte for
+    // byte. Exercise the real engine on Windows; POSIX can additionally log
+    // the exact argv through its shebang wrapper.
+    const wrapper =
+      process.platform === "win32"
+        ? null
+        : await fakeCommand(
+            path.join(main.root, "bin/ast-grep"),
+            `
 import { appendFileSync } from "node:fs";
 const args = process.argv.slice(2);
 appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + "\\n");
 const child = Bun.spawn([${JSON.stringify(engine)}, ...args], { stdout: "inherit", stderr: "inherit" });
 process.exit(await child.exited);
 `
-    );
-    await chmod(wrapper, 0o755);
-    const searchPath = [path.dirname(wrapper), process.env.PATH].join(
+          );
+    const searchPath = [path.dirname(wrapper ?? engine), process.env.PATH].join(
       path.delimiter
     );
     const before = await main.files();
@@ -121,18 +125,22 @@ process.exit(await child.exited);
         step.findings.map(({ path: file, rule }) => ({ path: file, rule }))
       )
     ).toEqual([{ path: "src/a file.ts", rule: "local/private-import" }]);
-    const logged = await Bun.file(log).text();
-    const commands = logged
-      .trim()
-      .split("\n")
-      .map((line): unknown => JSON.parse(line));
     const expected = data.value.batches[0]?.description;
     if (expected === undefined || !expected.ok) {
       throw new Error("the adapter did not describe its invocation");
     }
     const [invocation] = expected.value.invocations;
     expect(invocation?.cwd).toBe(main.root);
-    expect(commands).toContainEqual(invocation?.argv.slice(1));
+    if (wrapper === null) {
+      expect(invocation?.argv[0]).toBe(engine);
+    } else {
+      const logged = await Bun.file(log).text();
+      const commands = logged
+        .trim()
+        .split("\n")
+        .map((line): unknown => JSON.parse(line));
+      expect(commands).toContainEqual(invocation?.argv.slice(1));
+    }
     expect(expected.value.rules).toEqual(["local/private-import"]);
     expect(expected.value.sources).toEqual(["rules/private-import.yml"]);
     expect(invocation?.argv[3]).toContain(RATIONALE);

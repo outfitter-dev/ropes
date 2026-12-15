@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 
 import { availableParallelism } from "node:os";
+import path from "node:path";
 
 import { Glob, spawn } from "bun";
 
@@ -21,10 +22,11 @@ const discoverTests = async (): Promise<string[]> => {
   for (const root of TEST_ROOTS) {
     // eslint-disable-next-line no-await-in-loop -- deterministic root order
     for await (const relative of new Glob("**/*.test.ts").scan({ cwd: root })) {
-      if (relative.split("/").includes("node_modules")) {
+      const file = relative.replaceAll(path.sep, "/");
+      if (file.split("/").includes("node_modules")) {
         continue;
       }
-      found.push(`${root}/${relative}`);
+      found.push(`${root}/${file}`);
     }
   }
   return found.toSorted();
@@ -102,7 +104,8 @@ if (qualification) {
     process.execPath,
     "test",
     `--parallel=${concurrency}`,
-    "--timeout=20000",
+    // A single CLI scenario can spawn a dozen processes on the Windows runner.
+    process.platform === "win32" ? "--timeout=90000" : "--timeout=20000",
     ...forwarded,
     ...inner,
   ];

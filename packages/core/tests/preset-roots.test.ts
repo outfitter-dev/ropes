@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmod, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -8,6 +8,7 @@ import type { CommandRequest } from "../src/commands/command.ts";
 import { createCommands } from "../src/commands/registry.ts";
 import { DoctorReportSchema } from "../src/contracts/doctor.ts";
 import { checkoutAt, fixtureGit } from "./acceptance-repo.ts";
+import { fakeCommand } from "./fake-command.ts";
 import { installTools } from "./tool-packages.ts";
 
 const ON =
@@ -27,11 +28,7 @@ beforeEach(async () => {
     path.join(root, "node_modules/ultracite/package.json"),
     JSON.stringify({ name: "ultracite", version: "8.1.1" })
   );
-  await Bun.write(
-    path.join(root, "node_modules/.bin/tsrs-lint"),
-    "#!/bin/sh\n"
-  );
-  await chmod(path.join(root, "node_modules/.bin/tsrs-lint"), 0o755);
+  await fakeCommand(path.join(root, "node_modules/.bin/tsrs-lint"), "");
 });
 afterEach(async () => {
   await rm(root, { force: true, recursive: true });

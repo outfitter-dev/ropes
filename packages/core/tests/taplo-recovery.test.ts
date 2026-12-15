@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdir, symlink } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import {
   recoverTaplo,
@@ -22,7 +23,7 @@ test.skipIf(process.platform !== "darwin")(
       const wasmBin = path.join(root, "wasm-bin");
       await mkdir(wasmBin);
       await symlink(
-        new URL(import.meta.resolve("@taplo/cli/dist/cli.js")).pathname,
+        fileURLToPath(new URL(import.meta.resolve("@taplo/cli/dist/cli.js"))),
         path.join(wasmBin, "taplo")
       );
       // Hoisted package managers can put the fallback tool ahead of native Taplo.
@@ -94,12 +95,14 @@ test("Taplo WebAssembly stops waiting for an unresponsive schema", async () => {
         `[schema]\nurl = "${server.url.href}schema.json"\n`
       );
       expect(TAPLO_WASM_TIMEOUT_MS).toBe(10_000);
+      // A cold Windows worker can spend two seconds starting Wasm before
+      // reaching the server. Give it the production deadline on that host.
+      const limit = process.platform === "win32" ? TAPLO_WASM_TIMEOUT_MS : 2000;
       expect(
-        await recoverTaplo(root, "a.toml", "native Taplo panic", 2000)
+        await recoverTaplo(root, "a.toml", "native Taplo panic", limit)
       ).toEqual({
         findings: [],
-        reason:
-          "native Taplo panic\nTaplo WebAssembly: did not finish within 2 seconds",
+        reason: `native Taplo panic\nTaplo WebAssembly: did not finish within ${limit / 1000} seconds`,
         status: "incomplete",
       });
       expect(requests).toBe(1);

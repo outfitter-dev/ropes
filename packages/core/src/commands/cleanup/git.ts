@@ -1,8 +1,7 @@
-import { devNull } from "node:os";
 import path from "node:path";
 
 import { CommitSchema } from "../../contracts/cleanup.ts";
-import { gitReadOnlyEnv } from "../git-env.ts";
+import { GIT_NULL_DEVICE, gitReadOnlyEnv } from "../git-env.ts";
 
 export const spawnGit = (
   cwd: string,
@@ -151,7 +150,7 @@ export const generatedAt = async (
           top.trim(),
           [
             "-c",
-            `core.attributesFile=${devNull}`,
+            `core.attributesFile=${GIT_NULL_DEVICE}`,
             "check-attr",
             `--source=${commit}`,
             "-z",

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { parseConfigTable } from "../src/config/parse.ts";
 import type { RopesConfig } from "../src/contracts/config.ts";
@@ -12,7 +13,7 @@ import { localRulesBlock } from "../src/render/rules.ts";
 import { describeFake } from "./fake-adapter.ts";
 import { testGitEnv } from "./git-env.ts";
 
-const CLI = new URL("../../cli/src/cli.ts", import.meta.url).pathname;
+const CLI = fileURLToPath(new URL("../../cli/src/cli.ts", import.meta.url));
 const ENGINE = "ast-grep";
 const ORIGIN = { file: "ropes.toml", prefix: "" };
 const LOCAL: Provenance = {

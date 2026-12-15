@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import manifest from "../package.json" with { type: "json" };
 import { FailureSchema } from "../src/contracts/failure.ts";
@@ -9,9 +10,9 @@ import { FixReportSchema } from "../src/contracts/fix.ts";
 import { SCHEMA_VERSION } from "../src/contracts/plan.ts";
 import { fixtureGit, runEntry } from "./acceptance-repo.ts";
 
-const CLI = new URL("../../cli/src/cli.ts", import.meta.url).pathname;
+const CLI = fileURLToPath(new URL("../../cli/src/cli.ts", import.meta.url));
 /** The repository root, so a relative path means the same from any start. */
-const REPO = new URL("../../../", import.meta.url).pathname;
+const REPO = fileURLToPath(new URL("../../../", import.meta.url));
 
 const run = async (...args: string[]) => {
   const child = Bun.spawn(["bun", CLI, ...args], {

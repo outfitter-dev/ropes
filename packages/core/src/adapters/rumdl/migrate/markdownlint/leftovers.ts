@@ -2,6 +2,8 @@ import path from "node:path";
 
 import { z } from "zod";
 
+import { toPosix } from "../../../../contracts/root.ts";
+
 const NAME = "markdownlint";
 const IGNORE_FILE = ".markdownlintignore";
 const PACKAGE = "package.json";
@@ -93,7 +95,7 @@ const hookFiles = async (root: string): Promise<string[]> => {
       Array.fromAsync(new Bun.Glob(pattern).scan({ cwd: root, dot: true }))
     )
   );
-  return [...HOOK_FILES, ...globbed.flat().toSorted()];
+  return [...HOOK_FILES, ...globbed.flat().map(toPosix).toSorted()];
 };
 
 /**

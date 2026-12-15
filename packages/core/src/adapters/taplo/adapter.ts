@@ -19,6 +19,7 @@ import {
   recoverTaplo,
   WASM_VERSION,
 } from "./wasm.ts";
+import { windowsSchemaArgs } from "./windows-schema.ts";
 
 const ID = "taplo";
 
@@ -86,20 +87,6 @@ const literal = (file: string): string =>
  */
 const ASKS = 12;
 
-const lint = (command: string, input: FileInput) =>
-  exec(
-    [
-      command,
-      "lint",
-      "--colors",
-      "never",
-      "--",
-      literal(path.join(input.root, input.path)),
-    ],
-    input.root,
-    { RUST_LOG: "taplo=info" }
-  );
-
 /**
  * Asks again while Taplo ran but left out a line the result depends on: which
  * files it read, or, when it exits 1, which check failed.
@@ -107,15 +94,31 @@ const lint = (command: string, input: FileInput) =>
 const asked = async (
   command: string,
   input: FileInput,
+  schema: string[],
   left = ASKS
 ): Promise<Exit> => {
-  const ran = await lint(command, input);
+  const ran = await exec(
+    [
+      command,
+      "lint",
+      ...schema,
+      "--colors",
+      "never",
+      "--",
+      literal(input.path),
+    ],
+    input.root,
+    { RUST_LOG: "taplo=info" }
+  );
   const silent =
+    ran.stdout.trim() === "" &&
     (ran.exitCode === 0 || ran.exitCode === 1) &&
     configProblem(ran.stderr) === undefined &&
     (readOnly(ran.stderr, input.path) === undefined ||
       (ran.exitCode === 1 && ruleOf(ran.stderr) === undefined));
-  return silent && left > 1 ? await asked(command, input, left - 1) : ran;
+  return silent && left > 1
+    ? await asked(command, input, schema, left - 1)
+    : ran;
 };
 
 const check = async (
@@ -127,8 +130,19 @@ const check = async (
   if (!(await Bun.file(path.join(input.root, input.path)).exists())) {
     return { findings: [], status: "passed" };
   }
-  const ran = await asked(command, input);
-  const { exitCode, stderr } = ran;
+  let schema: string[] = [];
+  if (process.platform === "win32") {
+    try {
+      schema = await windowsSchemaArgs(input.root, input.path);
+    } catch (error) {
+      return incomplete(`${ID} could not use its own config: ${String(error)}`);
+    }
+  }
+  const ran = await asked(command, input, schema);
+  const { exitCode, stderr, stdout } = ran;
+  if (stdout.trim() !== "") {
+    return incomplete("taplo printed unexpected output on stdout");
+  }
   if (exitCode !== 0 && exitCode !== 1) {
     const cause = `${ID} exited ${exitCode}: ${failureExcerpt(stderr)}`;
     return isMacProxyPanic(ran)

@@ -20,6 +20,16 @@ import {
 
 const ROPE = new URL("../src/cli.ts", import.meta.url);
 
+const isInside = (root: string, candidate: string): boolean => {
+  const relative = path.relative(root, candidate);
+  return (
+    relative !== "" &&
+    relative !== ".." &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
+};
+
 test("fix previews preserve the exact ignored nested TypeScript installation", async () => {
   await withFixture(async ({ main }) => {
     await Bun.write(path.join(main.root, "ropes.toml"), CONFIG);
@@ -83,10 +93,10 @@ test("dependency snapshots are independent copies and reject checkout aliases", 
           "packages/current/node_modules/typescript"
         );
         const copiedDirectory = await realpath(copied);
-        expect(copiedDirectory.startsWith(`${copy}/`)).toBe(true);
+        expect(isInside(copy, copiedDirectory)).toBe(true);
         await Bun.write(path.join(copied, "package.json"), "{}\n");
         const linkedFile = await realpath(path.join(copied, "linked.txt"));
-        expect(linkedFile.startsWith(`${copy}/`)).toBe(true);
+        expect(isInside(copy, linkedFile)).toBe(true);
         await Bun.write(
           path.join(copied, "linked.txt"),
           "changed in preview\n"

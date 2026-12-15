@@ -123,7 +123,7 @@ test.skipIf(missingEngine)(
       if (git === null) {
         throw new Error("Git is required for this proof");
       }
-      await symlink(git, path.join(emptyPath, "git"));
+      await symlink(git, path.join(emptyPath, path.basename(git)));
       const incomplete = await runEntry(
         ROPE,
         ["check", ...options],

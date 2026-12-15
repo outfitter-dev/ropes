@@ -52,6 +52,8 @@ test.each([
         );
       }
       await symlink(target, fullPath);
+      const linkedTarget = await readlink(fullPath);
+      expect(path.normalize(linkedTarget)).toBe(path.normalize(target));
       const policy = await readFile(path.join(root, "ropes.toml"));
       const index = await readFile(path.join(root, ".git/index"));
       for (const flags of [[], ["--fix", "--dry-run"], ["--fix"]]) {
@@ -63,7 +65,7 @@ test.each([
         expect(result.exitCode).toBe(2);
         expect(result.stderr).toContain("symbolic link");
         expect(result.stderr).toContain(file);
-        expect(await readlink(fullPath)).toBe(target);
+        expect(await readlink(fullPath)).toBe(linkedTarget);
       }
       expect(await readFile(path.join(root, "ropes.toml"))).toEqual(policy);
       expect(await readFile(path.join(root, ".git/index"))).toEqual(index);

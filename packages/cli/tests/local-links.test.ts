@@ -9,15 +9,12 @@ import {
   runEntry,
   withFixture,
 } from "../../core/tests/acceptance-repo.ts";
-import { CONFIG } from "./local-links-fixture.ts";
+import { CONFIG, requireLocalLinkEngine } from "./local-links-fixture.ts";
 
 const ROPE = new URL("../src/cli.ts", import.meta.url);
 
 test("selected Markdown validates cross-package local files and headings offline", async () => {
-  if (Bun.which("lychee") === null) {
-    console.warn(
-      "skipped: lychee is not on PATH, so the local link proof did not run"
-    );
+  if (!requireLocalLinkEngine("the local link proof did not run")) {
     return;
   }
   await withFixture(async ({ main, emptyPath }) => {
@@ -102,10 +99,7 @@ test("selected Markdown validates cross-package local files and headings offline
 });
 
 test("local link checking never requests an external URL", async () => {
-  if (Bun.which("lychee") === null) {
-    console.warn(
-      "skipped: lychee is not on PATH, so the offline network proof did not run"
-    );
+  if (!requireLocalLinkEngine("the offline network proof did not run")) {
     return;
   }
   let requests = 0;
@@ -137,10 +131,7 @@ test("local link checking never requests an external URL", async () => {
 });
 
 test("link previews retain ignored target headings without changing the checkout", async () => {
-  if (Bun.which("lychee") === null) {
-    console.warn(
-      "skipped: lychee is not on PATH, so the link preview proof did not run"
-    );
+  if (!requireLocalLinkEngine("the link preview proof did not run")) {
     return;
   }
   await withFixture(async ({ main }) => {

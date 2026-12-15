@@ -13,7 +13,10 @@ const withActionlint = (name: string, body: () => Promise<void>): void => {
   if (hasActionlint) {
     test(name, body);
   } else {
-    test.skip(`${name} (skipped: actionlint is not on PATH)`, body);
+    test.skip(
+      `${name} (skipped: ${probe.reason ?? "actionlint unavailable"})`,
+      body
+    );
   }
 };
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmod, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -8,6 +8,7 @@ import type { CommandRequest } from "../src/commands/command.ts";
 import { createCommands } from "../src/commands/registry.ts";
 import { parseConfigTable } from "../src/config/parse.ts";
 import { PresetReportSchema } from "../src/contracts/preset.ts";
+import { fakeCommand } from "./fake-command.ts";
 import { installTools } from "./tool-packages.ts";
 
 const PRESETS = ".ropes/generated/presets";
@@ -49,8 +50,7 @@ const install = (name: string, version: string): Promise<number> =>
 /** Links the command that runs type-aware lint rules. */
 const engine = async (): Promise<void> => {
   const file = path.join(root, "node_modules/.bin/tsrs-lint");
-  await Bun.write(file, "#!/bin/sh\n");
-  await chmod(file, 0o755);
+  await fakeCommand(file, "");
 };
 
 const exists = (file: string): Promise<boolean> =>

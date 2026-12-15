@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { Glob, YAML } from "bun";
 
+import { toPosix } from "../../contracts/root.ts";
 import type { PreviewInput } from "../adapter.ts";
 import { exec } from "../exec.ts";
 import { previewUtilities } from "./project.ts";
@@ -57,7 +58,10 @@ const filesOf = async (root: string, folder: string): Promise<string[]> => {
   const found = await Array.fromAsync(
     RULE_FILES.scan({ cwd: path.join(root, folder), dot: true })
   );
-  return found.toSorted().map((file) => path.posix.join(folder, file));
+  return found
+    .map(toPosix)
+    .toSorted()
+    .map((file) => path.posix.join(folder, file));
 };
 
 /** Keep only the configured rule files, including ignored rules and empty folders. */

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmod, mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -8,6 +8,7 @@ import { readFacts } from "../src/adapters/bun-fmt/facts.ts";
 import { adaptersFor } from "../src/adapters/registry.ts";
 import { rumdlAdapter } from "../src/adapters/rumdl/adapter.ts";
 import { observeFacts } from "../src/runner/facts.ts";
+import { fakeCommand } from "./fake-command.ts";
 
 const inRepo = async (body: (root: string) => Promise<void>) => {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), "fmt-facts-")));
@@ -193,42 +194,54 @@ test("registered formatter compatibility configs are inspected without evaluatio
   });
 });
 
-test.skipIf(process.platform === "win32")(
-  "multi-file observation bounds child processes and the doctor argument list",
-  async () => {
-    await inRepo(async (root) => {
-      await Bun.write(
-        path.join(root, ".prettierrc.json"),
-        '{"printWidth":100}\n'
-      );
-      const command = path.join(root, "observe-bun");
-      await Bun.write(
-        command,
-        `#!/bin/sh
-if ! /bin/mkdir "$0.active" 2>/dev/null; then exit 70; fi
-trap '/bin/rmdir "$0.active"' EXIT
-/bin/sleep 0.01
-printf '.' >> "$0.calls"
-if [ "$4" = "--doctor" ]; then
-  printf '%s' "$#" > "$0.doctor-argc"
-  printf '{"config":{"bunfig":null,"path":".prettierrc.json"}}'
-else
-  printf '.prettierrc.json'
-fi
-`
-      );
-      await chmod(command, 0o755);
-      const paths = Array.from(
-        { length: 32 },
-        (_, index) => `file-${index}.ts`
-      );
-      const observed = await readFacts(command, root, paths);
-      expect(observed.ok).toBe(true);
-      if (observed.ok) {
-        expect(observed.facts.map((fact) => fact.path)).toEqual(paths);
-      }
-      expect(await Bun.file(`${command}.doctor-argc`).text()).toBe("7");
-      expect(await Bun.file(`${command}.calls`).text()).toBe("..");
-    });
+test("multi-file observation bounds child processes and the doctor argument list", async () => {
+  await inRepo(async (root) => {
+    await Bun.write(
+      path.join(root, ".prettierrc.json"),
+      '{"printWidth":100}\n'
+    );
+    const commandFile = path.join(root, "observe-bun");
+    const command = await fakeCommand(
+      commandFile,
+      `import {
+  appendFileSync,
+  mkdirSync,
+  rmdirSync,
+  writeFileSync,
+} from "node:fs";
+const active = ${JSON.stringify(`${commandFile}.active`)};
+try {
+  mkdirSync(active);
+} catch {
+  process.exit(70);
+}
+try {
+  await Bun.sleep(10);
+  appendFileSync(${JSON.stringify(`${commandFile}.calls`)}, ".");
+  const args = process.argv.slice(2);
+  if (args[3] === "--doctor") {
+    writeFileSync(
+      ${JSON.stringify(`${commandFile}.doctor-argc`)},
+      String(args.length)
+    );
+    process.stdout.write(
+      '{"config":{"bunfig":null,"path":".prettierrc.json"}}'
+    );
+  } else {
+    process.stdout.write(".prettierrc.json");
   }
-);
+} finally {
+  rmdirSync(active);
+}
+`
+    );
+    const paths = Array.from({ length: 32 }, (_, index) => `file-${index}.ts`);
+    const observed = await readFacts(command, root, paths);
+    expect(observed.ok).toBe(true);
+    if (observed.ok) {
+      expect(observed.facts.map((fact) => fact.path)).toEqual(paths);
+    }
+    expect(await Bun.file(`${commandFile}.doctor-argc`).text()).toBe("7");
+    expect(await Bun.file(`${commandFile}.calls`).text()).toBe("..");
+  });
+});

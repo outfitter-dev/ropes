@@ -10,38 +10,32 @@ import { testGitEnv } from "./git-env.ts";
 
 test("immutable cleanup reads reject unsupported path encodings and aliases", async () => {
   await withFixture(async ({ main }) => {
-    await Bun.write(
-      path.join(main.root, "back\\slash.txt"),
-      "ambiguous path\n"
-    );
-    await fixtureGit(main.root, "add", "--all");
-    await fixtureGit(
-      main.root,
-      "commit",
-      "--quiet",
-      "--message",
-      "backslash path"
-    );
-    const refusal = await treeEntries(main.root, "HEAD").catch(String);
-    expect(refusal).toContain("Unsupported snapshot entry");
-    await fixtureGit(main.root, "rm", "back\\slash.txt");
     const blob = await gitText(main.root, "rev-parse", "HEAD:README.md");
-    const child = Bun.spawn(["git", "-C", main.root, "mktree", "-z"], {
-      env: testGitEnv(),
-      stderr: "pipe",
-      stdin: "pipe",
-      stdout: "pipe",
-    });
-    await child.stdin.write(
-      Buffer.concat([
-        Buffer.from(`100644 blob ${blob.trim()}\t`),
-        Buffer.from([255, 0]),
-      ])
-    );
-    await child.stdin.end();
-    const tree = await new Response(child.stdout).text();
-    expect(await child.exited).toBe(0);
-    const rejected = await treeEntries(main.root, tree.trim()).catch(
+    // Construct the names in Git so even hosts where a backslash is a separator test the same bytes.
+    const treeFor = async (name: Buffer) => {
+      const child = Bun.spawn(["git", "-C", main.root, "mktree", "-z"], {
+        env: testGitEnv(),
+        stderr: "pipe",
+        stdin: "pipe",
+        stdout: "pipe",
+      });
+      await child.stdin.write(
+        Buffer.concat([
+          Buffer.from(`100644 blob ${blob.trim()}\t`),
+          name,
+          Buffer.from([0]),
+        ])
+      );
+      await child.stdin.end();
+      const tree = await new Response(child.stdout).text();
+      expect(await child.exited).toBe(0);
+      return tree.trim();
+    };
+    const alias = await treeFor(Buffer.from("back\\slash.txt"));
+    const refusal = await treeEntries(main.root, alias).catch(String);
+    expect(refusal).toContain("Unsupported snapshot entry");
+    const invalid = await treeFor(Buffer.from([255]));
+    const rejected = await treeEntries(main.root, invalid).catch(
       (error: unknown) => error
     );
     expect(rejected).toBeInstanceOf(Error);

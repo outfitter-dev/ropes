@@ -3,9 +3,11 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { taploAdapter } from "../src/adapters/taplo/adapter.ts";
 import { ropesSchema } from "../src/commands/schema.ts";
 import { parseConfigTable } from "../src/config/parse.ts";
 import { configJsonSchema } from "../src/config/schema.ts";
+import { checkOne } from "./one-file.ts";
 
 const PUBLISHED = path.resolve(import.meta.dir, "../schemas/ropes.schema.json");
 const ORIGIN = { file: "ropes.toml", prefix: "" };
@@ -39,22 +41,20 @@ const lint = async (text: string): Promise<{ code: number; said: string }> => {
       path.join(root, "packages/core/schemas/ropes.schema.json"),
       await Bun.file(PUBLISHED).text()
     );
-    const child = Bun.spawn(
-      [
-        "taplo",
-        "lint",
-        "--colors",
-        "never",
-        "--config",
-        ".taplo.toml",
-        "ropes.toml",
-      ],
-      { cwd: root, stderr: "pipe", stdin: "ignore", stdout: "ignore" }
-    );
-    const [said, code] = await Promise.all([
-      new Response(child.stderr).text(),
-      child.exited,
-    ]);
+    const outcome = await checkOne(taploAdapter(), {
+      path: "ropes.toml",
+      root,
+    });
+    const said =
+      outcome.status === "incomplete"
+        ? (outcome.reason ?? "")
+        : outcome.findings.map((finding) => finding.message).join("\n");
+    let code = 2;
+    if (outcome.status === "passed") {
+      code = 0;
+    } else if (outcome.status === "findings") {
+      code = 1;
+    }
     return { code, said };
   } finally {
     await rm(root, { force: true, recursive: true });

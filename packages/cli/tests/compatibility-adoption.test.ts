@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { chmod, mkdir, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 
 import { parsePlan } from "@ropes/core";
@@ -12,6 +12,7 @@ import {
   runEntry,
   withFixture,
 } from "../../core/tests/acceptance-repo.ts";
+import { fakeCommand } from "../../core/tests/fake-command.ts";
 import { BEFORE, CONFIG, packageAt } from "./compatibility-fixture.ts";
 
 const ROPE = new URL("../src/cli.ts", import.meta.url);
@@ -84,12 +85,10 @@ test("manifest evidence hashes its raw BOM bytes and unresolved explanations lea
     const tools = path.join(main.root, "tools");
     const marker = path.join(main.root, "probed");
     await mkdir(tools);
-    const fake = path.join(tools, "bun");
-    await Bun.write(
-      fake,
-      `#!/bin/sh\nprintf called > '${marker}'\nprintf '1.4.4\\n'\n`
+    await fakeCommand(
+      path.join(tools, "bun"),
+      `await Bun.write(${JSON.stringify(marker)}, "called"); console.log("1.4.4");`
     );
-    await chmod(fake, 0o755);
     const human = await runEntry(
       ROPE,
       ["explain", "packages/current/index.ts"],

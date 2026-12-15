@@ -115,6 +115,13 @@ test("a path printed with the other separator is the same file", () => {
   expect(readOnly(collected(1, 0, '"/repo/xa.toml"'), "a.toml")).toBe(false);
 });
 
+test("a repository-relative path is evidence for exactly that file", () => {
+  const relative = collected(1, 0, '"packages/a.toml"');
+  expect(readOnly(relative, "packages/a.toml")).toBe(true);
+  expect(readOnly(relative, "a.toml")).toBe(false);
+  expect(readOnly(relative, "other/a.toml")).toBe(false);
+});
+
 const CONFLICT = `${collected(1, 0, '"/repo/a.toml"')}error: conflicting keys
   ┌─ /repo/a.toml:2:1
   │

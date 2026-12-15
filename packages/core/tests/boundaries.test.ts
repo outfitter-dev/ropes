@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { Glob } from "bun";
 
-const SRC = new URL("../src/", import.meta.url).pathname;
+const SRC = fileURLToPath(new URL("../src/", import.meta.url));
 
 const ENGINE_FOLDER = /^adapters\/(?<engine>[^/]+)\//u;
 const MIGRATION_FOLDER =
@@ -23,7 +25,10 @@ const read = async (file: string): Promise<Source> => {
   };
 };
 
-const files = await Array.fromAsync(new Glob("**/*.ts").scan({ cwd: SRC }));
+const files = await Array.fromAsync(
+  new Glob("**/*.ts").scan({ cwd: SRC }),
+  (file) => file.replaceAll(path.sep, "/")
+);
 const sources = await Promise.all(files.toSorted().map(read));
 
 // Import-boundary assertions (layer direction, pure-layer I/O bans, node:util
@@ -91,7 +96,8 @@ test("rope uses core through its package exports and imports only allowed packag
   const cliPackage = new URL("../../cli/", import.meta.url);
   const cliRoot = new URL("src/", cliPackage);
   const cliSources = await Array.fromAsync(
-    new Glob("**/*.ts").scan({ cwd: cliRoot.pathname })
+    new Glob("**/*.ts").scan({ cwd: fileURLToPath(cliRoot) }),
+    (file) => file.replaceAll(path.sep, "/")
   );
   const importsByFile = await Promise.all(
     cliSources.map(async (file) => {

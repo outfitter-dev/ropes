@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import { localBin } from "../../../tests/local-bin.ts";
 import { knipAdapter } from "../src/adapters/knip/adapter.ts";
 import { parseKnipOutput } from "../src/adapters/knip/output.ts";
 import { check, exitCodeOf, explain, fix } from "../src/index.ts";
@@ -10,18 +11,13 @@ import { runTestGit } from "./git-env.ts";
 
 const WORKSPACE_ROOT = path.resolve(import.meta.dir, "../../..");
 const WORKSPACE_NODE_MODULES = path.join(WORKSPACE_ROOT, "node_modules");
-const KNIP_BIN = path.join(WORKSPACE_NODE_MODULES, ".bin/knip");
-const hasKnip = await Bun.file(KNIP_BIN).exists();
+const KNIP_BIN = localBin(WORKSPACE_ROOT, "knip");
 const withKnip = (name: string, body: () => Promise<void>) => {
-  test(name, async () => {
-    if (!hasKnip) {
-      console.warn(
-        `skipped: knip is not installed at ${KNIP_BIN}, so "${name}" did not run`
-      );
-      return;
-    }
-    await body();
-  });
+  if (KNIP_BIN.available) {
+    test(name, body);
+  } else {
+    test.skip(`${name} (${KNIP_BIN.reason})`, body);
+  }
 };
 
 const makeRepo = async (

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmod, mkdir, realpath, symlink } from "node:fs/promises";
+import { mkdir, realpath, symlink } from "node:fs/promises";
 import path from "node:path";
 
 import { parsePlan, parseResult } from "@ropes/core";
@@ -10,6 +10,7 @@ import {
   runEntry,
   withFixture,
 } from "../../core/tests/acceptance-repo.ts";
+import { fakeCommand } from "../../core/tests/fake-command.ts";
 
 const ROPE = new URL("../src/cli.ts", import.meta.url);
 const AT = "2099-01-01T00:00:00.000Z";
@@ -29,11 +30,10 @@ test("check accounts for the explained batches, exclusions and unavailable engin
     if (git === null) {
       throw new Error("The CLI coverage proof requires Git on PATH");
     }
-    await symlink(await realpath(git), path.join(tools, "git"));
-    const engine = path.join(tools, "rumdl");
-    await Bun.write(
-      engine,
-      `#!${process.execPath}
+    await symlink(await realpath(git), path.join(tools, path.basename(git)));
+    await fakeCommand(
+      path.join(tools, "rumdl"),
+      `
 import { appendFileSync } from "node:fs";
 const args = process.argv.slice(2);
 appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, cwd: process.cwd() }) + "\\n");
@@ -48,7 +48,6 @@ if (args[0] === "--version") {
 }
 `
     );
-    await chmod(engine, 0o755);
     await Bun.write(
       path.join(main.root, "ropes.toml"),
       'pilot = 0\ninclude = ["**/*.md", "**/*.toml"]\nexclude = ["excluded/**"]\n[markdown]\nenabled = true\npreset = false\n[toml]\nenabled = true\n'

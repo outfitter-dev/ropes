@@ -9,15 +9,12 @@ import {
   runEntry,
   withFixture,
 } from "../../core/tests/acceptance-repo.ts";
-import { CONFIG } from "./local-links-fixture.ts";
+import { CONFIG, requireLocalLinkEngine } from "./local-links-fixture.ts";
 
 const ROPE = new URL("../src/cli.ts", import.meta.url);
 
 test("nested sources, spaces, Unicode anchors and same-root target aliases resolve", async () => {
-  if (Bun.which("lychee") === null) {
-    console.warn(
-      "skipped: lychee is not on PATH, so the path proof did not run"
-    );
+  if (!requireLocalLinkEngine("the path proof did not run")) {
     return;
   }
   await withFixture(async ({ main }) => {
@@ -61,10 +58,7 @@ test("nested sources, spaces, Unicode anchors and same-root target aliases resol
 });
 
 test("local target reads stop at the policy root, including an escaping symlink", async () => {
-  if (Bun.which("lychee") === null) {
-    console.warn(
-      "skipped: lychee is not on PATH, so the root-boundary proof did not run"
-    );
+  if (!requireLocalLinkEngine("the root-boundary proof did not run")) {
     return;
   }
   await withFixture(async ({ main }) => {

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { adaptersFor } from "../src/adapters/registry.ts";
 import {
@@ -10,8 +11,9 @@ import {
 } from "../src/adapters/taplo/adapter.ts";
 import { checkOne, fixOne } from "./one-file.ts";
 
-const SCHEMA = new URL("../schemas/ropes.schema.json", import.meta.url)
-  .pathname;
+const SCHEMA = fileURLToPath(
+  new URL("../schemas/ropes.schema.json", import.meta.url)
+).replaceAll(path.sep, "/");
 
 const installed = Bun.which("taplo") !== null;
 /** A real-engine test. It says so when the engine is not there to run it. */
@@ -98,6 +100,31 @@ withEngine("a config the schema refuses is a schema finding", async () => {
   );
   expect(outcome.findings[0]?.message).toContain("'nope' was unexpected");
 });
+
+withEngine(
+  "a literal local schema validates the file and a missing schema never passes",
+  async () => {
+    const files = {
+      ".taplo.toml":
+        '[[rule]]\ninclude = ["app.toml"]\n[rule.schema]\npath = "my schema.json"\n',
+      "app.toml": 'name = "valid"\n',
+    };
+    const schema = {
+      "my schema.json":
+        '{"type":"object","properties":{"name":{"type":"string"}}}\n',
+    };
+    const good = await checked({ ...files, ...schema }, "app.toml");
+    expect(good.status).toBe("passed");
+    const bad = await checked(
+      { ...files, ...schema, "app.toml": "name = 42\n" },
+      "app.toml"
+    );
+    expect(bad.status).toBe("findings");
+    expect(bad.findings[0]?.rule).toBe("schema");
+    const missing = await checked(files, "app.toml");
+    expect(missing.status).toBe("incomplete");
+  }
+);
 
 withEngine(
   "a file the engine's own config excludes is incomplete",

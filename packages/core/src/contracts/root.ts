@@ -1,4 +1,10 @@
+import path from "node:path";
+
 import type { ConfigError } from "./config.ts";
+
+/** Native filesystem paths enter reports with forward slashes. A backslash on POSIX is data. */
+export const toPosix = (relative: string): string =>
+  relative.replaceAll(path.sep, "/");
 
 /** How the version-control boundary was recognised. */
 export type VcsKind =
