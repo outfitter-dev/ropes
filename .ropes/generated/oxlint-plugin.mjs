@@ -851,7 +851,22 @@ const definition = (source, node) => {
 };
 const isImport = (node) => node.type === "ImportExpression";
 const isPattern = (node) => node?.type === "ObjectPattern";
-const takesTmpdir = (pattern, name) => isPattern(pattern) && pattern.properties?.some((prop) => isProperty(prop) && propertyName(prop) === "tmpdir" && isIdentifier(prop.value) && prop.value.name === name) === true;
+const hasDefault = (node) => node?.type === "AssignmentPattern";
+const destructuredKey = (pattern, name) => {
+  if (!isPattern(pattern)) {
+    return;
+  }
+  for (const prop of pattern.properties ?? []) {
+    if (!isProperty(prop)) {
+      continue;
+    }
+    const value = hasDefault(prop.value) ? prop.value.left : prop.value;
+    if (isIdentifier(value) && value.name === name) {
+      return propertyName(prop);
+    }
+  }
+  return;
+};
 const imported = (binding) => {
   const { node, parent } = binding;
   if ("moduleReference" in node) {
@@ -860,46 +875,61 @@ const imported = (binding) => {
   if (!("source" in parent) || !fromOs(parent.source)) {
     return;
   }
-  if (node.type === "ImportDefaultSpecifier" || node.type === "ImportNamespaceSpecifier") {
+  if (node.type === "ImportNamespaceSpecifier") {
+    return "namespace";
+  }
+  const name = "imported" in node ? node.imported?.name : undefined;
+  if (node.type === "ImportDefaultSpecifier" || name === "default") {
     return "os";
   }
-  return "imported" in node && node.imported?.name === "tmpdir" ? "tmpdir" : undefined;
+  return name === "tmpdir" ? "tmpdir" : undefined;
 };
-const loadsOs = (source, node) => {
+const loaded = (source, node) => {
   if (isImport(node)) {
-    return fromOs(node.source);
+    return fromOs(node.source) ? "namespace" : undefined;
   }
   if (!isCallExpression(node)) {
-    return false;
+    return;
   }
   const callee = unwrapExpr(node.callee);
-  return isIdentifier(callee) && callee.name === "require" && node.arguments?.length === 1 && fromOs(node.arguments[0]) && definition(source, callee) === undefined;
+  return isIdentifier(callee) && callee.name === "require" && node.arguments?.length === 1 && fromOs(node.arguments[0]) && definition(source, callee) === undefined ? "os" : undefined;
 };
-const origin = (source, expression, seen = new Set) => {
-  const node = unwrapExpr(expression);
-  if (node === undefined) {
-    return;
+const matches = (target, actual) => actual === target || target === "os" && actual === "namespace";
+const receiver = (target, key) => {
+  if (target === "tmpdir" && key === "tmpdir") {
+    return "os";
   }
-  if (isMemberExpression(node)) {
-    const name = node.computed !== true && isIdentifier(node.property) ? node.property.name : staticString2(node.property);
-    return name === "tmpdir" && origin(source, node.object, seen) === "os" ? "tmpdir" : undefined;
+  return target === "os" && key === "default" ? "namespace" : undefined;
+};
+const memberKey = (node) => node.computed !== true && isIdentifier(node.property) ? node.property.name : staticString2(node.property);
+const callsTmpdir = (source, callee) => {
+  const seen = new Set;
+  let target = "tmpdir";
+  let node = unwrapExpr(callee);
+  while (node !== undefined && target !== undefined) {
+    if (isMemberExpression(node)) {
+      target = receiver(target, memberKey(node));
+      node = unwrapExpr(node.object);
+      continue;
+    }
+    if (!isIdentifier(node)) {
+      return matches(target, loaded(source, node));
+    }
+    const binding = definition(source, node);
+    if (binding?.type === "ImportBinding") {
+      return matches(target, imported(binding));
+    }
+    if (binding?.type !== "Variable" || seen.has(binding)) {
+      return false;
+    }
+    seen.add(binding);
+    const { id, init } = binding.node;
+    if (!isIdentifier(id)) {
+      target = receiver(target, destructuredKey(id, node.name));
+    }
+    node = unwrapExpr(init);
   }
-  if (!isIdentifier(node)) {
-    return loadsOs(source, node) ? "os" : undefined;
-  }
-  const binding = definition(source, node);
-  if (binding?.type === "ImportBinding") {
-    return imported(binding);
-  }
-  if (binding?.type !== "Variable" || seen.has(binding)) {
-    return;
-  }
-  seen.add(binding);
-  const { id, init } = binding.node;
-  if (isIdentifier(id)) {
-    return origin(source, init, seen);
-  }
-  return takesTmpdir(id, node.name) && origin(source, init, seen) === "os" ? "tmpdir" : undefined;
+  return false;
 };
 const TEST_FILE = /(?:^|\/)__tests__\/|\.test\.[cm]?[jt]sx?$/u;
 const parseAllowFiles2 = (options) => {
@@ -917,7 +947,7 @@ const noSharedTmpdirInTestsRule = {
     }
     return {
       CallExpression(node) {
-        if (origin(context.sourceCode, node.callee) === "tmpdir") {
+        if (callsTmpdir(context.sourceCode, node.callee)) {
           context.report({ messageId: "sharedTmpdir", node });
         }
       }
