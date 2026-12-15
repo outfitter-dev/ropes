@@ -148,7 +148,6 @@ export interface VisitorObject {
   readonly "FunctionExpression:exit"?: (node: FunctionLikeNode) => void;
   readonly ImportDeclaration?: (node: ImportDeclarationNode) => void;
   readonly ImportExpression?: (node: ImportExpressionNode) => void;
-  readonly TaggedTemplateExpression?: (node: TaggedTemplateNode) => void;
   readonly TSImportEqualsDeclaration?: (
     node: TSImportEqualsDeclarationNode
   ) => void;

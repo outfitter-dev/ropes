@@ -1432,6 +1432,17 @@ const globalReceiver = (module, name) => {
   return name === (module === "bun" ? "Bun" : module);
 };
 const fromModule = (mod, expected) => mod === expected || mod === `node:${expected}`;
+const memberOn = (source, receiver, mod, name) => {
+  const object = stableValue(source, receiver);
+  if (!object) {
+    return;
+  }
+  if (isIdentifier(object) && bindingOf(source, object)?.defs[0] === undefined) {
+    return globalReceiver(mod, object.name) ? name : undefined;
+  }
+  const ref = moduleReference(source, object);
+  return ref && fromModule(ref.module, mod) && (ref.member === undefined || ref.member === "default") ? name : undefined;
+};
 const apiMember = (source, input, mod) => {
   const node = stableValue(source, input);
   if (!node) {
@@ -1441,22 +1452,19 @@ const apiMember = (source, input, mod) => {
     if (bindingOf(source, node)?.defs[0] === undefined) {
       return mod === "bun" ? undefined : node.name;
     }
+    const def = bindingOf(source, node)?.defs[0];
+    if (def?.type === "Variable") {
+      const member = selectedMember(def.node.id, node.name);
+      return memberOn(source, def.node.init, mod, member);
+    }
     const ref = moduleReference(source, node);
     return ref && fromModule(ref.module, mod) ? ref.member : undefined;
   }
   if (!isMemberExpression(node)) {
     return;
   }
-  const object = stableValue(source, node.object);
-  if (!object) {
-    return;
-  }
   const name = node.computed !== true && isIdentifier(node.property) ? node.property.name : staticString2(node.property);
-  if (isIdentifier(object) && bindingOf(source, object)?.defs[0] === undefined) {
-    return globalReceiver(mod, object.name) ? name : undefined;
-  }
-  const ref = moduleReference(source, object);
-  return ref && fromModule(ref.module, mod) && (ref.member === undefined || ref.member === "default") ? name : undefined;
+  return memberOn(source, node.object, mod, name);
 };
 const launcher = (source, input) => {
   let node = stableValue(source, input);
@@ -1470,10 +1478,10 @@ const launcher = (source, input) => {
   }
   const child = apiMember(source, node, "child_process");
   if (child !== undefined && launchers.has(child)) {
-    return child;
+    return { api: child, node: true };
   }
   const bun = apiMember(source, node, "bun");
-  return bun === "spawn" || bun === "spawnSync" ? bun : undefined;
+  return bun === "spawn" || bun === "spawnSync" ? { api: bun, node: false } : undefined;
 };
 const executable = /^git(?:\.exe)?$/iu;
 const shellCommand = /^\s*(?:git(?:\.exe)?|"git(?:\.exe)?"|'git(?:\.exe)?')(?=\s|$)/iu;
@@ -1504,80 +1512,155 @@ const gitArgv = (source, input) => {
   }
   return executable.test(staticString2(node) ?? "");
 };
+const optionsFor = (source, first, second, third, exec) => {
+  if (isObjectExpression(first)) {
+    return first;
+  }
+  return exec || isObjectExpression(stableValue(source, second)) ? second : third;
+};
+const usesShell = (source, options) => {
+  const shell = stableValue(source, lastProperty(source, options, "shell"));
+  return isLiteral2(shell) && shell.value === true || (staticString2(shell) ?? "") !== "";
+};
 const gitInvocation = (source, call) => {
-  const api = launcher(source, call.callee);
-  if (api === undefined) {
+  const launch = launcher(source, call.callee);
+  if (!launch) {
     return;
   }
   const [command, second, third] = call.arguments ?? [];
   const first = stableValue(source, command);
-  const shell = api === "exec" || api === "execSync";
+  const exec = launch.api === "exec" || launch.api === "execSync";
+  const options = optionsFor(source, first, second, third, exec);
+  const shell = exec || launch.node && usesShell(source, options);
   if (!(shell ? isGitShellText(first) : gitArgv(source, first))) {
     return;
   }
-  if (isObjectExpression(first)) {
-    return { env: lastProperty(source, first, "env") };
-  }
-  const options = shell || isObjectExpression(stableValue(source, second)) ? second : third;
   return { env: lastProperty(source, options, "env") };
 };
 
 // packages/oxlint-plugin/src/git-shell.ts
-const chainMethods = new Set(["env", "cwd", "quiet", "nothrow", "throws"]);
+const setters = new Set(["env", "cwd", "quiet", "nothrow", "throws"]);
+const terminals = new Set([
+  "text",
+  "json",
+  "bytes",
+  "blob",
+  "arrayBuffer",
+  "lines",
+  "then",
+  "catch",
+  "finally",
+  "run"
+]);
 const methodName = (node) => {
   if (!isMemberExpression(node)) {
     return;
   }
-  const name = node.computed !== true && isIdentifier(node.property) ? node.property.name : staticString2(node.property);
-  return name !== undefined && chainMethods.has(name) ? name : undefined;
+  return node.computed !== true && isIdentifier(node.property) ? node.property.name : staticString2(node.property);
 };
-const defaults = (source, tag) => {
-  let current = stableValue(source, tag);
-  let chosen;
+const shellReceiver = (source, input) => {
+  let node = stableValue(source, input);
   const seen = new Set;
-  while (isCallExpression(current)) {
-    const callee = unwrapExpr(current.callee);
-    const method = methodName(callee);
-    if (method === undefined || !isMemberExpression(callee) || seen.has(current)) {
+  while (isCallExpression(node)) {
+    const callee = unwrapExpr(node.callee);
+    if (!isMemberExpression(callee) || !setters.has(methodName(callee) ?? "") || seen.has(node)) {
       return;
     }
-    seen.add(current);
-    if (method === "env" && !chosen) {
-      chosen = { env: current.arguments?.[0] };
-    }
-    current = stableValue(source, callee.object);
+    seen.add(node);
+    node = stableValue(source, callee.object);
   }
-  if (apiMember(source, current, "bun") !== "$") {
-    return;
+  if (node?.type === "TaggedTemplateExpression") {
+    return node;
   }
-  return chosen ?? { env: undefined };
+  return apiMember(source, node, "bun") === "$" ? "tag" : undefined;
 };
-const gitShell = (source, node) => {
-  if (!isGitShellText(node.quasi)) {
-    return;
-  }
-  let effective = defaults(source, node.tag);
-  if (!effective) {
-    return;
-  }
-  let receiver = node;
-  while (receiver.parent) {
-    const access = receiver.parent;
-    if (access.type === "ChainExpression" || access.type === "TSAsExpression" || access.type === "TSNonNullExpression" || access.type === "ParenthesizedExpression") {
-      receiver = access;
-      continue;
+const conditional = new Set([
+  "IfStatement",
+  "ConditionalExpression",
+  "LogicalExpression",
+  "SwitchCase",
+  "WhileStatement",
+  "ForStatement",
+  "ForOfStatement",
+  "ForInStatement",
+  "CatchClause"
+]);
+const scopeOf = (node) => {
+  let owner = node;
+  let arm;
+  while (owner.parent && !isFunctionLike(owner)) {
+    if (conditional.has(owner.parent.type)) {
+      arm ??= owner;
     }
-    const call = access.parent;
-    const method = methodName(access);
-    if (method === undefined || !isMemberExpression(access) || access.object !== receiver || !isCallExpression(call) || call.callee !== access) {
-      break;
-    }
-    if (method === "env") {
-      effective = { env: call.arguments?.[0] };
-    }
-    receiver = call;
+    owner = owner.parent;
   }
-  return effective;
+  return { arm, owner };
+};
+const effective = (setting, scope) => !setting?.scope.arm || setting.scope.arm === scope.arm ? setting?.env : undefined;
+const gitShell = (source, check) => {
+  const defaults = new WeakMap;
+  const commands = new Map;
+  const finish = (node) => {
+    const command = commands.get(node);
+    if (command) {
+      check(node, command);
+      commands.delete(node);
+    }
+  };
+  return {
+    "AwaitExpression:exit"(node) {
+      const command = shellReceiver(source, node.argument);
+      if (command !== undefined && command !== "tag" && commands.get(command)?.scope.owner === scopeOf(node).owner) {
+        finish(command);
+      }
+    },
+    "CallExpression:exit"(node) {
+      const callee = unwrapExpr(node.callee);
+      const method = methodName(callee);
+      if (!isMemberExpression(callee) || method === undefined || method !== "env" && !terminals.has(method)) {
+        return;
+      }
+      const receiver = shellReceiver(source, callee.object);
+      if (receiver === undefined) {
+        return;
+      }
+      const scope = scopeOf(node);
+      const setting = { env: node.arguments?.[0], scope };
+      if (receiver === "tag") {
+        if (method === "env") {
+          defaults.set(scope.owner, setting);
+        }
+        return;
+      }
+      const command = commands.get(receiver);
+      if (command?.scope.owner !== scope.owner) {
+        return;
+      }
+      if (method === "env") {
+        commands.set(receiver, {
+          env: effective(setting, command.scope),
+          scope: command.scope
+        });
+      } else {
+        finish(receiver);
+      }
+    },
+    "Program:exit"() {
+      for (const [node, command] of commands) {
+        check(node, command);
+      }
+    },
+    "TaggedTemplateExpression:exit"(node) {
+      if (!isGitShellText(node.quasi) || shellReceiver(source, node.tag) !== "tag") {
+        return;
+      }
+      const scope = scopeOf(node);
+      commands.set(node, {
+        env: effective(defaults.get(scope.owner), scope),
+        scope
+      });
+    }
+  };
 };
 
 // packages/oxlint-plugin/src/no-unsanitized-git-env.ts
@@ -1608,9 +1691,7 @@ const noUnsanitizedGitEnvRule = {
       CallExpression(node) {
         check(node, gitInvocation(context.sourceCode, node));
       },
-      TaggedTemplateExpression(node) {
-        check(node, gitShell(context.sourceCode, node));
-      }
+      ...gitShell(context.sourceCode, check)
     };
   },
   meta: {

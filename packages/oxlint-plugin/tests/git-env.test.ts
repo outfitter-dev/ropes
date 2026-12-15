@@ -8,6 +8,17 @@ const config = {
   rules: { "ropes/no-unsanitized-git-env": "error" },
 };
 
+const assertGitCases = async (
+  invalid: Record<string, string>,
+  clean: Record<string, string>
+) => {
+  const result = await lintFiles(config, { ...invalid, ...clean });
+  expect(result.exitCode).toBe(1);
+  expect(
+    result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
+  ).toEqual(Object.keys(invalid).toSorted());
+};
+
 withOxlint(
   "Git launchers separate shell text, argv, and lexical aliases",
   async () => {
@@ -28,8 +39,7 @@ withOxlint(
       "quoted.ts": "execSync('\"git.exe\" status');",
       "template.ts": `const command = \`git log \${ref}\`; exec(command);`,
     };
-    const result = await lintFiles(config, {
-      ...invalid,
+    await assertGitCases(invalid, {
       "argv.ts":
         'execFile("git status", []); spawn("git-lfs", []); execSync("echo git status");',
       "defaults.ts": "const sh=Bun.$.env().env(gitSafeEnv()); sh`git status`;",
@@ -43,10 +53,6 @@ withOxlint(
       "shadow.ts":
         'import * as cp from "node:child_process"; function f(cp){cp.exec("git status");}',
     });
-    expect(result.exitCode).toBe(1);
-    expect(
-      result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
-    ).toEqual(Object.keys(invalid).toSorted());
   }
 );
 
@@ -74,8 +80,7 @@ withOxlint(
       "unknown.ts":
         'Bun.spawn(["git"], {env: {...gitSafeEnv(), GIT_UNKNOWN:root}});',
     };
-    const result = await lintFiles(config, {
-      ...invalid,
+    await assertGitCases(invalid, {
       "alias.ts":
         'const env=gitSafeEnv();const options={env}; function run(env) { Bun.spawn(["git"], options); }',
       "identity.ts":
@@ -84,10 +89,6 @@ withOxlint(
       "pager.ts":
         'Bun.spawn(["git"], {env:{...gitSafeEnv(),GIT_PAGER:"cat", GIT_OPTIONAL_LOCKS:"0", GIT_NO_LAZY_FETCH:"1"}});',
     });
-    expect(result.exitCode).toBe(1);
-    expect(
-      result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
-    ).toEqual(Object.keys(invalid).toSorted());
   }
 );
 
@@ -109,8 +110,7 @@ withOxlint(
       "replace.ts":
         'execSync("git status",{env:{...gitSafeEnv(),GIT_CONFIG_COUNT:"1"}});',
     };
-    const result = await lintFiles(config, {
-      ...invalid,
+    await assertGitCases(invalid, {
       "alias.ts":
         'import {gitSafeEnv as safe} from "./git"; const run=Bun.spawn; run(["git"],{env:safe()});',
       "cycle-calls.ts":
@@ -125,10 +125,6 @@ withOxlint(
         'const {execFile}=require("./local");execFile("git",[]);',
       "suffix.ts": `exec(\`git\${suffix} log\`);`,
     });
-    expect(result.exitCode).toBe(1);
-    expect(
-      result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
-    ).toEqual(Object.keys(invalid).toSorted());
   }
 );
 
@@ -157,5 +153,56 @@ withOxlint(
     expect(
       result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
     ).toEqual(["default.ts", "shadowed.ts"]);
+  }
+);
+
+withOxlint(
+  "Node shell mode and destructured launchers retain their runtime origin",
+  async () => {
+    const invalid = {
+      "bun.ts": 'const {spawn:run}=Bun; run(["git","status"]);',
+      "cp.ts":
+        'import * as cp from "node:child_process"; const {spawn}=cp; spawn("git",["status"]);',
+      "file.ts": 'execFileSync("git log",[],{shell:"/bin/sh"});',
+      "options.ts":
+        'const enabled=true;const opts={shell:enabled}; spawnSync("git status",opts);',
+      "promisified.ts":
+        'import util from "node:util"; import cp from "child_process";const {execFile:run}=cp; const {promisify:wrap}=util;wrap(run)("git status",{shell:true});',
+      "shell.ts": 'spawnSync("git status",{shell:true});',
+    };
+    await assertGitCases(invalid, {
+      "argv.ts": 'spawn("git status", {shell:false});',
+      "bun-mode.ts": 'Bun.spawn(["git status"],{shell:true});',
+      "fake.ts": 'const {spawn}=notChildProcess; spawn("git",[]);',
+      "safe.ts": 'execFile("git status",[],{env:gitSafeEnv(),shell:true});',
+      "shadow.ts": 'function f(Bun){const {spawn}=Bun;spawn(["git"]);}',
+    });
+  }
+);
+withOxlint(
+  "Bun tag defaults and stored commands update only before execution",
+  async () => {
+    const invalid = {
+      "after.ts": "const cmd=Bun.$`git log`;await cmd;cmd.env(gitSafeEnv());",
+      "alias.ts": "const sh=Bun.$.env(gitSafeEnv());Bun.$.env();sh`git log`;",
+      "conditional.ts":
+        "if(enabled) Bun.$.env(gitSafeEnv());await Bun.$`git log`;",
+      "nested.ts": "function other(){Bun.$.env(gitSafeEnv());}Bun.$`git log`;",
+      "replace.ts":
+        "const cmd=Bun.$`git log`.env(gitSafeEnv()); const alias=cmd; alias.env(Bun.env); await cmd;",
+      "snapshot.ts":
+        "const cmd=Bun.$`git log`; Bun.$.env(gitSafeEnv()); await cmd;",
+    };
+    await assertGitCases(invalid, {
+      "alias-default.ts":
+        'import {$ as sh} from "bun";sh.env(gitSafeEnv());await Bun.$`git log`;',
+      "default.ts":
+        'import {$} from "bun"; $.env(gitSafeEnv());await $`git status`;',
+      "nested.tsx":
+        "Bun.$.env(gitSafeEnv());function other(){Bun.$.env(process.env);}Bun.$`git log`;",
+      "saved.ts": "const cmd=Bun.$`git log`;cmd.env(gitSafeEnv());await cmd;",
+      "snapshot.tsx":
+        "Bun.$.env(testGitEnv());const cmd=Bun.$`git log`;Bun.$.env();await cmd;",
+    });
   }
 );
