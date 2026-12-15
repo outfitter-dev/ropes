@@ -1,11 +1,142 @@
 import {
+  isCallExpression,
   isIdentifier,
   isMemberExpression,
+  isProperty,
+  propertyName,
   staticString,
   unwrapExpr,
 } from "./ast-helpers.ts";
 import { normalizeOptionPath, relativeToCwd } from "./specifiers.ts";
-import type { FunctionLikeNode, Rule } from "./types.ts";
+import type {
+  AstNode,
+  Definition,
+  IdentifierNode,
+  ImportExpressionNode,
+  LexicalScope,
+  ObjectExpressionNode,
+  Rule,
+  RuleContext,
+} from "./types.ts";
+
+type SourceCode = RuleContext["sourceCode"];
+
+const fromOs = (source: AstNode | undefined): boolean => {
+  const name = staticString(source);
+  return name === "os" || name === "node:os";
+};
+
+// Resolve each reference at its own site. An alias can be used in a function
+// whose parameters shadow the module binding at the alias declaration.
+const definition = (
+  source: SourceCode,
+  node: IdentifierNode
+): Definition | undefined => {
+  let scope: LexicalScope | null = source.getScope(node);
+  while (scope !== null) {
+    const binding = scope.set.get(node.name);
+    if (binding !== undefined) {
+      return binding.defs[0];
+    }
+    scope = scope.upper;
+  }
+  return undefined;
+};
+
+const isImport = (node: AstNode): node is ImportExpressionNode =>
+  node.type === "ImportExpression";
+
+const isPattern = (node: AstNode | undefined): node is ObjectExpressionNode =>
+  node?.type === "ObjectPattern";
+
+const takesTmpdir = (pattern: AstNode | undefined, name: string): boolean =>
+  isPattern(pattern) &&
+  pattern.properties?.some(
+    (prop) =>
+      isProperty(prop) &&
+      propertyName(prop) === "tmpdir" &&
+      isIdentifier(prop.value) &&
+      prop.value.name === name
+  ) === true;
+
+type Origin = "os" | "tmpdir" | undefined;
+
+const imported = (
+  binding: Extract<Definition, { type: "ImportBinding" }>
+): Origin => {
+  const { node, parent } = binding;
+  if ("moduleReference" in node) {
+    return fromOs(node.moduleReference?.expression) ? "os" : undefined;
+  }
+  if (!("source" in parent) || !fromOs(parent.source)) {
+    return undefined;
+  }
+  if (
+    node.type === "ImportDefaultSpecifier" ||
+    node.type === "ImportNamespaceSpecifier"
+  ) {
+    return "os";
+  }
+  return "imported" in node && node.imported?.name === "tmpdir"
+    ? "tmpdir"
+    : undefined;
+};
+
+const loadsOs = (source: SourceCode, node: AstNode): boolean => {
+  if (isImport(node)) {
+    return fromOs(node.source);
+  }
+  if (!isCallExpression(node)) {
+    return false;
+  }
+  const callee = unwrapExpr(node.callee);
+  return (
+    isIdentifier(callee) &&
+    callee.name === "require" &&
+    node.arguments?.length === 1 &&
+    fromOs(node.arguments[0]) &&
+    definition(source, callee) === undefined
+  );
+};
+
+/** Follow static initializers only. A cycle or unrelated binding ends the search. */
+const origin = (
+  source: SourceCode,
+  expression: AstNode | null | undefined,
+  seen = new Set<Definition>()
+): Origin => {
+  const node = unwrapExpr(expression);
+  if (node === undefined) {
+    return undefined;
+  }
+  if (isMemberExpression(node)) {
+    const name =
+      node.computed !== true && isIdentifier(node.property)
+        ? node.property.name
+        : staticString(node.property);
+    return name === "tmpdir" && origin(source, node.object, seen) === "os"
+      ? "tmpdir"
+      : undefined;
+  }
+  if (!isIdentifier(node)) {
+    return loadsOs(source, node) ? "os" : undefined;
+  }
+  const binding = definition(source, node);
+  if (binding?.type === "ImportBinding") {
+    return imported(binding);
+  }
+  if (binding?.type !== "Variable" || seen.has(binding)) {
+    return undefined;
+  }
+  seen.add(binding);
+  const { id, init } = binding.node;
+  if (isIdentifier(id)) {
+    return origin(source, init, seen);
+  }
+  return takesTmpdir(id, node.name) && origin(source, init, seen) === "os"
+    ? "tmpdir"
+    : undefined;
+};
 
 const TEST_FILE = /(?:^|\/)__tests__\/|\.test\.[cm]?[jt]sx?$/u;
 
@@ -27,7 +158,7 @@ const parseAllowFiles = (options: readonly unknown[]): ReadonlySet<string> => {
 };
 
 /**
- * Flags direct `tmpdir()` / `os.tmpdir()` calls inside test files, where
+ * Flags `tmpdir()` / `os.tmpdir()` calls and aliases in test files, where
  * scanning or sharing the global OS temp directory races with concurrent runs.
  */
 export const noSharedTmpdirInTestsRule: Rule = {
@@ -36,106 +167,10 @@ export const noSharedTmpdirInTestsRule: Rule = {
     if (!TEST_FILE.test(file) || parseAllowFiles(context.options).has(file)) {
       return {};
     }
-    const tmpdirAliases = new Set<string>();
-    const osAliases = new Set<string>();
-    const shadowed: Set<string>[] = [new Set()];
-
-    const isShadowed = (name: string): boolean => {
-      for (let index = shadowed.length - 1; index >= 0; index -= 1) {
-        if (shadowed[index]?.has(name) === true) {
-          return true;
-        }
-      }
-      return false;
-    };
-    const pushBlock = () => {
-      shadowed.push(new Set());
-    };
-    const pushFn = (node: FunctionLikeNode) => {
-      const names = new Set<string>();
-      for (const param of node.params ?? []) {
-        if (isIdentifier(param)) {
-          names.add(param.name);
-        }
-      }
-      shadowed.push(names);
-    };
-    const popScope = () => {
-      if (shadowed.length > 1) {
-        shadowed.pop();
-      }
-    };
-
     return {
-      ArrowFunctionExpression: pushFn,
-      "ArrowFunctionExpression:exit": popScope,
-      BlockStatement: pushBlock,
-      "BlockStatement:exit": popScope,
       CallExpression(node) {
-        const callee = unwrapExpr(node.callee);
-        if (
-          isIdentifier(callee) &&
-          tmpdirAliases.has(callee.name) &&
-          !isShadowed(callee.name)
-        ) {
+        if (origin(context.sourceCode, node.callee) === "tmpdir") {
           context.report({ messageId: "sharedTmpdir", node });
-          return;
-        }
-        if (
-          isMemberExpression(callee) &&
-          isIdentifier(unwrapExpr(callee.object))
-        ) {
-          const obj = unwrapExpr(callee.object);
-          if (
-            !isIdentifier(obj) ||
-            !osAliases.has(obj.name) ||
-            isShadowed(obj.name)
-          ) {
-            return;
-          }
-          let prop: string | undefined;
-          if (callee.computed === true) {
-            prop = staticString(callee.property);
-          } else if (isIdentifier(callee.property)) {
-            prop = callee.property.name;
-          }
-          if (prop === "tmpdir") {
-            context.report({ messageId: "sharedTmpdir", node });
-          }
-        }
-      },
-      FunctionDeclaration(node) {
-        if (node.id !== null && node.id !== undefined) {
-          shadowed.at(-1)?.add(node.id.name);
-        }
-        pushFn(node);
-      },
-      "FunctionDeclaration:exit": popScope,
-      FunctionExpression: pushFn,
-      "FunctionExpression:exit": popScope,
-      ImportDeclaration(node) {
-        const mod = node.source.value;
-        if (mod !== "node:os" && mod !== "os") {
-          return;
-        }
-        for (const spec of node.specifiers ?? []) {
-          const localName = spec.local?.name;
-          if (localName === undefined) {
-            continue;
-          }
-          if (
-            spec.type === "ImportDefaultSpecifier" ||
-            spec.type === "ImportNamespaceSpecifier"
-          ) {
-            osAliases.add(localName);
-          } else if (spec.imported?.name === "tmpdir") {
-            tmpdirAliases.add(localName);
-          }
-        }
-      },
-      VariableDeclarator(node) {
-        if (isIdentifier(node.id)) {
-          shadowed.at(-1)?.add(node.id.name);
         }
       },
     };
@@ -143,7 +178,7 @@ export const noSharedTmpdirInTestsRule: Rule = {
   meta: {
     docs: {
       description:
-        "Disallow direct `os.tmpdir()` calls in tests in favor of an owned per-test fixture root helper.",
+        "Disallow `os.tmpdir()` calls and aliases in tests in favor of an owned per-test fixture root helper.",
     },
     messages: {
       sharedTmpdir:

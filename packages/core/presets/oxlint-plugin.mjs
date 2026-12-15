@@ -834,6 +834,73 @@ const noOneShotProcessGoneRule = {
 };
 
 // packages/oxlint-plugin/src/no-shared-tmpdir-in-tests.ts
+const fromOs = (source) => {
+  const name = staticString2(source);
+  return name === "os" || name === "node:os";
+};
+const definition = (source, node) => {
+  let scope = source.getScope(node);
+  while (scope !== null) {
+    const binding = scope.set.get(node.name);
+    if (binding !== undefined) {
+      return binding.defs[0];
+    }
+    scope = scope.upper;
+  }
+  return;
+};
+const isImport = (node) => node.type === "ImportExpression";
+const isPattern = (node) => node?.type === "ObjectPattern";
+const takesTmpdir = (pattern, name) => isPattern(pattern) && pattern.properties?.some((prop) => isProperty(prop) && propertyName(prop) === "tmpdir" && isIdentifier(prop.value) && prop.value.name === name) === true;
+const imported = (binding) => {
+  const { node, parent } = binding;
+  if ("moduleReference" in node) {
+    return fromOs(node.moduleReference?.expression) ? "os" : undefined;
+  }
+  if (!("source" in parent) || !fromOs(parent.source)) {
+    return;
+  }
+  if (node.type === "ImportDefaultSpecifier" || node.type === "ImportNamespaceSpecifier") {
+    return "os";
+  }
+  return "imported" in node && node.imported?.name === "tmpdir" ? "tmpdir" : undefined;
+};
+const loadsOs = (source, node) => {
+  if (isImport(node)) {
+    return fromOs(node.source);
+  }
+  if (!isCallExpression(node)) {
+    return false;
+  }
+  const callee = unwrapExpr(node.callee);
+  return isIdentifier(callee) && callee.name === "require" && node.arguments?.length === 1 && fromOs(node.arguments[0]) && definition(source, callee) === undefined;
+};
+const origin = (source, expression, seen = new Set) => {
+  const node = unwrapExpr(expression);
+  if (node === undefined) {
+    return;
+  }
+  if (isMemberExpression(node)) {
+    const name = node.computed !== true && isIdentifier(node.property) ? node.property.name : staticString2(node.property);
+    return name === "tmpdir" && origin(source, node.object, seen) === "os" ? "tmpdir" : undefined;
+  }
+  if (!isIdentifier(node)) {
+    return loadsOs(source, node) ? "os" : undefined;
+  }
+  const binding = definition(source, node);
+  if (binding?.type === "ImportBinding") {
+    return imported(binding);
+  }
+  if (binding?.type !== "Variable" || seen.has(binding)) {
+    return;
+  }
+  seen.add(binding);
+  const { id, init } = binding.node;
+  if (isIdentifier(id)) {
+    return origin(source, init, seen);
+  }
+  return takesTmpdir(id, node.name) && origin(source, init, seen) === "os" ? "tmpdir" : undefined;
+};
 const TEST_FILE = /(?:^|\/)__tests__\/|\.test\.[cm]?[jt]sx?$/u;
 const parseAllowFiles2 = (options) => {
   const [first] = options;
@@ -848,97 +915,17 @@ const noSharedTmpdirInTestsRule = {
     if (!TEST_FILE.test(file) || parseAllowFiles2(context.options).has(file)) {
       return {};
     }
-    const tmpdirAliases = new Set;
-    const osAliases = new Set;
-    const shadowed = [new Set];
-    const isShadowed = (name) => {
-      for (let index = shadowed.length - 1;index >= 0; index -= 1) {
-        if (shadowed[index]?.has(name) === true) {
-          return true;
-        }
-      }
-      return false;
-    };
-    const pushBlock = () => {
-      shadowed.push(new Set);
-    };
-    const pushFn = (node) => {
-      const names = new Set;
-      for (const param of node.params ?? []) {
-        if (isIdentifier(param)) {
-          names.add(param.name);
-        }
-      }
-      shadowed.push(names);
-    };
-    const popScope = () => {
-      if (shadowed.length > 1) {
-        shadowed.pop();
-      }
-    };
     return {
-      ArrowFunctionExpression: pushFn,
-      "ArrowFunctionExpression:exit": popScope,
-      BlockStatement: pushBlock,
-      "BlockStatement:exit": popScope,
       CallExpression(node) {
-        const callee = unwrapExpr(node.callee);
-        if (isIdentifier(callee) && tmpdirAliases.has(callee.name) && !isShadowed(callee.name)) {
+        if (origin(context.sourceCode, node.callee) === "tmpdir") {
           context.report({ messageId: "sharedTmpdir", node });
-          return;
-        }
-        if (isMemberExpression(callee) && isIdentifier(unwrapExpr(callee.object))) {
-          const obj = unwrapExpr(callee.object);
-          if (!isIdentifier(obj) || !osAliases.has(obj.name) || isShadowed(obj.name)) {
-            return;
-          }
-          let prop;
-          if (callee.computed === true) {
-            prop = staticString2(callee.property);
-          } else if (isIdentifier(callee.property)) {
-            prop = callee.property.name;
-          }
-          if (prop === "tmpdir") {
-            context.report({ messageId: "sharedTmpdir", node });
-          }
-        }
-      },
-      FunctionDeclaration(node) {
-        if (node.id !== null && node.id !== undefined) {
-          shadowed.at(-1)?.add(node.id.name);
-        }
-        pushFn(node);
-      },
-      "FunctionDeclaration:exit": popScope,
-      FunctionExpression: pushFn,
-      "FunctionExpression:exit": popScope,
-      ImportDeclaration(node) {
-        const mod = node.source.value;
-        if (mod !== "node:os" && mod !== "os") {
-          return;
-        }
-        for (const spec of node.specifiers ?? []) {
-          const localName = spec.local?.name;
-          if (localName === undefined) {
-            continue;
-          }
-          if (spec.type === "ImportDefaultSpecifier" || spec.type === "ImportNamespaceSpecifier") {
-            osAliases.add(localName);
-          } else if (spec.imported?.name === "tmpdir") {
-            tmpdirAliases.add(localName);
-          }
-        }
-      },
-      VariableDeclarator(node) {
-        if (isIdentifier(node.id)) {
-          shadowed.at(-1)?.add(node.id.name);
         }
       }
     };
   },
   meta: {
     docs: {
-      description: "Disallow direct `os.tmpdir()` calls in tests in favor of an owned per-test fixture root helper."
+      description: "Disallow `os.tmpdir()` calls and aliases in tests in favor of an owned per-test fixture root helper."
     },
     messages: {
       sharedTmpdir: "Avoid calling OS `tmpdir()` directly in tests; allocate an owned per-test fixture root so concurrent test runs cannot race."
