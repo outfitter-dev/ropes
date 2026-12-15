@@ -82,6 +82,13 @@ export default defineConfig({ extends: [preset], options: { typeAware: false } }
     const legacy = await main.rope(baseline);
     expect(legacy.exitCode).toBe(1);
     expect(json(legacy)).toMatchObject({ pending, written: false });
+    const human = await main.rope(["rules", "baseline"]);
+    expect(human.exitCode).toBe(1);
+    expect(human.stdout).toContain("stores counts for 1 finding in 1 file");
+    expect(human.stdout).toContain(
+      `${source}: 1 of ${rule}, and the record allows 0`
+    );
+    expect(human.stdout).toContain("numeric ceiling");
     await writeLines(500);
     const retire = await main.rope([...baseline, "--yes"]);
     expect(retire.exitCode).toBe(0);

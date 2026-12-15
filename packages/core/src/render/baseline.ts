@@ -6,7 +6,7 @@ const plural = (count: number, one: string, many: string): string =>
 /** What `rope rules baseline` prints for a person. */
 export const renderBaseline = (report: RulesBaselineReport): string => {
   const { accepted, diff, dropped, file, lowered, pending, written } = report;
-  const holds = `${file} ${written || diff === "" ? "holds" : "would hold"} ${plural(report.recorded.findings, "finding", "findings")} in ${plural(report.recorded.files, "file", "files")}.`;
+  const stored = `${file} ${written || diff === "" ? "stores" : "would store"} counts for ${plural(report.recorded.findings, "finding", "findings")} in ${plural(report.recorded.files, "file", "files")}.`;
   const changes = [
     ...(accepted === 0
       ? []
@@ -23,24 +23,24 @@ export const renderBaseline = (report: RulesBaselineReport): string => {
       ? []
       : [
           [
-            "Not recorded, so these block:",
+            "These findings still block:",
             ...pending.map(
               (one) =>
                 `  ${one.path}: ${one.found} of ${one.rule}, and the record allows ${one.recorded}`
             ),
-            "Fix the findings or use `--accept-new` for those a count can cover. A count cannot raise a numeric ceiling.",
+            "Fix the findings or use `--accept-new` for those a count can cover.",
           ].join("\n"),
         ];
   if (diff === "" && report.incomplete && report.recorded.files === 0) {
     return [...beyond, ...report.notes].join("\n\n");
   }
   if (diff === "") {
-    return [`${holds} Nothing changes.`, ...beyond, ...report.notes].join(
+    return [`${stored} Nothing changes.`, ...beyond, ...report.notes].join(
       "\n\n"
     );
   }
   return [
-    holds,
+    stored,
     ...(changes.length === 0
       ? []
       : [[written ? "Recorded:" : "Would record:", ...changes].join("\n")]),

@@ -114,7 +114,7 @@ export const RulesBaselineReportSchema = z
     notes: z.array(z.string()).readonly(),
     /** Findings the effective record does not cover. */
     pending: z.array(PendingRecordSchema).readonly(),
-    /** What the record holds after the change. */
+    /** Counts stored after the change, including those superseded by numeric ceilings. */
     recorded: z
       .object({
         files: z.number().int().min(0),

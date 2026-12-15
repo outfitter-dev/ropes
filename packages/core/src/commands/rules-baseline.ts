@@ -193,7 +193,10 @@ export const settleBaseline = async (
         file: BASELINE_FILE,
         incomplete,
         lowered: totalLowered,
-        notes: [...notesOf(result.steps, first), ...looseNotes(next)],
+        notes: [
+          ...notesOf(result.steps, first),
+          ...looseNotes(next, record?.ceilings),
+        ],
         pending: next.pending,
         recorded: totalOf(next.entries),
         schemaVersion: SCHEMA_VERSION,
