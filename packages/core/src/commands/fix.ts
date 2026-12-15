@@ -15,7 +15,7 @@ import type {
   Operation,
 } from "./command.ts";
 import { prepare } from "./prepare.ts";
-import type { CommandDeps, Prepared } from "./prepare.ts";
+import type { CommandDeps, Prepared, PrepareResult } from "./prepare.ts";
 import { collectPreviewInputs } from "./preview-inputs.ts";
 import { CopyError, withCopy } from "./scratch.ts";
 import { setupLinkProblem } from "./setup-links.ts";
@@ -92,8 +92,11 @@ export interface WriteOptions {
   readonly mode: WriteMode;
   /** Files a dry run's copy must hold even when git ignores them. */
   readonly also?: readonly string[];
-  /** Inspect the repaired setup before the dry run discards its copy. */
-  readonly afterPreview?: (copy: string) => Promise<void>;
+  /** Checks on a repaired setup need their own inputs in the copy. */
+  readonly afterPreview?: {
+    readonly prepare: () => Promise<PrepareResult>;
+    readonly inspect: (copy: string) => Promise<void>;
+  };
 }
 
 /**
@@ -129,7 +132,11 @@ export const writePlan = async (
       ...beside,
       ...(prepared.protectedPaths?.keys() ?? []),
     ];
-    const inputs = await collectPreviewInputs(prepared);
+    const checks = await options.afterPreview?.prepare();
+    if (checks?.ok === false) {
+      return checks;
+    }
+    const inputs = await collectPreviewInputs(checks?.value ?? prepared);
     const uniqueInputs = [
       ...new Map(inputs.map((input) => [input.path, input])).values(),
     ];
@@ -139,7 +146,7 @@ export const writePlan = async (
       async (copy) => {
         const preview = await apply(prepared, copy, { dryRun, mode });
         if (preview.changed.length > 0) {
-          await options.afterPreview?.(copy);
+          await options.afterPreview?.inspect(copy);
         }
         return preview;
       },

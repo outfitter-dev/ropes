@@ -170,9 +170,20 @@ const inspectDoctor = async (
   let preview: { baseline: DoctorReport["baseline"] } | undefined;
   const ran: FixRun = fixing
     ? await writePlan(setup, {
-        afterPreview: async (copy) => {
-          preview = { baseline: await upkeep(copy) };
-        },
+        ...(setup.plan.baseline === undefined
+          ? {}
+          : {
+              afterPreview: {
+                inspect: async (copy: string) => {
+                  preview = { baseline: await upkeep(copy) };
+                },
+                prepare: () =>
+                  prepare(
+                    { cwd: root, paths: [], strict: request.strict === true },
+                    deps
+                  ),
+              },
+            }),
         also: old?.files ?? [],
         dryRun: request.dryRun === true,
         mode: "doctor",

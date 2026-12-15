@@ -8,9 +8,109 @@ import { BASELINE_FILE } from "../../core/src/contracts/baseline.ts";
 import { DoctorReportSchema } from "../../core/src/contracts/doctor.ts";
 import { json, withFixture } from "../../core/tests/acceptance-repo.ts";
 import { BASE, BLOCKING, RULE } from "./enforcement-fixture.ts";
+import { RULE as LOCAL } from "./trace-fixture.ts";
 
 const record = (entries: Record<string, Record<string, number>>) =>
   `${JSON.stringify({ entries, version: 0 }, null, 2)}\n`;
+
+test.each(["local", "project"])(
+  "a setup preview checks the same ignored %s rules as the real repair",
+  async (mode) => {
+    if (Bun.which("ast-grep") === null || Bun.which("rumdl") === null) {
+      console.warn(
+        "skipped: preview of local rules requires ast-grep and rumdl"
+      );
+      return;
+    }
+    await withFixture(async ({ main }) => {
+      const write = (file: string, text: string) =>
+        Bun.write(path.join(main.root, file), text);
+      await write(
+        "ropes.toml",
+        `pilot = 0\n[toml]\nenabled = false\n[rules]\nenabled = true\n${mode === "local" ? 'local = ["rules"]\n' : ""}`
+      );
+      await write(".gitignore", "rules/\nutils/\nsgconfig.yml\n");
+      if (mode === "project") {
+        await write("sgconfig.yml", "ruleDirs: [rules]\nutilDirs: [utils]\n");
+        await write(
+          "utils/private.yml",
+          'id: is-private\nlanguage: typescript\nrule:\n  pattern: import { $NAME } from "./private/types"\n'
+        );
+        await write(
+          "rules/guard.yml",
+          "id: private-import\nlanguage: typescript\nseverity: error\nmessage: Use the public import.\nrule:\n  matches: is-private\n"
+        );
+      } else {
+        await write("rules/guard.yml", LOCAL);
+      }
+      await write(
+        "src/foo.ts",
+        'import { PrivateType } from "./private/types";\n'
+      );
+      await write(
+        BASELINE_FILE,
+        record({ "src/foo.ts": { "ast-grep/local/private-import": 1 } })
+      );
+      const before = await main.files();
+      const dry = await main.rope(["doctor", "--fix", "--dry-run", "--json"]);
+      const preview = DoctorReportSchema.parse(json(dry));
+      expect(await main.files()).toEqual(before);
+      const fix = await main.rope(["doctor", "--fix", "--json"]);
+      const actual = DoctorReportSchema.parse(json(fix));
+      expect(actual.changed.length).toBeGreaterThan(0);
+      expect(actual.baseline).toMatchObject({
+        checked: true,
+        incomplete: false,
+        skipped: 0,
+      });
+      expect(preview.baseline).toEqual(actual.baseline);
+      expect(dry.exitCode).toBe(fix.exitCode);
+    });
+  }
+);
+
+test("baseline previews keep ignored link targets from workspace checks", async () => {
+  if (
+    process.platform === "win32" ||
+    Bun.which("lychee") === null ||
+    Bun.which("rumdl") === null
+  ) {
+    console.warn(
+      "skipped: baseline preview requires supported lychee and rumdl"
+    );
+    return;
+  }
+  await withFixture(async ({ main }) => {
+    const write = (file: string, text: string) =>
+      Bun.write(path.join(main.root, file), text);
+    await write(
+      "ropes.toml",
+      "pilot = 0\n[markdown]\nlinks = true\n[toml]\nenabled = false\n"
+    );
+    await write(".gitignore", "generated/\n");
+    await write("generated/guide.md", "# Guide\n");
+    await write("index.md", "# Index\n\n[Guide](generated/guide.md)\n");
+    await write(
+      BASELINE_FILE,
+      record({ "index.md": { "lychee/local-file": 1 } })
+    );
+    const before = await main.files();
+    const dry = await main.rope(["doctor", "--fix", "--dry-run", "--json"]);
+    expect(await main.files()).toEqual(before);
+    const fix = await main.rope(["doctor", "--fix", "--json"]);
+    const actual = DoctorReportSchema.parse(json(fix));
+    expect(actual.changed.length).toBeGreaterThan(0);
+    expect(actual.baseline).toMatchObject({
+      checked: true,
+      incomplete: false,
+      skipped: 1,
+    });
+    expect(DoctorReportSchema.parse(json(dry)).baseline).toEqual(
+      actual.baseline
+    );
+    expect(dry.exitCode).toBe(fix.exitCode);
+  });
+});
 
 test("check warns about a directory or dangling record without holding any findings", async () => {
   await withFixture(async ({ main }) => {
