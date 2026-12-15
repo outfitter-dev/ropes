@@ -18,7 +18,7 @@ const OxlintOutputSchema = z.object({
 
 const REPO_ROOT = path.resolve(import.meta.dir, "../../..");
 const OXLINT_BIN = path.join(REPO_ROOT, "node_modules/.bin/oxlint");
-const REPO_CONFIG = path.join(REPO_ROOT, ".ropes/generated/oxlint.ts");
+const REPO_CONFIG = "./.ropes/generated/oxlint.ts";
 
 interface ViolationCase {
   readonly code: string;
@@ -121,6 +121,7 @@ test("executed oxlint boundary config catches every retired import-boundary viol
       dir
     );
     expect(ran.exitCode).toBe(1);
+    expect(ran.stdout.trimStart().startsWith("{"), ran.stdout).toBe(true);
     const parsed = OxlintOutputSchema.parse(JSON.parse(ran.stdout));
     for (const item of CASES) {
       const hit = parsed.diagnostics.some(

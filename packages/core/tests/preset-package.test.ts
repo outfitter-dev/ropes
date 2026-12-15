@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmod, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -15,6 +15,7 @@ import { createCommands } from "../src/commands/registry.ts";
 import { DoctorReportSchema } from "../src/contracts/doctor.ts";
 import { PresetReportSchema } from "../src/contracts/preset.ts";
 import { decodeResult, WireResultSchema } from "../src/contracts/wire.ts";
+import { fakeCommand } from "./fake-command.ts";
 import { installTools } from "./tool-packages.ts";
 
 const commands = createCommands({ adapters: adaptersFor });
@@ -31,8 +32,7 @@ beforeEach(async () => {
     "pilot = 0\n[lint]\npreset = true\n[markdown]\npreset = false\n"
   );
   const linked = path.join(root, "node_modules", ".bin", "tsrs-lint");
-  await Bun.write(linked, "#!/bin/sh\n");
-  await chmod(linked, 0o755);
+  await fakeCommand(linked, "");
 });
 afterEach(async () => {
   await rm(root, { force: true, recursive: true });

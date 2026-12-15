@@ -1,6 +1,7 @@
 import path from "node:path";
 
 import type { Fact, FactReport } from "../../contracts/facts.ts";
+import { toPosix } from "../../contracts/root.ts";
 import { exec } from "../exec.ts";
 
 /** The shared facts rumdl has a setting for. */
@@ -88,7 +89,7 @@ export const factsIn = (text: string, root: string): Fact[] => {
     return [
       {
         evidence: "engine-confirmed",
-        file,
+        file: toPosix(file),
         key,
         name,
         value: valueOf(found.value),

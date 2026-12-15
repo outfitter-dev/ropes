@@ -1,21 +1,24 @@
 import { expect, test } from "bun:test";
-import { chmod, mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { scanBatch } from "../src/adapters/ast-grep/run.ts";
-
-/** Stands in for the engine: counts its starts and refuses every one. */
-const refuser = (log: string): string =>
-  `#!/bin/sh\necho start >> '${log}'\necho 'Error: Cannot parse rule' >&2\necho '╰▻ unknown field' >&2\nexit 8\n`;
+import { fakeCommand } from "./fake-command.ts";
 
 test("a refused local rule is looked for once, not once for each file", async () => {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), "ropes-rf-")));
   try {
     const log = path.join(root, "starts.log");
-    const binary = path.join(root, "engine.sh");
-    await Bun.write(binary, refuser(log));
-    await chmod(binary, 0o755);
+    const binary = await fakeCommand(
+      path.join(root, "engine"),
+      `import { appendFileSync } from "node:fs";
+appendFileSync(${JSON.stringify(log)}, "start\\n");
+console.error("Error: Cannot parse rule");
+console.error("╰▻ unknown field");
+process.exit(8);
+`
+    );
     await Bun.write(path.join(root, "rules/bad.yml"), "id: bad\n");
     const paths = ["a.ts", "b.ts", "c.ts"];
     await Promise.all(

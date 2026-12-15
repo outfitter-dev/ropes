@@ -75,12 +75,22 @@ export const snapshot = async (
   const found = await Array.fromAsync(
     new Glob("**/*").scan({ cwd: root, dot: true, onlyFiles: true })
   );
-  const names = found.filter(include);
+  // Bun returns platform separators on Windows. Normalize only there: on
+  // POSIX, a backslash can be a literal filename character and must survive.
+  const entries = found
+    .map((source) => ({
+      name:
+        process.platform === "win32" ? source.replaceAll("\\", "/") : source,
+      source,
+    }))
+    .filter(({ name }) => include(name));
   const texts = await Promise.all(
-    names.map((name) => Bun.file(path.join(root, name)).text())
+    entries.map(({ source }) => Bun.file(path.join(root, source)).text())
   );
   return Object.fromEntries(
-    names.toSorted().map((name) => [name, texts[names.indexOf(name)] ?? ""])
+    entries
+      .map(({ name }, index) => [name, texts[index] ?? ""] as const)
+      .toSorted(([a], [b]) => a.localeCompare(b))
   );
 };
 

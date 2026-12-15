@@ -4,6 +4,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { discoverRoot, toRootRelative } from "../src/config/root.ts";
+import { toPosix } from "../src/contracts/root.ts";
+
+test("only native separators become slashes in reported paths", () => {
+  expect(toPosix(path.join("docs", "guide.md"))).toBe("docs/guide.md");
+  const literal = "docs\\guide.md";
+  expect(toPosix(literal)).toBe(path.sep === "/" ? literal : "docs/guide.md");
+});
 
 test("selected paths become root-relative with forward slashes", async () => {
   const root = path.resolve("/work/repo");

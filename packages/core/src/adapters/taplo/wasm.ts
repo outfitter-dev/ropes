@@ -129,6 +129,7 @@ export const recoverTaplo = async (
   // count together are evidence that it checked this file.
   const file = path
     .join(root, relative)
+    .replaceAll(path.sep, "/")
     .replaceAll(/[\\*?[\]{}()!+@|]/gu, "\\$&");
 
   // The WebAssembly HTTP client can wait indefinitely for a schema response.

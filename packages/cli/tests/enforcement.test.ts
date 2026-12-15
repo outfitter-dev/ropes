@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmod, mkdir, symlink } from "node:fs/promises";
+import { mkdir, symlink } from "node:fs/promises";
 import path from "node:path";
 
 import { parsePlan, parseResult } from "@ropes/core";
@@ -11,6 +11,7 @@ import {
   withFixture,
 } from "../../core/tests/acceptance-repo.ts";
 import type { Ran } from "../../core/tests/acceptance-repo.ts";
+import { fakeCommand } from "../../core/tests/fake-command.ts";
 import {
   ADVISORY,
   BASE,
@@ -149,7 +150,13 @@ test("explicit rule policy changes the verdict while preserving native diagnosti
 
     const onlyEngine = join("only-engine");
     await mkdir(onlyEngine);
-    await symlink(engine, path.join(onlyEngine, "ast-grep"));
+    await symlink(
+      engine,
+      path.join(
+        onlyEngine,
+        process.platform === "win32" ? "ast-grep.exe" : "ast-grep"
+      )
+    );
     await Bun.write(join("data.toml"), "answer = 42\n");
     await Bun.write(
       join("ropes.toml"),
@@ -195,11 +202,10 @@ paths = ["packages/blocking/**"]
 
     const unused = join("unused-engine/ast-grep");
     const marker = join("probed");
-    await Bun.write(
+    await fakeCommand(
       unused,
-      `#!/bin/sh\necho called > ${JSON.stringify(marker)}\nexit 1\n`
+      `await Bun.write(${JSON.stringify(marker)}, "called"); process.exit(1);`
     );
-    await chmod(unused, 0o755);
     await Bun.write(
       join("ropes.toml"),
       TRY_RULE.replace('packs = ["config"]', "packs = []")

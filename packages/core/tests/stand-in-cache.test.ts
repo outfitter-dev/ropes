@@ -49,10 +49,12 @@ test("standalone helpers use the Ropes cache directory and preserve retired cach
     }
     const installed = path.join(helper, "bun");
     expect(await readFile(installed, "utf-8")).toContain("BUN_BE_BUN=1");
-    const installedStats = await stat(installed);
-    const installedMode = installedStats.mode;
-    // eslint-disable-next-line no-bitwise -- verify executable helper permissions
-    expect(installedMode & 0o777).toBe(0o755);
+    if (process.platform !== "win32") {
+      const installedStats = await stat(installed);
+      const installedMode = installedStats.mode;
+      // eslint-disable-next-line no-bitwise -- verify executable helper permissions
+      expect(installedMode & 0o777).toBe(0o755);
+    }
     expect(await readFile(retired, "utf-8")).toBe("retained old cache bytes\n");
   } finally {
     await rm(root, { force: true, recursive: true });

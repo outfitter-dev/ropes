@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -10,6 +10,7 @@ import {
   replacedTscRules,
   replacesTsc,
 } from "../src/adapters/bun-check/migrate/typescript-compiler/index.ts";
+import { fakeCommand } from "./fake-command.ts";
 
 test("missingCodegenReason flags absent Next.js types with exact pre-step command and never writes", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "ropes-codegen-"));
@@ -71,20 +72,18 @@ test("replacesTsc and replacedTscRules compare diagnostics and inspect multi-pro
       })
     );
     await Bun.write(path.join(root, "tsconfig.refs.tests.json"), "{}\n");
-    const fakeTsc = path.join(root, "fake-tsc.sh");
-    await Bun.write(
-      fakeTsc,
-      [
-        "#!/bin/sh",
-        'if [ "$1" = "--version" ]; then echo "Version 5.9.3"; exit 0; fi',
-        'echo "src/bad.ts(3,7): error TS2322: Type string is not assignable to type number."',
-        'echo "src/bad.ts"',
-        'echo "src/clean.ts"',
-        "exit 2",
-        "",
-      ].join("\n")
+    const fakeTsc = await fakeCommand(
+      path.join(root, "fake-tsc"),
+      `if (process.argv[2] === "--version") {
+  console.log("Version 5.9.3");
+  process.exit(0);
+}
+console.log("src/bad.ts(3,7): error TS2322: Type string is not assignable to type number.");
+console.log("src/bad.ts");
+console.log("src/clean.ts");
+process.exit(2);
+`
     );
-    await chmod(fakeTsc, 0o755);
 
     const parsed = parseTscDiagnostics(
       [

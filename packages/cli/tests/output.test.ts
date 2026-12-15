@@ -22,9 +22,15 @@ test("escaped JSON output still parses to the original text", () => {
 
 test("a file name cannot write to the terminal through a report", async () => {
   await withFixture(async ({ main, emptyPath }) => {
-    await Bun.write(path.join(main.root, "docs/a\u001B[2Jb.md"), "# Title\n");
+    // NTFS disallows ESC in filenames. A C1 control can still introduce a terminal sequence.
+    const control = process.platform === "win32" ? "\u009B" : "\u001B[";
+    const escaped = process.platform === "win32" ? "\\u009b" : "\\u001b[";
+    await Bun.write(
+      path.join(main.root, `docs/a${control}2Jb.md`),
+      "# Title\n"
+    );
     const run = await main.rope(["explain", "docs"], { path: emptyPath });
-    expect(run.stdout).not.toContain("\u001B");
-    expect(run.stdout).toContain("docs/a\\u001b[2Jb.md");
+    expect(run.stdout).not.toContain(control);
+    expect(run.stdout).toContain(`docs/a${escaped}2Jb.md`);
   });
 });

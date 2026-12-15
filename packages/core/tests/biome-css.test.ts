@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
-import { chmod, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { biomeCssAdapter } from "../src/adapters/biome-css/adapter.ts";
 import { parseBiomeCssOutput } from "../src/adapters/biome-css/output.ts";
+import { fakeCommand } from "./fake-command.ts";
 
 const WORKSPACE_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const probe = await biomeCssAdapter().probe(WORKSPACE_ROOT);
@@ -130,18 +131,15 @@ test("biomeCssAdapter resolves a repository-local node_modules/.bin/biome for pr
   try {
     const binDir = path.join(root, "node_modules", ".bin");
     await mkdir(binDir, { recursive: true });
-    const fakeBiome = path.join(binDir, "biome");
-    await Bun.write(
-      fakeBiome,
-      [
-        "#!/bin/sh",
-        'if [ "$1" = "--version" ]; then echo "Version: 2.9.99"; exit 0; fi',
-        'echo \'{"summary":{"changed":0,"unchanged":1,"errors":0,"warnings":0},"diagnostics":[]}\'',
-        "exit 0",
-        "",
-      ].join("\n")
+    await fakeCommand(
+      path.join(binDir, "biome"),
+      `if (process.argv[2] === "--version") {
+  console.log("Version: 2.9.99");
+} else {
+  console.log('{"summary":{"changed":0,"unchanged":1,"errors":0,"warnings":0},"diagnostics":[]}');
+}
+`
     );
-    await chmod(fakeBiome, 0o755);
     await Bun.write(path.join(root, "app.css"), ".ok { color: red; }\n");
 
     const adapter = biomeCssAdapter();

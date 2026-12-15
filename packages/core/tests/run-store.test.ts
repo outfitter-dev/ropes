@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmod, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -162,19 +162,14 @@ test("saveRunReport refuses symlinks into the checkout and surfaces write-failur
       expect(refusedSymlink.notice).toContain("outside the checkout");
     }
 
-    const readOnlyHome = path.join(base, "readonly-home");
-    await mkdir(readOnlyHome, { recursive: true });
-    await chmod(readOnlyHome, 0o555);
-    try {
-      const failed = await saveRunReport(makeResult(repo, "msg"), {
-        env: { HOME: readOnlyHome },
-      });
-      expect(failed.ok).toBe(false);
-      if (!failed.ok) {
-        expect(failed.notice).toContain("Run report was not saved:");
-      }
-    } finally {
-      await chmod(readOnlyHome, 0o755);
+    const blockedState = path.join(base, "blocked-state");
+    await Bun.write(blockedState, "not a directory\n");
+    const failed = await saveRunReport(makeResult(repo, "msg"), {
+      env: { ROPES_STATE_HOME: blockedState },
+    });
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) {
+      expect(failed.notice).toContain("Run report was not saved:");
     }
   });
 });

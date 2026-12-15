@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { chmod } from "node:fs/promises";
 import path from "node:path";
 
 import { json, withFixture } from "../../core/tests/acceptance-repo.ts";
+import { fakeCommand } from "../../core/tests/fake-command.ts";
 
 const LINT_ON =
   "pilot = 0\n[markdown]\nenabled = false\n[lint]\nenabled = true\n";
@@ -11,11 +11,15 @@ const LINT_ON =
  * A stand-in linter that only knows how to list the files it would lint. It
  * takes every file named to it outright.
  */
-const LISTER = `#!/bin/sh
-[ "$1" = "--version" ] && echo "Version: 1.93.0" && exit 0
-[ "$1" = "--debug=files" ] || exit 9
-[ "$2" = "--" ] && shift 2 && printf '%s\\n' "$@" && exit 0
-printf 'src/a.ts\\nsrc/extra.vue\\n'
+const LISTER = `
+const [flag, separator, ...files] = process.argv.slice(2);
+if (flag === "--version") {
+  console.log("Version: 1.93.0");
+} else if (flag !== "--debug=files") {
+  process.exit(9);
+} else {
+  console.log((separator === "--" ? files : ["src/a.ts", "src/extra.vue"]).join("\\n"));
+}
 `;
 
 test("compare sets the linter's own file list beside the plan and writes nothing", async () => {
@@ -26,9 +30,8 @@ test("compare sets the linter's own file list beside the plan and writes nothing
       Bun.write(path.join(main.root, "src/a.ts"), "export {};\n"),
       Bun.write(path.join(main.root, "src/b.ts"), "export {};\n"),
       Bun.write(path.join(main.root, "src/extra.vue"), "<template />\n"),
-      Bun.write(linter, LISTER),
+      fakeCommand(linter, LISTER),
     ]);
-    await chmod(linter, 0o755);
     const before = await main.files();
     const run = (args: readonly string[]) =>
       main.rope(["compare", ...args], { path: emptyPath });
@@ -78,9 +81,8 @@ test("adoption accounts for a retained gate and refuses an omitted required chec
     await Promise.all([
       Bun.write(path.join(main.root, "ropes.toml"), LINT_ON),
       Bun.write(path.join(main.root, "src/a.ts"), "export {};\n"),
-      Bun.write(linter, LISTER),
+      fakeCommand(linter, LISTER),
     ]);
-    await chmod(linter, 0o755);
     const before = await main.files();
     const ready = await main.rope(
       [

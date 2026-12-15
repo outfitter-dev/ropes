@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmod, mkdir, symlink } from "node:fs/promises";
+import { mkdir, symlink } from "node:fs/promises";
 import path from "node:path";
 
 import { parsePlan, parseResult } from "@ropes/core";
@@ -11,6 +11,7 @@ import {
   withFixture,
 } from "../../core/tests/acceptance-repo.ts";
 import type { Ran } from "../../core/tests/acceptance-repo.ts";
+import { fakeCommand } from "../../core/tests/fake-command.ts";
 import {
   AFTER,
   apiPackage,
@@ -190,10 +191,14 @@ test("compiler API compatibility follows declared package support and native sym
     expect(oldWithoutEngine.exitCode).toBe(0);
     const tools = path.join(main.root, "tools");
     await mkdir(tools);
-    await symlink(process.execPath, path.join(tools, "bun"));
-    const tsc = path.join(tools, "tsc");
-    await Bun.write(tsc, "#!/bin/sh\nprintf 'Version 99.0.0\\n'\n");
-    await chmod(tsc, 0o755);
+    await symlink(
+      process.execPath,
+      path.join(tools, process.platform === "win32" ? "bun.exe" : "bun")
+    );
+    await fakeCommand(
+      path.join(tools, "tsc"),
+      'console.log("Version 99.0.0");'
+    );
     const withNewerExecutable = resultOf(
       await runEntry(
         ROPE,

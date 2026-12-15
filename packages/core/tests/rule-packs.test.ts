@@ -176,7 +176,9 @@ test("the loader reads the names turned off, and a wrong one is found", () => {
 
 test("every shipped rule sits in a pack that has a manifest", async () => {
   const files = await Array.fromAsync(new Glob("*/*.yml").scan({ cwd: RULES }));
-  const ids = files.map((file) => file.replace(/\.yml$/u, "")).toSorted();
+  const ids = files
+    .map((file) => file.replaceAll(path.sep, "/").replace(/\.yml$/u, ""))
+    .toSorted();
   expect(shippedPacks.flatMap((pack) => pack.rules).toSorted()).toEqual(ids);
   for (const pack of shippedPacks) {
     expect(pack.about).toMatch(/\.$/u);

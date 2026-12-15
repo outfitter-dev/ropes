@@ -7,15 +7,12 @@ import {
   runEntry,
   withFixture,
 } from "../../core/tests/acceptance-repo.ts";
-import { CONFIG } from "./local-links-fixture.ts";
+import { CONFIG, requireLocalLinkEngine } from "./local-links-fixture.ts";
 
 const ROPE = new URL("../src/cli.ts", import.meta.url);
 
 test("a preview reports a link to a file a package's dependency lacks, as a check does", async () => {
-  if (Bun.which("lychee") === null) {
-    console.warn(
-      "skipped: lychee is not on PATH, so the dependency link proof did not run"
-    );
+  if (!requireLocalLinkEngine("the dependency link proof did not run")) {
     return;
   }
   await withFixture(async ({ main }) => {
@@ -46,10 +43,7 @@ test("a preview reports a link to a file a package's dependency lacks, as a chec
 });
 
 test("a preview reports the same link when the dependency is itself a link", async () => {
-  if (Bun.which("lychee") === null) {
-    console.warn(
-      "skipped: lychee is not on PATH, so the dependency link proof did not run"
-    );
+  if (!requireLocalLinkEngine("the dependency link proof did not run")) {
     return;
   }
   await withFixture(async ({ main }) => {

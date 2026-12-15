@@ -131,7 +131,7 @@ test("records an executable payload without running it", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "ropes-script-trace-"));
   try {
     const marker = path.join(directory, "executed");
-    const command = `touch ${marker}`;
+    const command = `touch ${marker.replaceAll(path.sep, "/")}`;
     expect(tracePackageScript({ scripts: { check: command } })).toEqual([
       { chain: ["check"], command, status: "command" },
     ]);

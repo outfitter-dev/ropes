@@ -21,7 +21,7 @@ const listed = async (folder: string): Promise<string[]> => {
   const files = await Array.fromAsync(
     new Glob("*/*.yml").scan({ cwd: folder })
   );
-  return files.toSorted();
+  return files.map((file) => file.replaceAll(path.sep, "/")).toSorted();
 };
 
 test("every shipped rule has a case it passes and a case it reports", async () => {

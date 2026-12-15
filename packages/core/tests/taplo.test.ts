@@ -13,7 +13,7 @@ import { checkOne, fixOne } from "./one-file.ts";
 
 const SCHEMA = fileURLToPath(
   new URL("../schemas/ropes.schema.json", import.meta.url)
-);
+).replaceAll(path.sep, "/");
 
 const installed = Bun.which("taplo") !== null;
 /** A real-engine test. It says so when the engine is not there to run it. */

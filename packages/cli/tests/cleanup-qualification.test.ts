@@ -41,7 +41,7 @@ test.skipIf(missingEngine)(
       if (git === null) {
         throw new Error("Git is required for the fixture");
       }
-      await symlink(git, path.join(emptyPath, "git"));
+      await symlink(git, path.join(emptyPath, path.basename(git)));
       const missing = await runEntry(ROPE, arguments_, main.root, emptyPath);
       expect(missing.exitCode).toBe(2);
       expect(json(missing)).toMatchObject({

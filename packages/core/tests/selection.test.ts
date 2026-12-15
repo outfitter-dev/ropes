@@ -120,10 +120,10 @@ test("expanding a directory does not follow a symlink out of the root", async ()
 });
 
 test("a directory whose name looks like a pattern means only itself", async () => {
-  const tree = { ...BASE, "*/in.md": "# In\n" };
+  const tree = { ...BASE, "[a]/in.md": "# In\n", "a/in.md": "# Other\n" };
   await withRepo(tree, {}, async ({ root, run }) => {
     await git(root, "init", "--quiet");
-    const scoped = await run("explain", ["*"], { json: true });
-    expect(planPaths(scoped)).toEqual(["*/in.md"]);
+    const scoped = await run("explain", ["[a]"], { json: true });
+    expect(planPaths(scoped)).toEqual(["[a]/in.md"]);
   });
 });

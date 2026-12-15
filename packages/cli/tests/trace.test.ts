@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { chmod } from "node:fs/promises";
 import path from "node:path";
 
 import { parsePlan, parseResult, trace } from "@ropes/core";
@@ -9,6 +8,7 @@ import {
   runEntry,
   withFixture,
 } from "../../core/tests/acceptance-repo.ts";
+import { fakeCommand } from "../../core/tests/fake-command.ts";
 import { FILES, PATHS, RATIONALE } from "./trace-fixture.ts";
 
 const ROPE = new URL("../src/cli.ts", import.meta.url);
@@ -28,10 +28,9 @@ test("trace predicts the local convention's check without starting the engine", 
       )
     );
     const log = path.join(main.root, "../engine.log");
-    const wrapper = path.join(main.root, "bin/ast-grep");
-    await Bun.write(
-      wrapper,
-      `#!${process.execPath}
+    const wrapper = await fakeCommand(
+      path.join(main.root, "bin/ast-grep"),
+      `
 import { appendFileSync } from "node:fs";
 const args = process.argv.slice(2);
 appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + "\\n");
@@ -39,7 +38,6 @@ const child = Bun.spawn([${JSON.stringify(engine)}, ...args], { stdout: "inherit
 process.exit(await child.exited);
 `
     );
-    await chmod(wrapper, 0o755);
     const searchPath = [path.dirname(wrapper), process.env.PATH].join(
       path.delimiter
     );

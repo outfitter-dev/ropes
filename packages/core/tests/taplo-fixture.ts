@@ -1,9 +1,10 @@
-import { chmod, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { fixtureGit } from "./acceptance-repo.ts";
+import { fakeCommand } from "./fake-command.ts";
 
 const CLI = new URL("../../cli/src/cli.ts", import.meta.url);
 
@@ -28,21 +29,22 @@ export const inRepo = async (
 };
 
 export const fakeTaplo = async (bin: string, stderr: string, code: number) => {
-  const command = path.join(bin, "taplo");
-  await Bun.write(`${command}.stderr`, stderr);
-  await Bun.write(
-    command,
-    [
-      "#!/bin/sh",
-      'if [ "$1" = "--version" ]; then echo "taplo 0.10.0"; exit 0; fi',
-      'printf "%s" "$RUST_LOG" > "$0.filter"',
-      '/bin/cat "$0.stderr" >&2',
-      `exit ${code}`,
-      "",
-    ].join("\n")
+  const file = path.join(bin, "taplo");
+  const command = path.resolve(
+    process.platform === "win32" ? `${file}.cmd` : file
   );
-  await chmod(command, 0o755);
-  return command;
+  await Bun.write(`${command}.stderr`, stderr);
+  return await fakeCommand(
+    file,
+    `if (Bun.argv[2] === "--version") {
+  console.log("taplo 0.10.0");
+  process.exit(0);
+}
+await Bun.write(${JSON.stringify(`${command}.filter`)}, Bun.env.RUST_LOG ?? "");
+await Bun.write(Bun.stderr, await Bun.file(${JSON.stringify(`${command}.stderr`)}).text());
+process.exit(${code});
+`
+  );
 };
 
 export const check = async (

@@ -3,6 +3,7 @@ import path from "node:path";
 import { z } from "zod";
 
 import type { Fact, FactReport } from "../../contracts/facts.ts";
+import { toPosix } from "../../contracts/root.ts";
 import { exec } from "../exec.ts";
 import { bunConfigFlag } from "./bunfig.ts";
 import { discoveryLimit, staticOptions } from "./fact-config.ts";
@@ -87,7 +88,7 @@ const forPath = async (
   if (width !== undefined && source !== undefined) {
     facts.push({
       evidence: "config-read",
-      file: path.relative(root, source),
+      file: toPosix(path.relative(root, source)),
       key,
       name: "line_width",
       path: file,

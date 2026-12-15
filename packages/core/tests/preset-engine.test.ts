@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmod, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -12,6 +12,7 @@ import type { CommandRequest } from "../src/commands/command.ts";
 import { createCommands } from "../src/commands/registry.ts";
 import { DoctorReportSchema } from "../src/contracts/doctor.ts";
 import { decodeResult, WireResultSchema } from "../src/contracts/wire.ts";
+import { fakeCommand } from "./fake-command.ts";
 import { installTools } from "./tool-packages.ts";
 
 const commands = createCommands({ adapters: adaptersFor });
@@ -25,9 +26,7 @@ const link = async (
   name: string,
   folder: string = path.join(root, "node_modules", ".bin")
 ): Promise<void> => {
-  const file = path.join(folder, name);
-  await Bun.write(file, "#!/bin/sh\n");
-  await chmod(file, 0o755);
+  await fakeCommand(path.join(folder, name), "");
 };
 
 /** What the lint preset says about its engine, with nothing else on `PATH`. */

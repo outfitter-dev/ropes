@@ -1,56 +1,59 @@
 import { expect, test } from "bun:test";
-import { chmod, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { taploAdapter } from "../src/adapters/taplo/adapter.ts";
+import { fakeCommand } from "./fake-command.ts";
 import { checkOne } from "./one-file.ts";
 
 /**
  * Stands in for an engine that lints the file and exits 0, and only says
  * which files it read from its `from`th start on. It counts its starts.
  */
-const QUIET = `#!/bin/sh
-here=$(dirname "$0")
-starts=$(($(cat "$here/starts") + 1))
-echo "$starts" > "$here/starts"
-for file; do :; done
-if [ "$starts" -ge "$(cat "$here/from")" ]; then
-  echo " INFO taplo:files: found files total=1 excluded=0 files=[\\"$file\\"] cwd=\\"$PWD\\"" >&2
-fi
-`;
+const QUIET = "quiet";
 
 /**
  * Stands in for an engine that finds a schema problem and exits 1, and only
  * names the check that failed from its `from`th start on.
  */
-const UNNAMED = `#!/bin/sh
-here=$(dirname "$0")
-starts=$(($(cat "$here/starts") + 1))
-echo "$starts" > "$here/starts"
-for file; do :; done
-{
-  echo " INFO taplo:files: found files total=1 excluded=0 files=[\\"$file\\"] cwd=\\"$PWD\\""
-  echo "error: 'nope' was unexpected"
-  echo "  ┌─ $file:1:1"
-  if [ "$starts" -ge "$(cat "$here/from")" ]; then
-    echo "ERROR taplo:lint_files: invalid file error=schema validation failed path=\\"$file\\""
-  fi
-} >&2
-exit 1
+const UNNAMED = "unnamed";
+
+const portableEngine = (root: string, unnamed: boolean): string => `
+const startsFile = ${JSON.stringify(path.join(root, "starts"))};
+const fromFile = ${JSON.stringify(path.join(root, "from"))};
+const starts = Number(await Bun.file(startsFile).text()) + 1;
+await Bun.write(startsFile, String(starts));
+const from = Number(await Bun.file(fromFile).text());
+const file = Bun.argv.at(-1) ?? "";
+const collection = \` INFO taplo:files: found files total=1 excluded=0 files=["\${file}"] cwd="\${process.cwd()}"\`;
+if (${unnamed}) {
+  console.error(collection);
+  console.error("error: 'nope' was unexpected");
+  console.error(\`  ┌─ \${file}:1:1\`);
+  if (starts >= from) {
+    console.error(\`ERROR taplo:lint_files: invalid file error=schema validation failed path="\${file}"\`);
+  }
+  process.exit(1);
+}
+if (starts >= from) console.error(collection);
 `;
 
-const run = async (from: number, engine = QUIET) => {
+const run = async (
+  from: number,
+  engine: typeof QUIET | typeof UNNAMED = QUIET
+) => {
   const root = await mkdtemp(path.join(tmpdir(), "ropes-quiet-"));
   try {
-    const command = path.join(root, "engine");
+    const command = await fakeCommand(
+      path.join(root, "engine"),
+      portableEngine(root, engine === UNNAMED)
+    );
     await Promise.all([
-      Bun.write(command, engine),
       Bun.write(path.join(root, "starts"), "0"),
       Bun.write(path.join(root, "from"), String(from)),
       Bun.write(path.join(root, "a.toml"), "a = 1\n"),
     ]);
-    await chmod(command, 0o755);
     const outcome = await checkOne(taploAdapter({ command }), {
       path: "a.toml",
       root,

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -143,25 +143,20 @@ test("rope check persists out-of-tree, rope inspect queries it, and --jq preserv
     );
 
     const blockedHome = path.join(scratch, "blocked");
-    await mkdir(blockedHome, { recursive: true });
-    await chmod(blockedHome, 0o555);
-    try {
-      const unwritable = await runCli(["check", "notes.txt", "--json"], repo, {
-        HOME: blockedHome,
-        ROPES_STATE_HOME: "",
-        XDG_STATE_HOME: "",
-      });
-      expect(unwritable.exitCode).toBe(1);
-      const parsed = parseResult(JSON.parse(unwritable.stdout));
-      expect(parsed.ok).toBe(true);
-      if (parsed.ok) {
-        expect(parsed.value.outcome).toBe("findings");
-        expect(parsed.value.notices?.join("\n")).toContain(
-          "Run report was not saved:"
-        );
-      }
-    } finally {
-      await chmod(blockedHome, 0o755);
+    await Bun.write(blockedHome, "not a directory\n");
+    const unwritable = await runCli(["check", "notes.txt", "--json"], repo, {
+      HOME: blockedHome,
+      ROPES_STATE_HOME: "",
+      XDG_STATE_HOME: "",
+    });
+    expect(unwritable.exitCode).toBe(1);
+    const parsed = parseResult(JSON.parse(unwritable.stdout));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.value.outcome).toBe("findings");
+      expect(parsed.value.notices?.join("\n")).toContain(
+        "Run report was not saved:"
+      );
     }
   } finally {
     await rm(scratch, { force: true, recursive: true });

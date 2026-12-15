@@ -10,15 +10,12 @@ import {
   runEntry,
   withFixture,
 } from "../../core/tests/acceptance-repo.ts";
-import { CONFIG } from "./local-links-fixture.ts";
+import { CONFIG, requireLocalLinkEngine } from "./local-links-fixture.ts";
 
 const ROPE = new URL("../src/cli.ts", import.meta.url);
 
 test("literal source paths containing glob syntax cannot be skipped", async () => {
-  if (Bun.which("lychee") === null) {
-    console.warn(
-      "skipped: lychee is not on PATH, so literal sources were not checked"
-    );
+  if (!requireLocalLinkEngine("literal sources were not checked")) {
     return;
   }
   await withFixture(async ({ main }) => {
@@ -57,10 +54,7 @@ test("literal source paths containing glob syntax cannot be skipped", async () =
 });
 
 test("an unreadable fragment target is incomplete even with inherited logging disabled", async () => {
-  if (Bun.which("lychee") === null) {
-    console.warn(
-      "skipped: lychee is not on PATH, so skipped fragment warnings were not checked"
-    );
+  if (!requireLocalLinkEngine("skipped fragment warnings were not checked")) {
     return;
   }
   await withFixture(async ({ main }) => {

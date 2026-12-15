@@ -2,6 +2,7 @@ import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 
 import type { ConfigError } from "../contracts/config.ts";
+import { toPosix } from "../contracts/root.ts";
 import type { PathResult, RootResult, VcsKind } from "../contracts/root.ts";
 import { legacyConfig } from "./legacy.ts";
 import { configFileIn } from "./load.ts";
@@ -45,9 +46,6 @@ export const enclosingCheckout = async (from: string): Promise<string> => {
     dir = parent;
   }
 };
-
-const toPosix = (relative: string): string =>
-  relative.split(path.sep).join("/");
 
 /**
  * Finds the root for a run started in `from`. Walks up to the nearest

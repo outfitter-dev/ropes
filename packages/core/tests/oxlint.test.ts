@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -12,6 +12,7 @@ import { adaptersFor } from "../src/adapters/registry.ts";
 import { createCommands } from "../src/commands/registry.ts";
 import type { PlannedPath } from "../src/contracts/plan.ts";
 import { decodePlan, WirePlanSchema } from "../src/contracts/wire.ts";
+import { fakeCommand } from "./fake-command.ts";
 import { checkOne, fixOne } from "./one-file.ts";
 
 const installed = whichLocal("oxlint") !== null;
@@ -51,15 +52,13 @@ const inRepo = async <T>(
 };
 
 /** A stand-in executable that prints `stdout` and exits with `code`. */
-const fake = async (root: string, stdout: string, code: number) => {
-  const file = path.join(root, "fake-lint");
-  await Bun.write(
-    file,
-    `#!/bin/sh\ncat <<'REPORT'\n${stdout}\nREPORT\nexit ${code}\n`
+const fake = async (root: string, stdout: string, code: number) =>
+  await fakeCommand(
+    path.join(root, "fake-lint"),
+    `process.stdout.write(${JSON.stringify(`${stdout}\n`)});
+process.exit(${code});
+`
   );
-  await chmod(file, 0o755);
-  return file;
-};
 
 test("the adapter is off until asked for, writes, and follows a pin", () => {
   expect(oxlintAdapter().descriptor).toMatchObject({
@@ -244,22 +243,20 @@ test("a TypeScript file gets a lint step only when the config switches lint on",
  * the first file it is given, as the engine reports what it saw before it
  * wrote, and a checking run reports none.
  */
-const PICKY = `#!/bin/sh
-fix=0; n=0; first=""; files=0
-for arg in "$@"; do
-  if [ "$files" = 1 ]; then
-    n=$((n + 1))
-    if [ -z "$first" ]; then first="$arg"; fi
-    if [ "$arg" = "bad.ts" ]; then exit 2; fi
-  fi
-  if [ "$arg" = "--fix" ]; then fix=1; fi
-  if [ "$arg" = "--" ]; then files=1; fi
-done
-if [ "$fix" = 1 ]; then
-  printf '{"diagnostics":[{"code":"x","filename":"%s","message":"m","severity":"error"}],"number_of_files":%s}\n' "$first" "$n"
-  exit 1
-fi
-printf '{"diagnostics":[],"number_of_files":%s}\n' "$n"
+const PICKY = `const args = process.argv.slice(2);
+const fix = args.includes("--fix");
+const separator = args.indexOf("--");
+const files = separator < 0 ? [] : args.slice(separator + 1);
+if (files.includes("bad.ts")) {
+  process.exit(2);
+}
+console.log(JSON.stringify({
+  diagnostics: fix
+    ? [{ code: "x", filename: files[0] ?? "", message: "m", severity: "error" }]
+    : [],
+  number_of_files: files.length,
+}));
+process.exit(fix ? 1 : 0);
 `;
 
 test("a fix checks again every file it could take, when another start could not run", async () => {
@@ -271,9 +268,7 @@ test("a fix checks again every file it could take, when another start could not 
   await inRepo(
     Object.fromEntries(paths.map((file) => [file, ""])),
     async (root) => {
-      const command = path.join(root, "picky-lint");
-      await Bun.write(command, PICKY);
-      await chmod(command, 0o755);
+      const command = await fakeCommand(path.join(root, "picky-lint"), PICKY);
       const outcomes = await oxlintAdapter({ command }).fix({
         package: ".",
         paths,
@@ -291,9 +286,10 @@ test("the probe asks the repository the run is for, before the place Ropes runs 
   await inRepo({}, async (root) => {
     const bin = path.join(root, "node_modules", ".bin");
     await mkdir(bin, { recursive: true });
-    const command = path.join(bin, "ropes-only-here");
-    await Bun.write(command, "#!/bin/sh\necho 'Version: 9.8.7'\n");
-    await chmod(command, 0o755);
+    await fakeCommand(
+      path.join(bin, "ropes-only-here"),
+      'console.log("Version: 9.8.7");\n'
+    );
     const adapter = oxlintAdapter({ command: "ropes-only-here" });
     const elsewhere = await adapter.probe();
     expect(elsewhere.available).toBe(false);

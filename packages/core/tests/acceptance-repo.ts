@@ -58,6 +58,15 @@ const spawn = async (
   cwd: string,
   searchPath?: string
 ): Promise<Ran> => {
+  // A Windows runner can inherit Path alongside PATH. Keep only the fixture's search list.
+  const env = testGitEnv();
+  if (process.platform === "win32") {
+    for (const key of Object.keys(env)) {
+      if (key.toUpperCase() === "PATH") {
+        Reflect.deleteProperty(env, key);
+      }
+    }
+  }
   const shared = fixtureUserDirectory.getStore();
   const userDirectory =
     shared ?? (await mkdtemp(path.join(tmpdir(), "ropes-fixture-user-")));
@@ -65,7 +74,7 @@ const spawn = async (
     const child = Bun.spawn([...command], {
       cwd,
       env: {
-        ...testGitEnv(),
+        ...env,
         HOME: userDirectory,
         PATH: searchPath ?? process.env.PATH ?? "",
         XDG_CACHE_HOME: path.join(userDirectory, "cache"),
