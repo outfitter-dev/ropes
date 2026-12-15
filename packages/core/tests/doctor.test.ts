@@ -133,12 +133,18 @@ test("a different checker on the same file cannot lower a size limit", async () 
   const before = JSON.stringify({ ceilings, entries: {}, version: 0 });
   await Bun.write(path.join(root, baseline), before);
   const maxLines = {
-    checker: "fake",
     max: 1,
     skipBlankLines: false,
     skipComments: false,
   };
-  const owner = { ...kept, descriptor: { ...kept.descriptor, maxLines } };
+  const unknown = { ...kept, descriptor: { ...kept.descriptor, maxLines } };
+  const owner = {
+    ...kept,
+    descriptor: {
+      ...kept.descriptor,
+      maxLines: { ...maxLines, checker: "fake" },
+    },
+  };
   const other = fakeAdapter({ descriptor: { id: "formatter" } });
   for (const dryRun of [true, false]) {
     const ran = await run("doctor", { dryRun, fix: true }, [owner, other]);
@@ -147,6 +153,8 @@ test("a different checker on the same file cannot lower a size limit", async () 
     expect(await text(baseline)).toBe(before);
   }
   expect(other.calls).toContain("check");
+  expect(await exit("doctor", { fix: true }, [unknown, engine()])).toBe(0);
+  expect(await text(baseline)).toBe(before);
   expect(await exit("doctor", { fix: true }, [owner, other, engine()])).toBe(0);
   expect(await text(baseline)).not.toContain("a.md");
 });
