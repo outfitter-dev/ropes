@@ -2,6 +2,7 @@ import {
   isArrayExpression,
   isCallExpression,
   isIdentifier,
+  isLiteral,
   isMemberExpression,
   isObjectExpression,
   isSpreadElement,
@@ -12,7 +13,7 @@ import {
 import type { Source } from "./bindings.ts";
 import { bindingOf, stableValue } from "./bindings.ts";
 import { lastProperty } from "./git-env-analysis.ts";
-import { moduleReference } from "./module-reference.ts";
+import { moduleReference, selectedMember } from "./module-reference.ts";
 import type { AstNode, CallExpressionNode } from "./types.ts";
 
 const launchers = new Set([
@@ -36,33 +37,16 @@ const globalReceiver = (module: string, name: string): boolean => {
 const fromModule = (mod: string, expected: string): boolean =>
   mod === expected || mod === `node:${expected}`;
 
-export const apiMember = (
+const memberOn = (
   source: Source,
-  input: AstNode | undefined,
-  mod: string
+  receiver: AstNode | null | undefined,
+  mod: string,
+  name: string | undefined
 ): string | undefined => {
-  const node = stableValue(source, input);
-  if (!node) {
-    return undefined;
-  }
-  if (isIdentifier(node)) {
-    if (bindingOf(source, node)?.defs[0] === undefined) {
-      return mod === "bun" ? undefined : node.name;
-    }
-    const ref = moduleReference(source, node);
-    return ref && fromModule(ref.module, mod) ? ref.member : undefined;
-  }
-  if (!isMemberExpression(node)) {
-    return undefined;
-  }
-  const object = stableValue(source, node.object);
+  const object = stableValue(source, receiver);
   if (!object) {
     return undefined;
   }
-  const name =
-    node.computed !== true && isIdentifier(node.property)
-      ? node.property.name
-      : staticString(node.property);
   if (
     isIdentifier(object) &&
     bindingOf(source, object)?.defs[0] === undefined
@@ -77,10 +61,41 @@ export const apiMember = (
     : undefined;
 };
 
+export const apiMember = (
+  source: Source,
+  input: AstNode | undefined,
+  mod: string
+): string | undefined => {
+  const node = stableValue(source, input);
+  if (!node) {
+    return undefined;
+  }
+  if (isIdentifier(node)) {
+    if (bindingOf(source, node)?.defs[0] === undefined) {
+      return mod === "bun" ? undefined : node.name;
+    }
+    const def = bindingOf(source, node)?.defs[0];
+    if (def?.type === "Variable") {
+      const member = selectedMember(def.node.id, node.name);
+      return memberOn(source, def.node.init, mod, member);
+    }
+    const ref = moduleReference(source, node);
+    return ref && fromModule(ref.module, mod) ? ref.member : undefined;
+  }
+  if (!isMemberExpression(node)) {
+    return undefined;
+  }
+  const name =
+    node.computed !== true && isIdentifier(node.property)
+      ? node.property.name
+      : staticString(node.property);
+  return memberOn(source, node.object, mod, name);
+};
+
 const launcher = (
   source: Source,
   input: AstNode | undefined
-): string | undefined => {
+): { api: string; node: boolean } | undefined => {
   let node = stableValue(source, input);
   const seen = new Set<AstNode>();
   while (isCallExpression(node)) {
@@ -95,10 +110,12 @@ const launcher = (
   }
   const child = apiMember(source, node, "child_process");
   if (child !== undefined && launchers.has(child)) {
-    return child;
+    return { api: child, node: true };
   }
   const bun = apiMember(source, node, "bun");
-  return bun === "spawn" || bun === "spawnSync" ? bun : undefined;
+  return bun === "spawn" || bun === "spawnSync"
+    ? { api: bun, node: false }
+    : undefined;
 };
 
 const executable = /^git(?:\.exe)?$/iu;
@@ -133,6 +150,29 @@ const gitArgv = (source: Source, input: AstNode | undefined): boolean => {
   return executable.test(staticString(node) ?? "");
 };
 
+const optionsFor = (
+  source: Source,
+  first: AstNode | undefined,
+  second: AstNode | undefined,
+  third: AstNode | undefined,
+  exec: boolean
+): AstNode | undefined => {
+  if (isObjectExpression(first)) {
+    return first;
+  }
+  return exec || isObjectExpression(stableValue(source, second))
+    ? second
+    : third;
+};
+
+const usesShell = (source: Source, options: AstNode | undefined): boolean => {
+  const shell = stableValue(source, lastProperty(source, options, "shell"));
+  return (
+    (isLiteral(shell) && shell.value === true) ||
+    (staticString(shell) ?? "") !== ""
+  );
+};
+
 export interface GitCall {
   readonly env: AstNode | undefined;
 }
@@ -140,20 +180,17 @@ export const gitInvocation = (
   source: Source,
   call: CallExpressionNode
 ): GitCall | undefined => {
-  const api = launcher(source, call.callee);
-  if (api === undefined) {
+  const launch = launcher(source, call.callee);
+  if (!launch) {
     return undefined;
   }
   const [command, second, third] = call.arguments ?? [];
   const first = stableValue(source, command);
-  const shell = api === "exec" || api === "execSync";
+  const exec = launch.api === "exec" || launch.api === "execSync";
+  const options = optionsFor(source, first, second, third, exec);
+  const shell = exec || (launch.node && usesShell(source, options));
   if (!(shell ? isGitShellText(first) : gitArgv(source, first))) {
     return undefined;
   }
-  if (isObjectExpression(first)) {
-    return { env: lastProperty(source, first, "env") };
-  }
-  const options =
-    shell || isObjectExpression(stableValue(source, second)) ? second : third;
   return { env: lastProperty(source, options, "env") };
 };

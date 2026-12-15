@@ -1,5 +1,6 @@
 import {
   isCallExpression,
+  isFunctionLike,
   isIdentifier,
   isMemberExpression,
   staticString,
@@ -9,88 +10,176 @@ import type { Source } from "./bindings.ts";
 import { stableValue } from "./bindings.ts";
 import type { GitCall } from "./git-launcher.ts";
 import { apiMember, isGitShellText } from "./git-launcher.ts";
-import type { AstNode, TaggedTemplateNode } from "./types.ts";
+import type {
+  AstNode,
+  CallExpressionNode,
+  TaggedTemplateNode,
+} from "./types.ts";
 
-const chainMethods = new Set(["env", "cwd", "quiet", "nothrow", "throws"]);
+const setters = new Set(["env", "cwd", "quiet", "nothrow", "throws"]);
+const terminals = new Set([
+  "text",
+  "json",
+  "bytes",
+  "blob",
+  "arrayBuffer",
+  "lines",
+  "then",
+  "catch",
+  "finally",
+  "run",
+]);
 const methodName = (node: AstNode | undefined): string | undefined => {
   if (!isMemberExpression(node)) {
     return undefined;
   }
-  const name =
-    node.computed !== true && isIdentifier(node.property)
-      ? node.property.name
-      : staticString(node.property);
-  return name !== undefined && chainMethods.has(name) ? name : undefined;
+  return node.computed !== true && isIdentifier(node.property)
+    ? node.property.name
+    : staticString(node.property);
 };
 
-// Traverse the tag backwards. An explicit env() resets an earlier default,
-// so distinguish that reset from never seeing the method.
-const defaults = (source: Source, tag: AstNode): GitCall | undefined => {
-  let current = stableValue(source, tag);
-  let chosen: GitCall | undefined;
+const shellReceiver = (
+  source: Source,
+  input: AstNode | undefined
+): AstNode | "tag" | undefined => {
+  let node = stableValue(source, input);
   const seen = new Set<AstNode>();
-  while (isCallExpression(current)) {
-    const callee = unwrapExpr(current.callee);
-    const method = methodName(callee);
+  while (isCallExpression(node)) {
+    const callee = unwrapExpr(node.callee);
     if (
-      method === undefined ||
       !isMemberExpression(callee) ||
-      seen.has(current)
+      !setters.has(methodName(callee) ?? "") ||
+      seen.has(node)
     ) {
       return undefined;
     }
-    seen.add(current);
-    if (method === "env" && !chosen) {
-      chosen = { env: current.arguments?.[0] };
-    }
-    current = stableValue(source, callee.object);
+    seen.add(node);
+    node = stableValue(source, callee.object);
   }
-  if (apiMember(source, current, "bun") !== "$") {
-    return undefined;
+  if (node?.type === "TaggedTemplateExpression") {
+    return node;
   }
-  return chosen ?? { env: undefined };
+  return apiMember(source, node, "bun") === "$" ? "tag" : undefined;
 };
 
+interface Scope {
+  readonly owner: AstNode;
+  readonly arm: AstNode | undefined;
+}
+const conditional = new Set([
+  "IfStatement",
+  "ConditionalExpression",
+  "LogicalExpression",
+  "SwitchCase",
+  "WhileStatement",
+  "ForStatement",
+  "ForOfStatement",
+  "ForInStatement",
+  "CatchClause",
+]);
+const scopeOf = (node: AstNode): Scope => {
+  let owner = node;
+  let arm: AstNode | undefined;
+  while (owner.parent && !isFunctionLike(owner)) {
+    if (conditional.has(owner.parent.type)) {
+      arm ??= owner;
+    }
+    owner = owner.parent;
+  }
+  return { arm, owner };
+};
+interface Setting extends GitCall {
+  readonly scope: Scope;
+}
+
+// A setter in an optional branch cannot establish a safe environment outside
+// it. Ignore writes from a separate function whose execution is unknown.
+const effective = (
+  setting: Setting | undefined,
+  scope: Scope
+): AstNode | undefined =>
+  !setting?.scope.arm || setting.scope.arm === scope.arm
+    ? setting?.env
+    : undefined;
+
+// Bun's imported $ and Bun.$ share a mutable default. Each invocation snapshots
+// that default. Only setters on the returned command can then change it.
 export const gitShell = (
   source: Source,
-  node: TaggedTemplateNode
-): GitCall | undefined => {
-  if (!isGitShellText(node.quasi)) {
-    return undefined;
-  }
-  let effective = defaults(source, node.tag);
-  if (!effective) {
-    return undefined;
-  }
-  // The methods chained on the command run in source order. The last env
-  // wins even when a preceding call used a sanitized default.
-  let receiver: AstNode = node;
-  while (receiver.parent) {
-    const access = receiver.parent;
-    if (
-      access.type === "ChainExpression" ||
-      access.type === "TSAsExpression" ||
-      access.type === "TSNonNullExpression" ||
-      access.type === "ParenthesizedExpression"
-    ) {
-      receiver = access;
-      continue;
+  check: (node: AstNode, call: GitCall) => void
+) => {
+  const defaults = new WeakMap<AstNode, Setting>();
+  const commands = new Map<AstNode, Setting>();
+  const finish = (node: AstNode) => {
+    const command = commands.get(node);
+    if (command) {
+      check(node, command);
+      commands.delete(node);
     }
-    const call = access.parent;
-    const method = methodName(access);
-    if (
-      method === undefined ||
-      !isMemberExpression(access) ||
-      access.object !== receiver ||
-      !isCallExpression(call) ||
-      call.callee !== access
-    ) {
-      break;
-    }
-    if (method === "env") {
-      effective = { env: call.arguments?.[0] };
-    }
-    receiver = call;
-  }
-  return effective;
+  };
+  return {
+    "AwaitExpression:exit"(node: AstNode & { readonly argument: AstNode }) {
+      const command = shellReceiver(source, node.argument);
+      if (
+        command !== undefined &&
+        command !== "tag" &&
+        commands.get(command)?.scope.owner === scopeOf(node).owner
+      ) {
+        finish(command);
+      }
+    },
+    "CallExpression:exit"(node: CallExpressionNode) {
+      const callee = unwrapExpr(node.callee);
+      const method = methodName(callee);
+      if (
+        !isMemberExpression(callee) ||
+        method === undefined ||
+        (method !== "env" && !terminals.has(method))
+      ) {
+        return;
+      }
+      const receiver = shellReceiver(source, callee.object);
+      if (receiver === undefined) {
+        return;
+      }
+      const scope = scopeOf(node);
+      const setting = { env: node.arguments?.[0], scope };
+      if (receiver === "tag") {
+        if (method === "env") {
+          defaults.set(scope.owner, setting);
+        }
+        return;
+      }
+      const command = commands.get(receiver);
+      if (command?.scope.owner !== scope.owner) {
+        return;
+      }
+      if (method === "env") {
+        commands.set(receiver, {
+          env: effective(setting, command.scope),
+          scope: command.scope,
+        });
+      } else {
+        finish(receiver);
+      }
+    },
+    "Program:exit"() {
+      for (const [node, command] of commands) {
+        check(node, command);
+      }
+    },
+    "TaggedTemplateExpression:exit"(node: TaggedTemplateNode) {
+      if (
+        !isGitShellText(node.quasi) ||
+        shellReceiver(source, node.tag) !== "tag"
+      ) {
+        return;
+      }
+      const scope = scopeOf(node);
+      commands.set(node, {
+        env: effective(defaults.get(scope.owner), scope),
+        scope,
+      });
+    },
+  };
 };

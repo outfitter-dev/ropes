@@ -45,9 +45,7 @@ export const noUnsanitizedGitEnvRule: Rule = {
       CallExpression(node) {
         check(node, gitInvocation(context.sourceCode, node));
       },
-      TaggedTemplateExpression(node) {
-        check(node, gitShell(context.sourceCode, node));
-      },
+      ...gitShell(context.sourceCode, check),
     };
   },
   meta: {
