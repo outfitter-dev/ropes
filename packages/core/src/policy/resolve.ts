@@ -15,6 +15,7 @@ import { sharedFacts } from "./facts.ts";
 import { compileGlobs } from "./glob.ts";
 import type { Matcher } from "./glob.ts";
 import { localRules, packStates, rulesOn } from "./packs.ts";
+import { projectScope } from "./path-steps.ts";
 import { planPath } from "./plan-path.ts";
 import type { PathPlanInput, Scope } from "./plan-path.ts";
 import { readScope, rewriteScope } from "./rule-scope.ts";
@@ -135,47 +136,26 @@ export const resolvePlan = (given: ResolveInput): Plan => {
     input.descriptors.flatMap((descriptor) => descriptor.owns ?? [])
   );
   const paths = [...new Set(input.paths)].toSorted();
-  const projects = input.descriptors.filter(
-    (descriptor) => descriptor.project !== undefined
-  );
-  const defaultDescriptors =
-    projects.length === 0
-      ? input.descriptors
-      : input.descriptors.map(
-          ({ project: _project, ...descriptor }) => descriptor
-        );
+  const scopeFor = projectScope(input.descriptors);
   const planned = [
     ...paths.filter((path) => kept.has(path)),
     ...paths.filter((path) => !kept.has(path)),
   ].map((path) => {
     const generated = given.generated?.has(path) === true && !kept.has(path);
-    const member = projects.find(
-      ({ project }) => project?.inputs.has(path) === true
-    )?.project;
+    const hidden =
+      generated || (input.presentFiles?.has(path) === false && !kept.has(path));
+    const { descriptors, defaultDescriptors, member } = scopeFor(path, hidden);
     if (generated && member === undefined) {
       return generatedPath(path, packageOf(path, input.packages));
     }
-    // A compiler can see ignored files. That does not select them for a
-    // formatter, rule pack or any other unrelated adapter.
-    const onlyProject =
-      generated ||
-      (member !== undefined &&
-        input.presentFiles?.has(path) === false &&
-        !kept.has(path));
-    const descriptors =
-      projects.length === 0
-        ? input.descriptors
-        : input.descriptors.filter(({ project }) =>
-            project === undefined ? !onlyProject : project.inputs.has(path)
-          );
     return recordedFor(
       planPath(
         path,
         {
           ...input,
-          defaultDescriptors: onlyProject ? [] : defaultDescriptors,
+          defaultDescriptors,
           descriptors,
-          ...(onlyProject && member !== undefined
+          ...(hidden && member !== undefined
             ? { presentFiles: member.inputs }
             : {}),
         },

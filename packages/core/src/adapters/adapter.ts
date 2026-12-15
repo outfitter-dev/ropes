@@ -6,7 +6,7 @@ import type { RuleDefinitions } from "../contracts/rule-explanation.ts";
 import type { PackageTarget } from "../contracts/targets.ts";
 import type { CheckDescriptionResult } from "../contracts/trace.ts";
 import type { AdapterDescriptor } from "./descriptor.ts";
-import type { Settled } from "./found.ts";
+import type { ConfiguredProject, Settled } from "./found.ts";
 import type { Relocates } from "./relocation.ts";
 import type { ReplacedRulesOf, Replaces } from "./replaced.ts";
 
@@ -200,22 +200,7 @@ export interface Adapter {
    */
   readonly settled?: (root: string) => Promise<Settled>;
   /** An explicit project lists its own inputs before the resolver plans it. */
-  readonly project?: (config: RopesConfig) =>
-    | {
-        /** Known even if the current setup is broken. */
-        readonly prerequisites: readonly string[];
-        /** Additional local paths to copy before validating the repaired project. */
-        readonly preview: (
-          root: string,
-          present: readonly string[]
-        ) => Promise<Covered>;
-        readonly resolve: (
-          root: string,
-          present: readonly string[],
-          checkout: string
-        ) => Promise<Settled>;
-      }
-    | undefined;
+  readonly project?: (config: RopesConfig) => ConfiguredProject | undefined;
   /**
    * The files the tool itself would check from the root with no Ropes plan:
    * every file it finds, or only what it finds under `paths` when some are
