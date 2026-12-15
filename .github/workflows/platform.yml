@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    name: Full suite (${{ matrix.name }})
+    name: Tests (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     strategy:
@@ -22,6 +22,11 @@ jobs:
             runner: windows-2025
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # Keep the checked-in bytes of generated files and test fixtures on Windows.
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: "false"
         with:
           persist-credentials: false
       # mise.toml and mise.lock pin Bun and every external engine for both platforms.
@@ -29,4 +34,6 @@ jobs:
         with:
           version: 2026.11.10
       - run: bun install --frozen-lockfile
-      - run: bun run check
+      # The Linux gate checks the repository itself, including Lychee, which
+      # has no Windows adapter. Exercise the entire default test suite here.
+      - run: bun run test
