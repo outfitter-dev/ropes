@@ -113,18 +113,6 @@ export const staticString = (
   return undefined;
 };
 
-/** Returns the terminal identifier name of a call callee (`spawn` or `Bun.spawn`). */
-export const calleeName = (node: CallExpressionNode): string | undefined => {
-  const callee = unwrapExpr(node.callee);
-  if (isIdentifier(callee)) {
-    return callee.name;
-  }
-  if (isMemberExpression(callee) && callee.computed !== true) {
-    return isIdentifier(callee.property) ? callee.property.name : undefined;
-  }
-  return undefined;
-};
-
 /** Returns the static property name of an object Property key. */
 export const propertyName = (prop: PropertyNode): string | undefined => {
   if (prop.computed !== true && isIdentifier(prop.key)) {
