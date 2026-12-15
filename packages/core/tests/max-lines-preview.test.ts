@@ -196,7 +196,12 @@ test("a count-only change needs the same number of setup passes as a stable reco
   }
 });
 
-for (const state of ["current", "stale"]) {
+for (const state of [
+  "current",
+  "stale",
+  "stale with imports",
+  "stale with a link",
+]) {
   test(`${state} setup can load an ignored local plugin while previewing a lower limit`, async () => {
     const root = await maxLinesRepo({
       ceilings: { [file]: 800 },
@@ -207,22 +212,39 @@ for (const state of ["current", "stale"]) {
       const authored = await Bun.file(config).text();
       await Bun.write(
         path.join(root, ".gitignore"),
-        "node_modules/\nlocal-lint/\n"
+        "node_modules/\nlocal-lint/\nalias.mjs\n"
       );
-      await Bun.write(
-        path.join(root, "local-lint/rules.mjs"),
-        'export default { meta: { name: "local" }, rules: {} };\n'
-      );
+      const plugin = path.join(root, "local-lint/rules.mjs");
+      const linked = state === "stale with a link";
+      if (linked || state === "stale with imports") {
+        await Bun.write(
+          path.join(root, "local-lint/parts/rule.mjs"),
+          "export default {};\n"
+        );
+        await Bun.write(
+          plugin,
+          'import rules from "./parts/rule.mjs";\nexport default { meta: { name: "local" }, rules };\n'
+        );
+      } else {
+        await Bun.write(
+          plugin,
+          'export default { meta: { name: "local" }, rules: {} };\n'
+        );
+      }
+      if (linked) {
+        await symlink("local-lint/rules.mjs", path.join(root, "alias.mjs"));
+      }
+      const entry = linked ? "./alias.mjs" : "./local-lint/rules.mjs";
       await Bun.write(
         config,
         authored.replace(
           "extends: [preset]",
-          'extends: [preset], jsPlugins: ["./local-lint/rules.mjs"]'
+          `extends: [preset], jsPlugins: ["${entry}"]`
         )
       );
       await repair(root, false);
       await Bun.write(path.join(root, file), linesOf(700));
-      if (state === "stale") {
+      if (state !== "current") {
         await Bun.write(path.join(root, generated), "// stale\n");
       }
       const before = await snapshot(root);

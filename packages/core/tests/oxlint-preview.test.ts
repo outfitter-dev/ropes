@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { previewInputs } from "../src/adapters/oxlint/preview.ts";
 
-test("preview discovers only direct files named by static local plugin settings", async () => {
+test("preview follows literal local imports without executing plugin code", async () => {
   const parent = await realpath(
     await mkdtemp(path.join(tmpdir(), "ropes-plugins-"))
   );
@@ -25,6 +25,40 @@ test("preview discovers only direct files named by static local plugin settings"
       await Bun.write(path.join(root, file), "export default {};\n");
     }
     await symlink(path.join(root, "lint"), path.join(root, "alias"), "dir");
+    await symlink("../../external.mjs", path.join(root, "lint/outside.mjs"));
+    await symlink("../.git/ignored.mjs", path.join(root, "lint/metadata.mjs"));
+    await symlink(
+      "../node_modules/pkg/index.mjs",
+      path.join(root, "lint/install.mjs")
+    );
+    await symlink("unrelated.mjs", path.join(root, "lint/link.mjs"));
+    const helper = path.join("lint", "lib", "rule.mjs");
+    const shared = path.join("lint", "shared.cjs");
+    await Bun.write(
+      path.join(root, first),
+      'throw new Error("do not evaluate"); import "./lib/rule.mjs";'
+    );
+    await Bun.write(
+      path.join(root, helper),
+      [
+        'export { default } from "../shared.cjs";',
+        'import "../../../external.mjs";',
+        'import "../../.git/ignored.mjs";',
+        'import "../../node_modules/pkg/index.mjs";',
+        'import "../../alias/unrelated.mjs";',
+        'import "../outside.mjs";',
+        'import "../metadata.mjs";',
+        'import "../install.mjs";',
+        'import path from "node:path";',
+        'import("./" + path.basename("link.mjs"));',
+      ].join("\n")
+    );
+    await Bun.write(
+      path.join(root, shared),
+      'require("./first.mjs"); require("./values.json");'
+    );
+    const values = path.join("lint", "values.json");
+    await Bun.write(path.join(root, values), "{}");
     const text = `import preset from "./.ropes/generated/oxlint.ts";
 export default {
   ...preset,
@@ -42,6 +76,9 @@ export default {
     expect(await previewInputs(input)).toEqual([
       { path: first, source: path.join(root, first) },
       { path: second, source: path.join(root, second) },
+      { path: helper, source: path.join(root, helper) },
+      { path: shared, source: path.join(root, shared) },
+      { path: values, source: path.join(root, values) },
     ]);
 
     // A config may contain arbitrary code. Discovery never imports it.

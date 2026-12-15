@@ -64,6 +64,8 @@ export interface FileOutcome extends StepOutcome {
 export interface PreviewInput {
   /** Preserve directory existence without replacing copied repository files. */
   readonly directory?: true;
+  /** Preserve a relative file link to another input inside the copy. */
+  readonly link?: true;
   readonly path: string;
   readonly source: string;
 }
