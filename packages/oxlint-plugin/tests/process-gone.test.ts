@@ -229,7 +229,10 @@ withOxlint(
       "factory.ts": `${defs}const make=n=>n?unsafe:safe;expect(make(true)).toThrow();`,
       "inline.ts": `${defs}expect(true?()=>process.kill(pid,0):safe).toThrow();`,
       "logical.ts": `${defs}const probe=true&&unsafe;expect(probe).toThrow();`,
+      "nested-logic.ts": `${defs}expect((false||true)&&unsafe).toThrow();`,
+      "nested.ts": `${defs}expect((true?true:false)?unsafe:safe).toThrow();`,
       "nullish.ts": `${defs}expect(null??unsafe).toThrowError();`,
+      "repeated.ts": `${defs}const ok=false||true;expect((ok&&ok)?unsafe:safe).toThrow();`,
     };
     const result = await lintFiles(config, {
       ...invalid,
@@ -237,6 +240,8 @@ withOxlint(
       "deferred.ts": `${defs}expect(()=>(true?unsafe:safe)).toThrow();`,
       "inactive.ts": `${defs}expect(false?unsafe:safe).toThrow();`,
       "logical-safe.ts": `${defs}expect(false&&unsafe).toThrow();`,
+      "nested-cycle.ts": `${defs}const x=y?true:false,y=x;expect(x?unsafe:safe).toThrow();`,
+      "nested-safe.ts": `${defs}expect(()=>{if((false||false)&&true)unsafe();}).toThrow();`,
       "unknown.ts": `${defs}expect(choose?unsafe:safe).toThrow();`,
     });
     expect(result.exitCode).toBe(1);

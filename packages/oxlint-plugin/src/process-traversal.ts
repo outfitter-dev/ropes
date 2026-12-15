@@ -1,6 +1,11 @@
-import { isLiteral, isFunctionLike, isCallExpression } from "./ast-helpers.ts";
+import { isFunctionLike, isCallExpression } from "./ast-helpers.ts";
 import type { CallSite } from "./process-callbacks.ts";
-import { bindCall, isBlock, isNode, valueAt } from "./process-callbacks.ts";
+import { bindCall, isBlock, isNode } from "./process-callbacks.ts";
+import {
+  conditionalChildren,
+  knownCondition,
+  selectedValue,
+} from "./process-conditions.ts";
 import type { AstNode, FunctionLikeNode } from "./types.ts";
 
 const childrenOf = (node: AstNode): AstNode[] => {
@@ -20,59 +25,6 @@ const childrenOf = (node: AstNode): AstNode[] => {
     }
   }
   return children;
-};
-
-const shortCircuits = (operator: unknown, value: unknown): boolean => {
-  const truthy = Boolean(value);
-  if (operator === "&&") {
-    return !truthy;
-  }
-  if (operator === "||") {
-    return truthy;
-  }
-  return value !== undefined && value !== null;
-};
-
-const knownCondition = (site: CallSite, node: AstNode): boolean | undefined => {
-  const value = valueAt(site, node);
-  return value === null || isLiteral(value) ? Boolean(value?.value) : undefined;
-};
-
-const conditionalChildren = (
-  site: CallSite,
-  node: AstNode
-): AstNode[] | undefined => {
-  if (
-    (node.type === "IfStatement" || node.type === "ConditionalExpression") &&
-    "test" in node &&
-    isNode(node.test) &&
-    "consequent" in node &&
-    "alternate" in node
-  ) {
-    const truthy = knownCondition(site, node.test);
-    if (truthy !== undefined) {
-      const branch = truthy ? node.consequent : node.alternate;
-      return isNode(branch) ? [node.test, branch] : [node.test];
-    }
-  }
-  if (
-    node.type === "LogicalExpression" &&
-    "left" in node &&
-    isNode(node.left) &&
-    "operator" in node
-  ) {
-    const left = valueAt(site, node.left);
-    if (
-      (left === null || isLiteral(left)) &&
-      "right" in node &&
-      isNode(node.right)
-    ) {
-      return shortCircuits(node.operator, left?.value)
-        ? [node.left]
-        : [node.left, node.right];
-    }
-  }
-  return undefined;
 };
 
 const terminators = new Set([
@@ -138,28 +90,6 @@ export const callHistory = () => {
   };
 };
 
-// The last evaluated operand supplies the value of a conditional or logical
-// expression. Unknown choices provide no evidence of a particular callback.
-const selectedCallback = (
-  site: CallSite,
-  input: AstNode | undefined
-): AstNode | null | undefined => {
-  let value = valueAt(site, input);
-  const seen = new Set<AstNode>();
-  while (
-    value?.type === "ConditionalExpression" ||
-    value?.type === "LogicalExpression"
-  ) {
-    if (seen.has(value)) {
-      return undefined;
-    }
-    seen.add(value);
-    const evaluated = conditionalChildren(site, value);
-    value = valueAt(site, evaluated?.at(-1));
-  }
-  return value;
-};
-
 // A straight-line factory may name its returned callback before returning it.
 // Leave factories with conditional exits or arbitrary statements unresolved.
 const returnedValue = (body: AstNode | undefined): AstNode | undefined => {
@@ -188,21 +118,21 @@ export const invokedFunction = (
   site: CallSite,
   input: AstNode | undefined
 ): { fn: FunctionLikeNode; site: CallSite } | undefined => {
-  const callee = selectedCallback(site, input);
+  const callee = selectedValue(site, input);
   if (isFunctionLike(callee)) {
     return { fn: callee, site };
   }
   // A direct factory call can return a callback. Only enter that callback
   // if this result is itself called or passed to a throw assertion.
   if (isCallExpression(callee)) {
-    const factory = selectedCallback(site, callee.callee);
+    const factory = selectedValue(site, callee.callee);
     if (
       isFunctionLike(factory) &&
       factory.async !== true &&
       factory.generator !== true
     ) {
       const { local } = bindCall(site, factory, callee.arguments ?? []);
-      const result = selectedCallback(local, returnedValue(factory.body));
+      const result = selectedValue(local, returnedValue(factory.body));
       if (isFunctionLike(result)) {
         return { fn: result, site: local };
       }
