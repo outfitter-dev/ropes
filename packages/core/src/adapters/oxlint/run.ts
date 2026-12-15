@@ -2,6 +2,7 @@ import path from "node:path";
 
 import type { FileOutcome, StepInput } from "../adapter.ts";
 import { allIncomplete, inChunks } from "../batch.ts";
+import type { Exit } from "../exec.ts";
 import { exec } from "../exec.ts";
 import { whichLocal } from "../local.ts";
 import { parseOutput } from "./output.ts";
@@ -23,25 +24,14 @@ const byLine = (findings: FileOutcome["findings"]): FileOutcome["findings"] =>
   findings.toSorted((a, b) => a.range.start.line - b.range.start.line);
 
 /**
- * One start on some files that exist. The linter exits 0 when the run
- * passes and 1 when it does not: on an error, or on a warning where the
- * repository's config makes warnings fail. It counts the files it linted, and a count
- * that differs from the number handed in means it left one out without
- * saying which, so none of them can count as passed.
+ * Oxlint can exit 1 on errors or on warnings that fail the project's gate.
+ * A file count mismatch leaves every path in this batch unproven. The
+ * batch runner can then check the files individually to isolate omissions.
  */
-const start = async (
-  command: string,
+export const outcomesFromExit = (
   input: StepInput,
-  flags: readonly string[]
-): Promise<FileOutcome[]> => {
-  const binary = locate(command, input.root);
-  if (binary === null) {
-    return allIncomplete(input, `${command} could not be found to run`);
-  }
-  const { exitCode, stderr, stdout } = await exec(
-    [binary, "--format", "json", ...flags, "--", ...input.paths],
-    input.root
-  );
+  { exitCode, stderr, stdout }: Exit
+): FileOutcome[] => {
   if (exitCode !== 0 && exitCode !== 1) {
     const detail = firstLine(stderr) || "no message";
     return allIncomplete(input, `${ID} exited ${exitCode}: ${detail}`);
@@ -74,6 +64,22 @@ const start = async (
       status: findings.length > 0 ? "findings" : "passed",
     };
   });
+};
+
+const start = async (
+  command: string,
+  input: StepInput,
+  flags: readonly string[]
+): Promise<FileOutcome[]> => {
+  const binary = locate(command, input.root);
+  if (binary === null) {
+    return allIncomplete(input, `${command} could not be found to run`);
+  }
+  const exit = await exec(
+    [binary, "--format", "json", ...flags, "--", ...input.paths],
+    input.root
+  );
+  return outcomesFromExit(input, exit);
 };
 
 /**
