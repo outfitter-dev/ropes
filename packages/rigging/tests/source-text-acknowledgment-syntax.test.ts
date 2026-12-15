@@ -14,6 +14,20 @@ const source = (content: string): SourceFile => ({
   path: acknowledgment.path,
 });
 
+test("direct custom matchers stay distinct from member predicates", () => {
+  const review = reviewSourceTextAcknowledgment(
+    source(""),
+    source(
+      "expect(value).includes(needle); expect(value).not.matchAll(pattern);"
+    ),
+    acknowledgment
+  );
+  expect(review.added.map((item) => item.matcher)).toEqual([
+    "other-expect",
+    "other-expect",
+  ]);
+});
+
 const templateAssertion = (gap: string): string =>
   `expect(value).toContain(\`a \${name}${gap}b\`);`;
 

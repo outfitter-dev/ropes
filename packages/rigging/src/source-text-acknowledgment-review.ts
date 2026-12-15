@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 
 import ts from "typescript-parser";
 
-import type { ConsumerMatcher } from "./audit-source-text-syntax.ts";
-import { matcherKind } from "./audit-source-text-syntax.ts";
+import type { ExpectMatcher } from "./audit-source-text-syntax.ts";
+import { expectMatcherKind } from "./audit-source-text-syntax.ts";
 import type { AuditLocation } from "./audit-source-text.ts";
 import { parseSource } from "./javascript-ast.ts";
 import type { SourceFile } from "./types.ts";
@@ -22,7 +22,7 @@ export type SourceTextAcknowledgmentUnknown =
   | "reviewed-source-missing"
   | "rule-unsupported";
 
-export type SourceTextAssertionCategory = ConsumerMatcher | "other-expect";
+export type SourceTextAssertionCategory = ExpectMatcher | "other-expect";
 
 export interface SourceTextAssertionDelta {
   readonly location: AuditLocation;
@@ -87,37 +87,12 @@ const location = (
   return { column: point.character + 1, line: point.line + 1, path: file.path };
 };
 
-const rootedInExpectCall = (node: ts.Expression): boolean => {
-  if (
-    ts.isCallExpression(node) &&
-    ts.isIdentifier(node.expression) &&
-    node.expression.text === "expect"
-  ) {
-    return true;
-  }
-  return ts.isPropertyAccessExpression(node)
-    ? rootedInExpectCall(node.expression)
-    : false;
-};
-
-const assertionCategory = (
-  call: ts.CallExpression
-): SourceTextAssertionCategory | undefined => {
-  if (
-    !ts.isPropertyAccessExpression(call.expression) ||
-    !rootedInExpectCall(call.expression.expression)
-  ) {
-    return undefined;
-  }
-  return matcherKind(call) ?? "other-expect";
-};
-
 const assertions = (file: SourceFile): readonly AssertionRecord[] => {
   const source = parseSource(file);
   const found: AssertionRecord[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node)) {
-      const matcher = assertionCategory(node);
+      const matcher = expectMatcherKind(node);
       if (matcher !== undefined) {
         found.push({
           fingerprint: fingerprint(source, node),
