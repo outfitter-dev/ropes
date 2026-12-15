@@ -155,12 +155,10 @@ test("reports changed literals and obligations as replacement deltas", () => {
   expect(review.added.map(({ matcher }) => matcher)).toEqual([
     "to-contain",
     "to-equal",
-    "includes",
   ]);
   expect(review.removed.map(({ matcher }) => matcher)).toEqual([
     "to-contain",
     "to-be",
-    "includes",
   ]);
 });
 

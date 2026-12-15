@@ -62,3 +62,105 @@ test("ignores comments while retaining syntax around them", () => {
     unknown: null,
   });
 });
+
+test("preserves AST boundaries when a newline changes return semantics", () => {
+  const reviewed = source(
+    "expect(() => { return source; }).toMatchSnapshot();"
+  );
+  const current = source(
+    "expect(() => { return\nsource; }).toMatchSnapshot();"
+  );
+  const review = reviewSourceTextAcknowledgment(
+    reviewed,
+    current,
+    acknowledgment
+  );
+
+  expect(review.added.map(({ matcher }) => matcher)).toEqual([
+    "to-match-snapshot",
+  ]);
+  expect(review.removed.map(({ matcher }) => matcher)).toEqual([
+    "to-match-snapshot",
+  ]);
+});
+
+test("ignores setup predicates but retains nested predicate changes once", () => {
+  const reviewed = source(
+    [
+      'const included = path.includes("old");',
+      "const matches = [...path.matchAll(/old/g)];",
+      "const tested = /old/.test(path);",
+      'expect(path.includes("nested-old")).toBe(true);',
+    ].join("\n")
+  );
+  const setupOnly = source(
+    [
+      'const included = path.includes("new");',
+      "const matches = [...path.matchAll(/new/g)];",
+      "const tested = /new/.test(path);",
+      'expect(path.includes("nested-old")).toBe(true);',
+    ].join("\n")
+  );
+  const nestedChanged = source(
+    [
+      'const included = path.includes("new");',
+      "const matches = [...path.matchAll(/new/g)];",
+      "const tested = /new/.test(path);",
+      'expect(path.includes("nested-new")).toBe(true);',
+    ].join("\n")
+  );
+
+  expect(
+    reviewSourceTextAcknowledgment(reviewed, setupOnly, acknowledgment)
+  ).toMatchObject({ added: [], removed: [], status: "unchanged" });
+  const changed = reviewSourceTextAcknowledgment(
+    reviewed,
+    nestedChanged,
+    acknowledgment
+  );
+  expect(changed.added.map(({ matcher }) => matcher)).toEqual(["to-be"]);
+  expect(changed.removed.map(({ matcher }) => matcher)).toEqual(["to-be"]);
+});
+
+test("preserves meaningful leading whitespace in JSX text", () => {
+  const jsxAcknowledgment = {
+    ...acknowledgment,
+    path: "tests/tokens.test.tsx",
+  };
+  const reviewed = {
+    content: "expect(<span>text</span>).toMatchSnapshot();",
+    path: jsxAcknowledgment.path,
+  };
+  const current = {
+    content: "expect(<span> text</span>).toMatchSnapshot();",
+    path: jsxAcknowledgment.path,
+  };
+  const review = reviewSourceTextAcknowledgment(
+    reviewed,
+    current,
+    jsxAcknowledgment
+  );
+
+  expect(review.added.map(({ matcher }) => matcher)).toEqual([
+    "to-match-snapshot",
+  ]);
+  expect(review.removed.map(({ matcher }) => matcher)).toEqual([
+    "to-match-snapshot",
+  ]);
+});
+
+test("ignores JSDoc attached to an arrow callback inside expect", () => {
+  const reviewed = source("expect(() => source).toMatchSnapshot();");
+  const current = source(
+    "expect(/** Explain the fixture. */ () => source).toMatchSnapshot();"
+  );
+
+  expect(
+    reviewSourceTextAcknowledgment(reviewed, current, acknowledgment)
+  ).toMatchObject({
+    added: [],
+    removed: [],
+    status: "unchanged",
+    unknown: null,
+  });
+});

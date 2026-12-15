@@ -41,6 +41,13 @@ interface AssertionRecord extends SourceTextAssertionDelta {
   readonly fingerprint: string;
 }
 
+const leafValue = (node: ts.Node, source: ts.SourceFile): string => {
+  if (ts.isStringLiteral(node)) {
+    return node.text;
+  }
+  return ts.isJsxText(node) ? node.getFullText(source) : node.getText(source);
+};
+
 const fingerprint = (
   source: ts.SourceFile,
   call: ts.CallExpression
@@ -51,15 +58,21 @@ const fingerprint = (
     hash.update(value);
   };
   const visit = (node: ts.Node): void => {
+    if (ts.isJSDoc(node)) {
+      return;
+    }
+    field("enter");
+    field(String(node.kind));
     const children = node.getChildren(source);
     if (children.length > 0) {
       for (const child of children) {
         visit(child);
       }
-      return;
+    } else {
+      field(leafValue(node, source));
     }
+    field("exit");
     field(String(node.kind));
-    field(ts.isStringLiteral(node) ? node.text : node.getText(source));
   };
   visit(call);
   return hash.digest("hex");
@@ -90,14 +103,13 @@ const rootedInExpectCall = (node: ts.Expression): boolean => {
 const assertionCategory = (
   call: ts.CallExpression
 ): SourceTextAssertionCategory | undefined => {
-  const known = matcherKind(call);
-  if (known !== undefined) {
-    return known;
+  if (
+    !ts.isPropertyAccessExpression(call.expression) ||
+    !rootedInExpectCall(call.expression.expression)
+  ) {
+    return undefined;
   }
-  return ts.isPropertyAccessExpression(call.expression) &&
-    rootedInExpectCall(call.expression.expression)
-    ? "other-expect"
-    : undefined;
+  return matcherKind(call) ?? "other-expect";
 };
 
 const assertions = (file: SourceFile): readonly AssertionRecord[] => {
