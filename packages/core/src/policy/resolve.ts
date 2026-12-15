@@ -5,6 +5,7 @@ import type {
   Evaluation,
   MaxLinesPolicy,
   Plan,
+  PlanBatch,
   PlannedPath,
   Selection,
 } from "../contracts/plan.ts";
@@ -39,6 +40,16 @@ export interface ResolveInput extends PathPlanInput {
    */
   readonly present?: readonly string[];
 }
+
+/** Use the same active preset when projecting limits and checking whether they can fall. */
+export const activeMaxLinesOwner = (
+  descriptors: PathPlanInput["descriptors"],
+  batches: readonly PlanBatch[]
+) =>
+  descriptors.find(
+    ({ id, maxLines }) =>
+      maxLines !== undefined && batches.some((batch) => batch.adapter === id)
+  );
 
 /** A generated file: left out, with the mark that says so as the reason. */
 const generatedPath = (path: string, inPackage: string): PlannedPath => ({
@@ -150,12 +161,7 @@ export const resolvePlan = (given: ResolveInput): Plan => {
   );
   const facts = sharedFacts(input.config, input.descriptors, batches, planned);
   const local = localRules(input.config, input.descriptors);
-  const activeBatchAdapters = new Set(batches.map((batch) => batch.adapter));
-  const maxLinesOwner = input.descriptors.find(
-    (descriptor) =>
-      descriptor.maxLines !== undefined &&
-      activeBatchAdapters.has(descriptor.id)
-  );
+  const maxLinesOwner = activeMaxLinesOwner(input.descriptors, batches);
   const maxLines: MaxLinesPolicy | undefined =
     maxLinesOwner?.maxLines === undefined
       ? undefined
