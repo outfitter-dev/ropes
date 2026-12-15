@@ -120,6 +120,54 @@ withOxlint(
 );
 
 withOxlint(
+  "assertions follow reachable branches and lexical call arguments",
+  async () => {
+    const relay =
+      "const relay=(fn,arg)=>fn(arg), invoke=cb=>cb(), ignore=()=>{}, safe=()=>{}, probe=()=>process.kill(pid,0);";
+    const invalid = {
+      "common-alias.cjs":
+        "const {expect:check} = require('@jest/globals'); check(() => process.kill(pid, 0)).toThrow();",
+      "common.cjs":
+        "const process = require('node:process'); expect(() => process.kill(pid, 0)).toThrow();",
+      "forward.ts":
+        "const probe = (signal=0) => process.kill(pid,signal); const run = signal => probe(signal); expect(run).toThrow();",
+      "identity.ts":
+        "const wrap=cb=>cb; expect(wrap(()=>process.kill(pid,0))).toThrow();",
+      "pair.ts": `${relay}expect(()=>{relay(invoke,probe); relay(ignore,probe); relay(invoke,safe);}).toThrow();`,
+      "reverse.ts": `${relay}expect(()=>{relay(invoke,safe); relay(ignore,probe); relay(invoke,probe);}).toThrow();`,
+      "sibling.ts":
+        "const run=signal=>{const probe=()=>process.kill(pid,signal); const check=()=>probe(); check();}; expect(()=>run(0)).toThrow();",
+      "signal.ts":
+        "const make = signal => () => process.kill(pid, signal); expect(make(0)).toThrow();",
+      "truthy.ts":
+        "const run=enabled=>enabled && process.kill(pid,0); expect(()=>run(true)).toThrow();",
+    };
+    const result = await lintFiles(config, {
+      ...invalid,
+      "branch.ts":
+        "const probe=()=>process.kill(pid,0); const check=enabled=>enabled?probe():fail(); expect(()=>check(false)).toThrow();",
+      "foreign.cjs":
+        "const {expect}=require('./mock'); expect(()=>process.kill(pid,0)).toThrow();",
+      "forward-safe.ts":
+        "const probe=(n=0)=>process.kill(pid,n); const run=n=>probe(n); expect(()=>run(input)).toThrow();",
+      "if.ts":
+        "const run=enabled=>{if(enabled)process.kill(pid,0); else fail();}; expect(()=>run(false)).toThrow();",
+      "logical.ts":
+        "const run=enabled=>enabled && process.kill(pid,0); expect(()=>run(false)).toThrow();",
+      "require.cjs":
+        "function test(require){const process=require('process'); expect(()=>process.kill(pid,0)).toThrow();}",
+      "safe-pair.ts": `${relay}expect(()=>{relay(invoke,safe); relay(ignore,probe);}).toThrow();`,
+      "sibling-safe.ts":
+        "const run=signal=>{const probe=()=>process.kill(pid,signal); const check=signal=>probe(); check(0);}; expect(()=>run(1)).toThrow();",
+    });
+    expect(result.exitCode).toBe(1);
+    expect(
+      result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
+    ).toEqual(Object.keys(invalid).toSorted());
+  }
+);
+
+withOxlint(
   "recursive argument swaps do not enumerate permutations",
   async () => {
     const params = Array.from({ length: 12 }, (_, i) => `p${i}`);

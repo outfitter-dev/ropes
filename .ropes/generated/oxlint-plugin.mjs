@@ -704,6 +704,54 @@ const bindingOf = (source, node) => {
   return;
 };
 
+// packages/oxlint-plugin/src/module-reference.ts
+const requiredModule = (source, input) => {
+  const node = unwrapExpr(input);
+  if (!isCallExpression(node) || !isIdentifier(node.callee) || node.callee.name !== "require" || bindingOf(source, node.callee)?.defs[0] !== undefined) {
+    return;
+  }
+  return staticString2(node.arguments?.[0]);
+};
+const isObjectPattern = (node) => node?.type === "ObjectPattern";
+const selectedMember = (pattern, name) => {
+  if (!isObjectPattern(pattern)) {
+    return;
+  }
+  for (const prop of pattern.properties ?? []) {
+    if (isProperty(prop) && isIdentifier(prop.value) && prop.value.name === name) {
+      return propertyName(prop);
+    }
+  }
+  return;
+};
+const moduleReference = (source, node) => {
+  if (!isIdentifier(node)) {
+    const mod = requiredModule(source, node);
+    return mod === undefined ? undefined : { module: mod };
+  }
+  const binding = bindingOf(source, node);
+  const def = binding?.defs[0];
+  if (def?.type === "ImportBinding" && "source" in def.parent) {
+    const mod = staticString2(def.parent.source);
+    if (mod === undefined) {
+      return;
+    }
+    if (def.node.type === "ImportDefaultSpecifier") {
+      return { member: "default", module: mod };
+    }
+    if ("imported" in def.node && def.node.imported !== undefined) {
+      return { member: def.node.imported.name, module: mod };
+    }
+    return { module: mod };
+  }
+  if (def?.type !== "Variable" || binding?.defs.length !== 1 || binding.references.some((r) => r.isWrite() && r.init !== true)) {
+    return;
+  }
+  const mod = requiredModule(source, def.node.init);
+  const member = selectedMember(def.node.id, node.name);
+  return mod === undefined || member === undefined ? undefined : { member, module: mod };
+};
+
 // packages/oxlint-plugin/src/process-callbacks.ts
 const isNode = (value) => typeof value === "object" && value !== null && ("type" in value) && typeof value.type === "string";
 const valueAt = (site, input) => {
@@ -732,8 +780,11 @@ const valueAt = (site, input) => {
     if (definition?.type === "FunctionName") {
       return definition.node;
     }
-    if (definition?.type !== "Variable" || !isIdentifier(definition.node.id)) {
+    if (definition?.type !== "Variable") {
       return;
+    }
+    if (!isIdentifier(definition.node.id)) {
+      return node;
     }
     node = unwrapExpr(definition.node.init);
   }
@@ -748,32 +799,38 @@ const testModules = new Set([
 ]);
 const isRuntimeName = (site, input, name) => {
   const node = valueAt(site, input);
-  if (!isIdentifier(node)) {
+  if (!node) {
     return false;
   }
-  const def = bindingOf(site.source, node)?.defs[0];
-  if (!def) {
+  if (isIdentifier(node) && bindingOf(site.source, node)?.defs[0] === undefined) {
     return node.name === name;
   }
-  if (def.type !== "ImportBinding" || !("source" in def.parent)) {
+  const ref = moduleReference(site.source, node);
+  if (!ref) {
     return false;
   }
-  const mod = staticString2(def.parent.source);
-  const imported = "imported" in def.node ? def.node.imported?.name : undefined;
   if (name === "process") {
-    return (mod === "node:process" || mod === "process") && (imported === undefined || imported === "default");
+    return (ref.module === "node:process" || ref.module === "process") && (ref.member === undefined || ref.member === "default");
   }
-  return mod !== undefined && testModules.has(mod) && (imported === "expect" || mod === "expect" && def.node.type === "ImportDefaultSpecifier");
+  return testModules.has(ref.module) && (ref.member === "expect" || ref.module === "expect" && (ref.member === "default" || ref.member === undefined));
 };
 const isUndefined = (site, input) => {
   const value = valueAt(site, input);
-  return isIdentifier(value) && value.name === "undefined" && bindingOf(site.source, value)?.defs[0] === undefined || value?.type === "UnaryExpression" && "operator" in value && value.operator === "void";
+  return value === null || isIdentifier(value) && value.name === "undefined" && bindingOf(site.source, value)?.defs[0] === undefined || value?.type === "UnaryExpression" && "operator" in value && value.operator === "void";
+};
+const capturedParameters = (site, fn) => {
+  const parameters = new Map;
+  for (const [binding, value] of site.parameters) {
+    const [def] = binding.defs;
+    if (def?.type === "Parameter" && def.node.range[0] < fn.range[0] && def.node.range[1] >= fn.range[1]) {
+      parameters.set(binding, value);
+    }
+  }
+  return parameters;
 };
 const bindCall = (site, fn, args) => {
-  const outer = site.owner;
-  const nested = outer !== undefined && fn.range[0] > outer.range[0] && fn.range[1] <= outer.range[1];
-  const parameters = new Map(nested ? site.parameters : []);
-  const local = { owner: fn, parameters, source: site.source };
+  const parameters = capturedParameters(site, fn);
+  const local = { parameters, source: site.source };
   const defaults = [];
   for (const [index, param] of (fn.params ?? []).entries()) {
     const arg = args[index];
@@ -791,8 +848,8 @@ const bindCall = (site, fn, args) => {
     }
     if (isIdentifier(name)) {
       const binding = bindingOf(site.source, name);
-      const value = valueAt(supplied === arg ? site : local, supplied);
-      if (binding && value) {
+      const value = supplied === undefined ? null : valueAt(supplied === arg ? site : local, supplied);
+      if (binding && value !== undefined) {
         parameters.set(binding, value);
       }
     }
@@ -817,23 +874,7 @@ const invokedFunction = (site, input) => {
   return;
 };
 
-// packages/oxlint-plugin/src/no-one-shot-process-gone.ts
-const isProcessKillZero = (site, call) => {
-  const callee = unwrapExpr(call.callee);
-  if (!isMemberExpression(callee) || callee.computed === true || !isIdentifier(callee.property) || callee.property.name !== "kill") {
-    return false;
-  }
-  const signal = valueAt(site, call.arguments?.[1]);
-  return isLiteral2(signal) && signal.value === 0 && isRuntimeName(site, callee.object, "process");
-};
-const expectedCallback = (site, call) => {
-  const callee = unwrapExpr(call.callee);
-  if (!isMemberExpression(callee) || callee.computed === true || !isIdentifier(callee.property) || callee.property.name !== "toThrow" && callee.property.name !== "toThrowError") {
-    return;
-  }
-  const receiver = unwrapExpr(callee.object);
-  return isCallExpression(receiver) && isRuntimeName(site, receiver.callee, "expect") ? receiver.arguments?.[0] : undefined;
-};
+// packages/oxlint-plugin/src/process-traversal.ts
 const childrenOf = (node) => {
   const children = [];
   for (const [key, value] of Object.entries(node)) {
@@ -852,24 +893,91 @@ const childrenOf = (node) => {
   }
   return children;
 };
+const shortCircuits = (operator, value) => {
+  const truthy = Boolean(value);
+  if (operator === "&&") {
+    return !truthy;
+  }
+  if (operator === "||") {
+    return truthy;
+  }
+  return value !== undefined && value !== null;
+};
+const evaluatedChildren = (site, node) => {
+  if ((node.type === "IfStatement" || node.type === "ConditionalExpression") && "test" in node && isNode(node.test) && "consequent" in node && "alternate" in node) {
+    const test = valueAt(site, node.test);
+    if (test === null || isLiteral2(test)) {
+      const truthy = Boolean(test?.value);
+      const branch = truthy ? node.consequent : node.alternate;
+      return isNode(branch) ? [node.test, branch] : [node.test];
+    }
+  }
+  if (node.type === "LogicalExpression" && "left" in node && isNode(node.left) && "operator" in node) {
+    const left = valueAt(site, node.left);
+    if ((left === null || isLiteral2(left)) && shortCircuits(node.operator, left?.value)) {
+      return [node.left];
+    }
+  }
+  return childrenOf(node);
+};
+const callHistory = () => {
+  const visited = new Map;
+  const active = new Map;
+  return {
+    enter(fn, site, defaults) {
+      const inputs = defaults.map((node) => `default:${node.range[0]}`);
+      for (const [binding, value] of site.parameters) {
+        const [def] = binding.defs;
+        if (def?.type === "Parameter") {
+          inputs.push(`${def.name.range[0]}=${value?.range[0] ?? "omitted"}`);
+        }
+      }
+      const tuple = `call:${inputs.join(",")}`;
+      const known = visited.get(fn) ?? new Set;
+      const depth = active.get(fn) ?? 0;
+      if (known.has(tuple) || depth > 0 && inputs.every((input) => known.has(input))) {
+        return false;
+      }
+      known.add(tuple);
+      for (const input of inputs) {
+        known.add(input);
+      }
+      visited.set(fn, known);
+      active.set(fn, depth + 1);
+      return true;
+    },
+    leave(fn) {
+      active.set(fn, (active.get(fn) ?? 1) - 1);
+    }
+  };
+};
+
+// packages/oxlint-plugin/src/no-one-shot-process-gone.ts
+const isProcessKillZero = (site, call) => {
+  const callee = unwrapExpr(call.callee);
+  if (!isMemberExpression(callee) || callee.computed === true || !isIdentifier(callee.property) || callee.property.name !== "kill") {
+    return false;
+  }
+  const signal = valueAt(site, call.arguments?.[1]);
+  return isLiteral2(signal) && signal.value === 0 && isRuntimeName(site, callee.object, "process");
+};
+const expectedCallback = (site, call) => {
+  const callee = unwrapExpr(call.callee);
+  if (!isMemberExpression(callee) || callee.computed === true || !isIdentifier(callee.property) || callee.property.name !== "toThrow" && callee.property.name !== "toThrowError") {
+    return;
+  }
+  const receiver = unwrapExpr(callee.object);
+  return isCallExpression(receiver) && isRuntimeName(site, receiver.callee, "expect") ? receiver.arguments?.[0] : undefined;
+};
 const invokesProbe = (root, assertion) => {
   const pending = [];
-  const visited = new Map;
+  const history = callHistory();
   const enqueue = (site, fn, args) => {
     const { defaults, local } = bindCall(site, fn, args);
-    const known = visited.get(fn) ?? new Set;
-    const before = known.size;
-    known.add("called");
-    for (const [binding, value] of local.parameters) {
-      known.add(`${binding.name}=${value.range[0]}`);
-    }
-    for (const node of defaults) {
-      known.add(`default:${node.range[0]}`);
-    }
-    if (known.size === before) {
+    if (!history.enter(fn, local, defaults)) {
       return;
     }
-    visited.set(fn, known);
+    pending.push({ leave: fn });
     for (const node of defaults) {
       pending.push({ node, site: local });
     }
@@ -880,7 +988,14 @@ const invokesProbe = (root, assertion) => {
   enqueue(root, assertion, []);
   while (pending.length > 0) {
     const next = pending.pop();
-    if (!next || isFunctionLike(next.node)) {
+    if (!next) {
+      break;
+    }
+    if ("leave" in next) {
+      history.leave(next.leave);
+      continue;
+    }
+    if (isFunctionLike(next.node)) {
       continue;
     }
     const { node, site } = next;
@@ -893,7 +1008,7 @@ const invokesProbe = (root, assertion) => {
         enqueue(invoked.site, invoked.fn, node.arguments ?? []);
       }
     }
-    for (const child of childrenOf(node)) {
+    for (const child of evaluatedChildren(site, node)) {
       pending.push({ node: child, site });
     }
   }
