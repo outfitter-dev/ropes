@@ -1,6 +1,6 @@
-import { isLiteral } from "./ast-helpers.ts";
+import { isLiteral, isFunctionLike, isCallExpression } from "./ast-helpers.ts";
 import type { CallSite } from "./process-callbacks.ts";
-import { isBlock, isNode, valueAt } from "./process-callbacks.ts";
+import { bindCall, isBlock, isNode, valueAt } from "./process-callbacks.ts";
 import type { AstNode, FunctionLikeNode } from "./types.ts";
 
 const childrenOf = (node: AstNode): AstNode[] => {
@@ -64,9 +64,12 @@ const conditionalChildren = (
     const left = valueAt(site, node.left);
     if (
       (left === null || isLiteral(left)) &&
-      shortCircuits(node.operator, left?.value)
+      "right" in node &&
+      isNode(node.right)
     ) {
-      return [node.left];
+      return shortCircuits(node.operator, left?.value)
+        ? [node.left]
+        : [node.left, node.right];
     }
   }
   return undefined;
@@ -133,4 +136,77 @@ export const callHistory = () => {
       active.set(fn, (active.get(fn) ?? 1) - 1);
     },
   };
+};
+
+// The last evaluated operand supplies the value of a conditional or logical
+// expression. Unknown choices provide no evidence of a particular callback.
+const selectedCallback = (
+  site: CallSite,
+  input: AstNode | undefined
+): AstNode | null | undefined => {
+  let value = valueAt(site, input);
+  const seen = new Set<AstNode>();
+  while (
+    value?.type === "ConditionalExpression" ||
+    value?.type === "LogicalExpression"
+  ) {
+    if (seen.has(value)) {
+      return undefined;
+    }
+    seen.add(value);
+    const evaluated = conditionalChildren(site, value);
+    value = valueAt(site, evaluated?.at(-1));
+  }
+  return value;
+};
+
+// A straight-line factory may name its returned callback before returning it.
+// Leave factories with conditional exits or arbitrary statements unresolved.
+const returnedValue = (body: AstNode | undefined): AstNode | undefined => {
+  if (!isBlock(body)) {
+    return body;
+  }
+  for (const step of body.body) {
+    if (
+      step.type === "ReturnStatement" &&
+      "argument" in step &&
+      isNode(step.argument)
+    ) {
+      return step.argument;
+    }
+    if (
+      step.type !== "VariableDeclaration" &&
+      step.type !== "FunctionDeclaration"
+    ) {
+      return undefined;
+    }
+  }
+  return undefined;
+};
+
+export const invokedFunction = (
+  site: CallSite,
+  input: AstNode | undefined
+): { fn: FunctionLikeNode; site: CallSite } | undefined => {
+  const callee = selectedCallback(site, input);
+  if (isFunctionLike(callee)) {
+    return { fn: callee, site };
+  }
+  // A direct factory call can return a callback. Only enter that callback
+  // if this result is itself called or passed to a throw assertion.
+  if (isCallExpression(callee)) {
+    const factory = selectedCallback(site, callee.callee);
+    if (
+      isFunctionLike(factory) &&
+      factory.async !== true &&
+      factory.generator !== true
+    ) {
+      const { local } = bindCall(site, factory, callee.arguments ?? []);
+      const result = selectedCallback(local, returnedValue(factory.body));
+      if (isFunctionLike(result)) {
+        return { fn: result, site: local };
+      }
+    }
+  }
+  return undefined;
 };

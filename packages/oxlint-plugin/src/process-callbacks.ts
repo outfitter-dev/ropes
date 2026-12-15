@@ -1,10 +1,4 @@
-import {
-  isCallExpression,
-  isFunctionLike,
-  isIdentifier,
-  isSpreadElement,
-  unwrapExpr,
-} from "./ast-helpers.ts";
+import { isIdentifier, isSpreadElement, unwrapExpr } from "./ast-helpers.ts";
 import { bindingOf } from "./bindings.ts";
 import { moduleReference } from "./module-reference.ts";
 import type {
@@ -190,54 +184,3 @@ export const isBlock = (
   node: AstNode | undefined
 ): node is AstNode & { readonly body: readonly AstNode[] } =>
   node?.type === "BlockStatement";
-
-// A straight-line factory may name its returned callback before returning it.
-// Leave factories with conditional exits or arbitrary statements unresolved.
-const returnedValue = (body: AstNode | undefined): AstNode | undefined => {
-  if (!isBlock(body)) {
-    return body;
-  }
-  for (const step of body.body) {
-    if (
-      step.type === "ReturnStatement" &&
-      "argument" in step &&
-      isNode(step.argument)
-    ) {
-      return step.argument;
-    }
-    if (
-      step.type !== "VariableDeclaration" &&
-      step.type !== "FunctionDeclaration"
-    ) {
-      return undefined;
-    }
-  }
-  return undefined;
-};
-
-export const invokedFunction = (
-  site: CallSite,
-  input: AstNode | undefined
-): { fn: FunctionLikeNode; site: CallSite } | undefined => {
-  const callee = valueAt(site, input);
-  if (isFunctionLike(callee)) {
-    return { fn: callee, site };
-  }
-  // A direct factory call can return a callback. Only enter that callback
-  // if this result is itself called or passed to a throw assertion.
-  if (isCallExpression(callee)) {
-    const factory = valueAt(site, callee.callee);
-    if (
-      isFunctionLike(factory) &&
-      factory.async !== true &&
-      factory.generator !== true
-    ) {
-      const { local } = bindCall(site, factory, callee.arguments ?? []);
-      const result = valueAt(local, returnedValue(factory.body));
-      if (isFunctionLike(result)) {
-        return { fn: result, site: local };
-      }
-    }
-  }
-  return undefined;
-};

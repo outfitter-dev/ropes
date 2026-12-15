@@ -218,3 +218,30 @@ withOxlint(
     ).toEqual(Object.keys(invalid).toSorted());
   }
 );
+
+withOxlint(
+  "only the selected callback in a known expression executes",
+  async () => {
+    const defs = "const unsafe=()=>process.kill(pid,0), safe=()=>{};";
+    const invalid = {
+      "alias.ts": `${defs}const selected=true?unsafe:safe;expect(selected).toThrow();`,
+      "callee.ts": `${defs}expect(()=>(false?safe:unsafe)()).toThrow();`,
+      "factory.ts": `${defs}const make=n=>n?unsafe:safe;expect(make(true)).toThrow();`,
+      "inline.ts": `${defs}expect(true?()=>process.kill(pid,0):safe).toThrow();`,
+      "logical.ts": `${defs}const probe=true&&unsafe;expect(probe).toThrow();`,
+      "nullish.ts": `${defs}expect(null??unsafe).toThrowError();`,
+    };
+    const result = await lintFiles(config, {
+      ...invalid,
+      "cycle.ts": `${defs}const x=true?y:unsafe,y=x;expect(x).toThrow();`,
+      "deferred.ts": `${defs}expect(()=>(true?unsafe:safe)).toThrow();`,
+      "inactive.ts": `${defs}expect(false?unsafe:safe).toThrow();`,
+      "logical-safe.ts": `${defs}expect(false&&unsafe).toThrow();`,
+      "unknown.ts": `${defs}expect(choose?unsafe:safe).toThrow();`,
+    });
+    expect(result.exitCode).toBe(1);
+    expect(
+      result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
+    ).toEqual(Object.keys(invalid).toSorted());
+  }
+);

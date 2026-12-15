@@ -7,13 +7,12 @@ import {
   unwrapExpr,
 } from "./ast-helpers.ts";
 import type { CallSite } from "./process-callbacks.ts";
+import { bindCall, isRuntimeName, valueAt } from "./process-callbacks.ts";
 import {
-  bindCall,
+  callHistory,
+  evaluatedChildren,
   invokedFunction,
-  isRuntimeName,
-  valueAt,
-} from "./process-callbacks.ts";
-import { callHistory, evaluatedChildren } from "./process-traversal.ts";
+} from "./process-traversal.ts";
 import type {
   AstNode,
   CallExpressionNode,
