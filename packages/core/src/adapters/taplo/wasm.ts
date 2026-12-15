@@ -127,10 +127,7 @@ export const recoverTaplo = async (
   });
   // The WebAssembly CLI uses fast-glob. A literal argument and its one-file
   // count together are evidence that it checked this file.
-  const file = path
-    .join(root, relative)
-    .replaceAll(path.sep, "/")
-    .replaceAll(/[\\*?[\]{}()!+@|]/gu, "\\$&");
+  const file = relative.replaceAll(/[\\*?[\]{}()!+@|]/gu, "\\$&");
 
   // The WebAssembly HTTP client can wait indefinitely for a schema response.
   const deadline = AbortSignal.timeout(timeoutMs);

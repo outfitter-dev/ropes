@@ -51,7 +51,7 @@ test("every shipped rule is named for its pack and says what is wrong", async ()
   );
   expect(files.length).toBeGreaterThan(0);
   for (const file of files) {
-    const [pack, name] = file.split("/");
+    const [pack, name] = file.split(path.sep);
     const text = await Bun.file(path.join(RULES, file)).text();
     expect(text).toContain(`id: ${pack}/${name?.replace(/\.yml$/u, "")}\n`);
     expect(text).toMatch(/^severity: (?:error|warning)$/mu);

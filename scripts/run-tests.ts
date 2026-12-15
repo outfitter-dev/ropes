@@ -104,7 +104,8 @@ if (qualification) {
     process.execPath,
     "test",
     `--parallel=${concurrency}`,
-    "--timeout=20000",
+    // A single CLI scenario can spawn a dozen processes on the Windows runner.
+    process.platform === "win32" ? "--timeout=90000" : "--timeout=20000",
     ...forwarded,
     ...inner,
   ];

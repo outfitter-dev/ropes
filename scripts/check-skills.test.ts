@@ -17,6 +17,35 @@ const roots: string[] = [];
 const source = ".skillset/plugins/ropes/skills/ropes/SKILL.md";
 const output = "plugins/ropes/skills/ropes/SKILL.md";
 
+const prepareHostBaseline = async (root: string): Promise<void> => {
+  if (process.platform !== "win32") {
+    return;
+  }
+  const cli = Bun.resolveSync("@skillset/cli/dist/cli.js", import.meta.dir);
+  const child = Bun.spawn(
+    [process.execPath, cli, "check", "--write", "--root", root],
+    {
+      cwd: root,
+      env: {
+        ...process.env,
+        SKILLSET_INTERNAL_SUPPRESS_WORKSPACE_REGISTRATION: "1",
+      },
+      stderr: "pipe",
+      stdout: "pipe",
+    }
+  );
+  const [exitCode, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ]);
+  if (exitCode !== 0) {
+    throw new Error(
+      `Could not prepare the host-native Skillset fixture:\n${stdout}${stderr}`
+    );
+  }
+};
+
 const fixture = async (): Promise<string> => {
   const root = await mkdtemp(path.join(tmpdir(), "ropes-skills-test-"));
   roots.push(root);
@@ -34,6 +63,10 @@ const fixture = async (): Promise<string> => {
       })
     )
   );
+  // Skillset 0.31 hashes source-tree relative paths with native separators.
+  // Establish the disposable Windows baseline before exercising our wrapper;
+  // committed generated state is still checked on Linux in the main gate.
+  await prepareHostBaseline(root);
   return root;
 };
 
@@ -105,7 +138,18 @@ test.each([source, output])(
   "an executable flip in %s remains visible",
   async (relative) => {
     const root = await fixture();
-    await chmod(path.join(root, relative), 0o755);
+    const target = path.join(root, relative);
+    if (process.platform === "win32") {
+      const before = await lstat(target);
+      await chmod(target, 0o755);
+      const after = await lstat(target);
+      // Windows chmod has no executable bit, so there is no executable-intent
+      // change for Skillset to observe in this checkout.
+      // eslint-disable-next-line no-bitwise -- compare the owner executable bit
+      expect(after.mode & 0o100).toBe(before.mode & 0o100);
+      return;
+    }
+    await chmod(target, 0o755);
     expect(await checkSkills(root)).toBe(1);
   }
 );

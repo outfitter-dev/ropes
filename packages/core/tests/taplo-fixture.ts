@@ -41,7 +41,7 @@ export const fakeTaplo = async (bin: string, stderr: string, code: number) => {
   process.exit(0);
 }
 await Bun.write(${JSON.stringify(`${command}.filter`)}, Bun.env.RUST_LOG ?? "");
-await Bun.write(Bun.stderr, await Bun.file(${JSON.stringify(`${command}.stderr`)}).text());
+process.stderr.write(await Bun.file(${JSON.stringify(`${command}.stderr`)}).text());
 process.exit(${code});
 `
   );

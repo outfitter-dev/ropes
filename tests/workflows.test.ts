@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { withFixture } from "../packages/core/tests/acceptance-repo.ts";
 
-const SCRIPT = new URL("../scripts/check-workflows.ts", import.meta.url)
-  .pathname;
+const SCRIPT = fileURLToPath(
+  new URL("../scripts/check-workflows.ts", import.meta.url)
+);
 const VALID = `name: Fixture
 on: push
 permissions:

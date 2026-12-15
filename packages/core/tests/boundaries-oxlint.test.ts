@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { z } from "zod";
 
+import { localBin } from "../../../tests/local-bin.ts";
 import { exec } from "../src/adapters/exec.ts";
 
 const OxlintOutputSchema = z.object({
@@ -17,7 +18,7 @@ const OxlintOutputSchema = z.object({
 });
 
 const REPO_ROOT = path.resolve(import.meta.dir, "../../..");
-const OXLINT_BIN = path.join(REPO_ROOT, "node_modules/.bin/oxlint");
+const OXLINT_BIN = localBin(REPO_ROOT, "oxlint");
 const REPO_CONFIG = "./.ropes/generated/oxlint.ts";
 
 interface ViolationCase {
@@ -90,48 +91,55 @@ const CASES: readonly ViolationCase[] = [
   },
 ];
 
-test("executed oxlint boundary config catches every retired import-boundary violation", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "ropes-boundary-proof-"));
-  try {
-    await symlink(
-      path.join(REPO_ROOT, "node_modules"),
-      path.join(dir, "node_modules")
-    );
-    await symlink(path.join(REPO_ROOT, ".ropes"), path.join(dir, ".ropes"));
-    await Bun.write(
-      path.join(dir, "oxlint.config.ts"),
-      `import { defineConfig } from "oxlint";\nimport preset from ${JSON.stringify(REPO_CONFIG)};\nexport default defineConfig({ extends: [preset], options: { typeAware: false } });\n`
-    );
-    await Promise.all(
-      CASES.map(async (item) => {
-        const dest = path.join(dir, item.file);
-        await mkdir(path.dirname(dest), { recursive: true });
-        await Bun.write(dest, item.code);
-      })
-    );
-    const ran = await exec(
-      [
-        OXLINT_BIN,
-        "--config",
-        "oxlint.config.ts",
-        "--format",
-        "json",
-        ...CASES.map((item) => item.file),
-      ],
-      dir
-    );
-    expect(ran.exitCode).toBe(1);
-    expect(ran.stdout.trimStart().startsWith("{"), ran.stdout).toBe(true);
-    const parsed = OxlintOutputSchema.parse(JSON.parse(ran.stdout));
-    for (const item of CASES) {
-      const hit = parsed.diagnostics.some(
-        (diag) =>
-          diag.filename.replaceAll("\\", "/").endsWith(item.file) &&
-          diag.code === item.expectedRule
+const boundaryTest = OXLINT_BIN.available ? test : test.skip;
+
+boundaryTest(
+  `executed oxlint boundary config catches every retired import-boundary violation${OXLINT_BIN.available ? "" : ` (${OXLINT_BIN.reason})`}`,
+  async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "ropes-boundary-proof-"));
+    try {
+      await symlink(
+        path.join(REPO_ROOT, "node_modules"),
+        path.join(dir, "node_modules")
       );
-      expect(hit, `expected ${item.expectedRule} for ${item.label}`).toBe(true);
+      await symlink(path.join(REPO_ROOT, ".ropes"), path.join(dir, ".ropes"));
+      await Bun.write(
+        path.join(dir, "oxlint.config.ts"),
+        `import { defineConfig } from "oxlint";\nimport preset from ${JSON.stringify(REPO_CONFIG)};\nexport default defineConfig({ extends: [preset], options: { typeAware: false } });\n`
+      );
+      await Promise.all(
+        CASES.map(async (item) => {
+          const dest = path.join(dir, item.file);
+          await mkdir(path.dirname(dest), { recursive: true });
+          await Bun.write(dest, item.code);
+        })
+      );
+      const ran = await exec(
+        [
+          OXLINT_BIN.command,
+          "--config",
+          "oxlint.config.ts",
+          "--format",
+          "json",
+          ...CASES.map((item) => item.file),
+        ],
+        dir
+      );
+      expect(ran.exitCode).toBe(1);
+      expect(ran.stdout.trimStart().startsWith("{"), ran.stdout).toBe(true);
+      const parsed = OxlintOutputSchema.parse(JSON.parse(ran.stdout));
+      for (const item of CASES) {
+        const hit = parsed.diagnostics.some(
+          (diag) =>
+            diag.filename.replaceAll("\\", "/").endsWith(item.file) &&
+            diag.code === item.expectedRule
+        );
+        expect(hit, `expected ${item.expectedRule} for ${item.label}`).toBe(
+          true
+        );
+      }
+    } finally {
+      await rm(dir, { force: true, recursive: true });
     }
-  } finally {
-    await rm(dir, { force: true, recursive: true });
   }
-});
+);

@@ -88,14 +88,7 @@ const ASKS = 12;
 
 const lint = (command: string, input: FileInput) =>
   exec(
-    [
-      command,
-      "lint",
-      "--colors",
-      "never",
-      "--",
-      literal(path.join(input.root, input.path)),
-    ],
+    [command, "lint", "--colors", "never", "--", literal(input.path)],
     input.root,
     { RUST_LOG: "taplo=info" }
   );

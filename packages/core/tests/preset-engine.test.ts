@@ -22,12 +22,10 @@ let root = "";
 const searched = Bun.env.PATH;
 
 /** Puts a command where a package manager, or a person, would. */
-const link = async (
+const link = (
   name: string,
   folder: string = path.join(root, "node_modules", ".bin")
-): Promise<void> => {
-  await fakeCommand(path.join(folder, name), "");
-};
+): Promise<string> => fakeCommand(path.join(folder, name), "");
 
 /** What the lint preset says about its engine, with nothing else on `PATH`. */
 const MISSING =
@@ -87,12 +85,11 @@ test("the engine the lint preset names is the one this repository installs", asy
   });
   // The package links the command Oxlint looks for first.
   const [first = ""] = TYPE_AWARE.commands;
-  const linked = path.join(
-    import.meta.dir,
-    "../../../node_modules/.bin",
-    first
+  const bin = path.join(import.meta.dir, "../../../node_modules/.bin");
+  const linked = await Promise.all(
+    fileNames(first).map((file) => Bun.file(path.join(bin, file)).exists())
   );
-  expect(await Bun.file(linked).exists()).toBe(true);
+  expect(linked.some(Boolean)).toBe(true);
 });
 
 test("the engine is looked for where Oxlint looks, and a package folder alone does not serve", async () => {
@@ -112,12 +109,12 @@ test("the engine is looked for where Oxlint looks, and a package folder alone do
 
 test("the variable that names the engine is the only place looked when it is set", async () => {
   const elsewhere = path.join(root, "tools");
-  await link("tsgolint", elsewhere);
+  const executable = await link("tsgolint", elsewhere);
   const at = (value: string) =>
     engineProblem(TYPE_AWARE, root, { OXLINT_TSGOLINT_PATH: value });
   await rm(path.join(root, "node_modules", ".bin"), { recursive: true });
   expect(await at(elsewhere)).toBeNull();
-  expect(await at(path.join(elsewhere, "tsgolint"))).toBeNull();
+  expect(await at(executable)).toBeNull();
 
   await link("tsrs-lint");
   expect(await at("")).not.toBeNull();
@@ -127,7 +124,7 @@ test("the variable that names the engine is the only place looked when it is set
   ]);
   expect(fileNames("tsgolint", "linux")).toEqual(["tsgolint"]);
   // Oxlint runs at the root, so a relative path starts there.
-  expect(await at("tools/tsgolint")).toBeNull();
+  expect(await at(path.relative(root, executable))).toBeNull();
   const gone = path.join(root, "gone");
   expect(await at(gone)).toBe(
     `This preset turns on type-aware lint rules, and \`OXLINT_TSGOLINT_PATH\` names \`${gone}\`, where there is no \`tsrs-lint\` or \`tsgolint\` to run them. Point it at one, or unset it.`

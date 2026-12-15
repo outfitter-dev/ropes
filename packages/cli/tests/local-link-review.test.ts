@@ -100,7 +100,7 @@ test("existing Markdown consumers do not need or plan the opt-in link engine", a
     return;
   }
   await withFixture(async ({ main, emptyPath }) => {
-    await symlink(rumdl, path.join(emptyPath, "rumdl"));
+    await symlink(rumdl, path.join(emptyPath, path.basename(rumdl)));
     await Bun.write(
       path.join(main.root, "ropes.toml"),
       CONFIG.replace("links = true\n", "")

@@ -125,8 +125,8 @@ export const parseOutput = (
 
 /**
  * Whether Taplo says it read exactly this one file. Undefined when it did not
- * say what it read. The file is named by the end of its path, since Taplo
- * prints the full path it resolved. Taplo prints the separators of the
+ * say what it read. Match a relative path exactly. An absolute path includes
+ * the checkout before the selected path. Taplo prints the separators of the
  * system it runs on, doubled where they are backslashes, and a plan path
  * always uses a forward slash, so both are read as one.
  */
@@ -135,9 +135,12 @@ export const readOnly = (stderr: string, file: string): boolean | undefined => {
   if (found?.total === undefined || found.excluded === undefined) {
     return undefined;
   }
+  const files = (found.files ?? "").replaceAll(/\\+/gu, "/");
+  const selected = JSON.stringify(file);
   return (
     Number(found.total) - Number(found.excluded) === 1 &&
-    (found.files ?? "").replaceAll(/\\+/gu, "/").endsWith(`/${file}"`)
+    (files === selected ||
+      (/^"(?:[A-Za-z]:)?\//u.test(files) && files.endsWith(`/${file}"`)))
   );
 };
 
