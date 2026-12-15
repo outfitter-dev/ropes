@@ -1,7 +1,16 @@
 diff --git a/dist/cli.js b/dist/cli.js
-index daff35da1dafe16715ac065b53aaca1ee56d9e49..d08069457017d301fb863df21696cdac0feb72e5 100755
+index daff35da1dafe16715ac065b53aaca1ee56d9e49..e2c193f6d58bb9d83a10d92a90dd20bf6692d615 100755
 --- a/dist/cli.js
 +++ b/dist/cli.js
+@@ -37581,7 +37581,7 @@ async function readManagedOutputState(rootPath, liveOutputRoots, includeWorkspac
+     hasBaseline = await addManagedPathsFromLock(WORKSPACE_LOCK_FILE, ".", outPath, sinks, resolveOutputPath, false, provenancePolicy) || hasBaseline;
+   }
+   for (const outputRoot of liveOutputRoots) {
+-    hasBaseline = await addManagedPathsFromLock(join22(outputRoot, WORKSPACE_LOCK_FILE), outputRoot, outPath, sinks, resolveOutputPath, strictOutputRoots.has(outputRoot), provenancePolicy) || hasBaseline;
++    hasBaseline = await addManagedPathsFromLock(posix9.join(outputRoot, WORKSPACE_LOCK_FILE), outputRoot, outPath, sinks, resolveOutputPath, strictOutputRoots.has(outputRoot), provenancePolicy) || hasBaseline;
+   }
+   return {
+     editedPaths,
 @@ -41559,7 +41559,7 @@ function pushSkillRenderedFile2(rendered, file, targetSkillDir, renderedRelative
      throw new Error(`skillset: ${label} would overwrite generated skill file ${relativeFile}`);
    }
