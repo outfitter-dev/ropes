@@ -210,6 +210,7 @@ export const oxlintPreset = (
       ? {}
       : {
           maxLines: {
+            checker: "oxlint",
             max: flatMaxLines.max,
             skipBlankLines: flatMaxLines.skipBlankLines,
             skipComments: flatMaxLines.skipComments,

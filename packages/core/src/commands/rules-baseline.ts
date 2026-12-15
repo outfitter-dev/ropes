@@ -4,6 +4,7 @@ import { BASELINE_FILE } from "../contracts/baseline.ts";
 import type { CeilingsRecord } from "../contracts/baseline.ts";
 import { SCHEMA_VERSION } from "../contracts/plan.ts";
 import type { RulesBaselineReport } from "../contracts/rules-report.ts";
+import { activeMaxLinesOwner } from "../policy/resolve.ts";
 import { nextRecord } from "../runner/baseline-record.ts";
 import type { NextRecord } from "../runner/baseline-record.ts";
 import { runPlan } from "../runner/run.ts";
@@ -131,11 +132,11 @@ export const settleBaseline = async (
           held,
           names: (file) => pathProblem(file) === undefined,
         });
-  const setupAdapters = new Set(
-    adapters
-      .filter(({ descriptor }) => descriptor.setup === true)
-      .map(({ descriptor }) => descriptor.id)
-  );
+  // A formatter can run on a file the size checker deliberately skipped.
+  const checker = activeMaxLinesOwner(
+    adapters.map(({ descriptor }) => descriptor),
+    plan.batches
+  )?.maxLines?.checker;
   const syntaxBroken = new Set(
     result.steps
       .filter((step) =>
@@ -149,7 +150,7 @@ export const settleBaseline = async (
     result.steps
       .filter(
         (step) =>
-          !setupAdapters.has(step.adapter) &&
+          step.adapter === checker &&
           step.status !== "incomplete" &&
           !syntaxBroken.has(step.path)
       )
