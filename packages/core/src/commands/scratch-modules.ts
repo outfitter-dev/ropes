@@ -1,4 +1,11 @@
-import { mkdir, readdir, realpath, stat, symlink } from "node:fs/promises";
+import {
+  lstat,
+  mkdir,
+  readdir,
+  realpath,
+  stat,
+  symlink,
+} from "node:fs/promises";
 import path from "node:path";
 
 import type { PreviewInput } from "../adapters/adapter.ts";
@@ -31,14 +38,31 @@ const linkPackages = async (
   destination: string,
   scoped = false
 ): Promise<void> => {
-  await mkdir(destination);
+  // A tracked declaration can already occupy part of this directory. Keep
+  // the snapshot and fill gaps beside it, never following a copied link.
+  const existing = await lstat(destination).catch(() => null);
+  if (existing === null) {
+    await mkdir(destination);
+  } else if (!existing.isDirectory()) {
+    throw new Error("Project dependencies require a directory in the preview");
+  }
+  const snapshot = await readdir(destination, { withFileTypes: true });
+  const copied = new Map(snapshot.map((entry) => [entry.name, entry]));
   const entries = await readdir(modules, { withFileTypes: true });
   await Promise.all(
     entries.map(async (entry) => {
       const source = path.join(modules, entry.name);
       const link = path.join(destination, entry.name);
-      if (!scoped && entry.name.startsWith("@") && entry.isDirectory()) {
+      const previous = copied.get(entry.name);
+      if (
+        entry.isDirectory() &&
+        (previous?.isDirectory() === true ||
+          (!scoped && entry.name.startsWith("@") && previous === undefined))
+      ) {
         await linkPackages(root, copy, source, link, true);
+        return;
+      }
+      if (previous !== undefined) {
         return;
       }
       const resolved = entry.isSymbolicLink()

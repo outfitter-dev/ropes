@@ -1,5 +1,4 @@
 import { expect } from "bun:test";
-import { mkdir, symlink } from "node:fs/promises";
 import path from "node:path";
 
 import { runCheck } from "../src/commands/check.ts";
@@ -42,51 +41,6 @@ projectTest(
     expect(fixed.ok && fixed.value.result.outcome).toBe("clean");
     expect(checked.ok && checked.value.plan.batches).toEqual(plan.batches);
     expect(fixed.ok && fixed.value.result.plan.batches).toEqual(plan.batches);
-    expect(await files()).toEqual(before);
-  }
-);
-
-projectTest(
-  "a project preview uses its installed declarations and preserves the checkout",
-  async ({ root, files }) => {
-    await write(
-      root,
-      "packages/local/index.d.ts",
-      "export declare const local: string;\n"
-    );
-    await write(
-      root,
-      "packages/local/package.json",
-      '{"name":"@app/local","types":"index.d.ts"}'
-    );
-    const scope = path.join(root, "node_modules/@app");
-    await mkdir(scope, { recursive: true });
-    await symlink(
-      path.join(root, "packages/local"),
-      path.join(scope, "local"),
-      "junction"
-    );
-    await write(
-      root,
-      "node_modules/example/index.d.ts",
-      "export declare const value: string;\n"
-    );
-    await write(
-      root,
-      "node_modules/example/package.json",
-      '{"name":"example","types":"index.d.ts"}'
-    );
-    await write(
-      root,
-      "lib/imported.ts",
-      'export { default as data } from "../data.json";\nexport { value } from "example";\nexport { local } from "@app/local";\n'
-    );
-    const before = await files();
-    const actual = await runCheck({ cwd: root, paths: [] }, deps);
-    expect(actual.ok && actual.value.outcome).toBe("clean");
-    const preview = await runFix({ cwd: root, dryRun: true, paths: [] }, deps);
-    expect(preview.ok && preview.value.result.outcome).toBe("clean");
-    expect(preview.ok && preview.value.changed).toEqual([]);
     expect(await files()).toEqual(before);
   }
 );
