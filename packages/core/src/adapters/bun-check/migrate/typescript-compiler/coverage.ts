@@ -9,6 +9,7 @@ import {
   findTscBinary,
   readCompilerConfig,
   readOnlyProject,
+  otherProject,
 } from "./project.ts";
 
 const BUNDLED = /^bundled:\/\/\/libs\/lib(?:\.[a-z0-9]+)*\.d\.ts$/u;
@@ -17,6 +18,9 @@ const LIBRARY =
 const CLEAN = /^(?:✓ )?No type errors in \d+ files?(?: \[[^\r\n]+\])?$/u;
 
 const incomplete = (reason: string): Covered => ({ ok: false, reason });
+
+const installedDependency = (file: string, present: ReadonlySet<string>) =>
+  !present.has(file) && file.split("/").includes("node_modules");
 
 const invalidInput = (file: string): boolean => {
   const portable = file.replaceAll(path.sep, "/");
@@ -35,7 +39,8 @@ const outside = (file: string): boolean =>
 const inputs = async (
   root: string,
   run: Exit,
-  source: "bun" | "tsc"
+  source: "bun" | "tsc",
+  present: ReadonlySet<string>
 ): Promise<Covered> => {
   const stderr = run.stderr.trim();
   if (
@@ -65,7 +70,7 @@ const inputs = async (
         `${source} listed a project input outside the workspace`
       );
     }
-    if (relative.split("/").includes("node_modules")) {
+    if (installedDependency(relative, present)) {
       continue;
     }
     if (
@@ -114,18 +119,6 @@ export const compilerCoverage =
     ) {
       return incomplete("Compare each referenced TypeScript project directly");
     }
-    const stem = path.parse(configFile).name.toLowerCase();
-    const other = present.find((file) => {
-      const name = path.basename(file).toLowerCase();
-      return (
-        file !== configFile && name.startsWith(stem) && name.endsWith(".json")
-      );
-    });
-    if (other !== undefined) {
-      return incomplete(
-        `Compare additional TypeScript config ${other} separately`
-      );
-    }
     const tsc = await findTscBinary(root);
     const bun = Bun.which(command);
     if (tsc === null || bun === null) {
@@ -150,11 +143,12 @@ export const compilerCoverage =
           canonical
         ),
       ]);
-      const before = await inputs(canonical, original, "tsc");
+      const visible = new Set(present);
+      const before = await inputs(canonical, original, "tsc", visible);
       if (!before.ok) {
         return before;
       }
-      const after = await inputs(canonical, replacement, "bun");
+      const after = await inputs(canonical, replacement, "bun", visible);
       if (!after.ok) {
         return after;
       }
@@ -166,7 +160,17 @@ export const compilerCoverage =
           "Bun and tsc listed different local TypeScript inputs"
         );
       }
-      return before;
+      const other = await otherProject(
+        canonical,
+        configFile,
+        present,
+        before.files
+      );
+      return other === undefined
+        ? before
+        : incomplete(
+            `Compare additional TypeScript config ${other} separately`
+          );
     } catch {
       return incomplete("The TypeScript project inputs could not be read");
     }

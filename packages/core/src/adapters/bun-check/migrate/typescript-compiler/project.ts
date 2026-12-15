@@ -1,3 +1,4 @@
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 
 import type { ReplacedRun } from "../../../replaced.ts";
@@ -76,4 +77,41 @@ export const configRefusal = (
     };
   }
   return null;
+};
+
+// File-mode checking consults the nearest compiler config even when Git
+// ignores it. Inspect each input directory and its parents once.
+export const otherProject = async (
+  root: string,
+  configFile: string,
+  present: readonly string[],
+  inputs: readonly string[]
+): Promise<string | undefined> => {
+  const stem = path.parse(configFile).name.toLowerCase();
+  const matches = (file: string) => {
+    const name = path.posix.basename(file).toLowerCase();
+    return (
+      file !== configFile && name.startsWith(stem) && name.endsWith(".json")
+    );
+  };
+  const visible = present.find(matches);
+  if (visible !== undefined) {
+    return visible;
+  }
+  const seen = new Set<string>();
+  for (const input of inputs) {
+    let directory = path.posix.dirname(input);
+    while (!seen.has(directory)) {
+      seen.add(directory);
+      const entries = await readdir(path.join(root, directory));
+      for (const name of entries) {
+        const file = path.posix.join(directory, name);
+        if (matches(file)) {
+          return file;
+        }
+      }
+      directory = path.posix.dirname(directory);
+    }
+  }
+  return undefined;
 };
