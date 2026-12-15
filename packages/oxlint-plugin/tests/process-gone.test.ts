@@ -186,3 +186,35 @@ withOxlint(
     expect(result.diagnostics).toEqual([]);
   }
 );
+
+withOxlint(
+  "simple returns and literal loop conditions bound the executed body",
+  async () => {
+    const invalid = {
+      "arrow.ts":
+        "const make = signal => { return () => process.kill(pid, signal); }; expect(make(0)).toThrow();",
+      "declared.ts":
+        "function make(n){const probe = () => process.kill(pid,n); return probe;} expect(make(0)).toThrow();",
+      "for-init.ts":
+        "expect(()=>{for(process.kill(pid,0); false; next()) fail();}).toThrow();",
+      "returned.ts": "expect(()=>{return process.kill(pid,0);}).toThrow();",
+      "thrown.ts": "expect(()=>{throw process.kill(pid,0);}).toThrow();",
+    };
+    const result = await lintFiles(config, {
+      ...invalid,
+      "after-return.ts": "expect(()=>{return;process.kill(pid,0);}).toThrow();",
+      "after-throw.ts":
+        "expect(()=>{throw new Error(); process.kill(pid,0);}).toThrow();",
+      "deferred.ts": "expect(()=>{return ()=>process.kill(pid,0);}).toThrow();",
+      "for.ts":
+        "expect(()=>{for(;false;process.kill(pid,0)) fail();}).toThrow();",
+      "nonzero.ts":
+        "function make(n){ return ()=>process.kill(pid,n); } expect(make(1)).toThrow();",
+      "while.ts": "expect(()=>{while(false)process.kill(pid,0);}).toThrow();",
+    });
+    expect(result.exitCode).toBe(1);
+    expect(
+      result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
+    ).toEqual(Object.keys(invalid).toSorted());
+  }
+);

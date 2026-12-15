@@ -1,6 +1,6 @@
 import { isLiteral } from "./ast-helpers.ts";
 import type { CallSite } from "./process-callbacks.ts";
-import { isNode, valueAt } from "./process-callbacks.ts";
+import { isBlock, isNode, valueAt } from "./process-callbacks.ts";
 import type { AstNode, FunctionLikeNode } from "./types.ts";
 
 const childrenOf = (node: AstNode): AstNode[] => {
@@ -33,7 +33,15 @@ const shortCircuits = (operator: unknown, value: unknown): boolean => {
   return value !== undefined && value !== null;
 };
 
-export const evaluatedChildren = (site: CallSite, node: AstNode): AstNode[] => {
+const knownCondition = (site: CallSite, node: AstNode): boolean | undefined => {
+  const value = valueAt(site, node);
+  return value === null || isLiteral(value) ? Boolean(value?.value) : undefined;
+};
+
+const conditionalChildren = (
+  site: CallSite,
+  node: AstNode
+): AstNode[] | undefined => {
   if (
     (node.type === "IfStatement" || node.type === "ConditionalExpression") &&
     "test" in node &&
@@ -41,9 +49,8 @@ export const evaluatedChildren = (site: CallSite, node: AstNode): AstNode[] => {
     "consequent" in node &&
     "alternate" in node
   ) {
-    const test = valueAt(site, node.test);
-    if (test === null || isLiteral(test)) {
-      const truthy = Boolean(test?.value);
+    const truthy = knownCondition(site, node.test);
+    if (truthy !== undefined) {
       const branch = truthy ? node.consequent : node.alternate;
       return isNode(branch) ? [node.test, branch] : [node.test];
     }
@@ -62,7 +69,32 @@ export const evaluatedChildren = (site: CallSite, node: AstNode): AstNode[] => {
       return [node.left];
     }
   }
-  return childrenOf(node);
+  return undefined;
+};
+
+const terminators = new Set([
+  "BreakStatement",
+  "ContinueStatement",
+  "ReturnStatement",
+  "ThrowStatement",
+]);
+
+export const evaluatedChildren = (site: CallSite, node: AstNode): AstNode[] => {
+  if (isBlock(node)) {
+    const last = node.body.findIndex((step) => terminators.has(step.type));
+    return node.body.slice(0, last === -1 ? undefined : last + 1);
+  }
+  if (
+    (node.type === "WhileStatement" || node.type === "ForStatement") &&
+    "test" in node &&
+    isNode(node.test) &&
+    knownCondition(site, node.test) === false
+  ) {
+    return "init" in node && isNode(node.init)
+      ? [node.init, node.test]
+      : [node.test];
+  }
+  return conditionalChildren(site, node) ?? childrenOf(node);
 };
 
 // Calls outside cycles need their complete argument tuple. Combining
