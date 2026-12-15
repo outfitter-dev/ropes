@@ -196,41 +196,46 @@ test("a count-only change needs the same number of setup passes as a stable reco
   }
 });
 
-test("unchanged setup can load an ignored local plugin while previewing a lower limit", async () => {
-  const root = await maxLinesRepo({
-    ceilings: { [file]: 800 },
-    sources: { [file]: linesOf(800) },
+for (const state of ["current", "stale"]) {
+  test(`${state} setup can load an ignored local plugin while previewing a lower limit`, async () => {
+    const root = await maxLinesRepo({
+      ceilings: { [file]: 800 },
+      sources: { [file]: linesOf(800) },
+    });
+    try {
+      const config = path.join(root, "oxlint.config.ts");
+      const authored = await Bun.file(config).text();
+      await Bun.write(
+        path.join(root, ".gitignore"),
+        "node_modules/\nlocal-lint/\n"
+      );
+      await Bun.write(
+        path.join(root, "local-lint/rules.mjs"),
+        'export default { meta: { name: "local" }, rules: {} };\n'
+      );
+      await Bun.write(
+        config,
+        authored.replace(
+          "extends: [preset]",
+          'extends: [preset], jsPlugins: ["./local-lint/rules.mjs"]'
+        )
+      );
+      await repair(root, false);
+      await Bun.write(path.join(root, file), linesOf(700));
+      if (state === "stale") {
+        await Bun.write(path.join(root, generated), "// stale\n");
+      }
+      const before = await snapshot(root);
+      const preview = await repair(root, true);
+      expect(await snapshot(root)).toEqual(before);
+      const applied = await repair(root, false);
+      expect(applied.changed).toEqual([generated, baseline]);
+      expect(applied.baseline?.incomplete).toBe(false);
+      expect(preview.baseline?.incomplete).toBe(false);
+      expect(preview.diff).toBe(applied.diff);
+      expect(preview.changed).toEqual(applied.changed);
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
   });
-  try {
-    const config = path.join(root, "oxlint.config.ts");
-    const authored = await Bun.file(config).text();
-    await Bun.write(
-      path.join(root, ".gitignore"),
-      "node_modules/\nlocal-lint/\n"
-    );
-    await Bun.write(
-      path.join(root, "local-lint/rules.mjs"),
-      'export default { meta: { name: "local" }, rules: {} };\n'
-    );
-    await Bun.write(
-      config,
-      authored.replace(
-        "extends: [preset]",
-        'extends: [preset], jsPlugins: ["./local-lint/rules.mjs"]'
-      )
-    );
-    await repair(root, false);
-    await Bun.write(path.join(root, file), linesOf(700));
-    const before = await snapshot(root);
-    const preview = await repair(root, true);
-    expect(await snapshot(root)).toEqual(before);
-    const applied = await repair(root, false);
-    expect(applied.changed).toEqual([generated, baseline]);
-    expect(applied.baseline?.incomplete).toBe(false);
-    expect(preview.baseline?.incomplete).toBe(false);
-    expect(preview.diff).toBe(applied.diff);
-    expect(preview.changed).toEqual(applied.changed);
-  } finally {
-    await rm(root, { force: true, recursive: true });
-  }
-});
+}
