@@ -126,6 +126,7 @@ export const settleBaseline = async (
       ? EMPTY
       : nextRecord(plan, result.steps, record?.entries, {
           acceptNew: !upkeep && request.acceptNew === true,
+          ceilings: record?.ceilings,
           confirmedOnly: upkeep,
           gone: new Set(dropped),
           held,

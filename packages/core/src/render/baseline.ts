@@ -28,7 +28,7 @@ export const renderBaseline = (report: RulesBaselineReport): string => {
               (one) =>
                 `  ${one.path}: ${one.found} of ${one.rule}, and the record allows ${one.recorded}`
             ),
-            "Fix them, or run the command with `--accept-new` to record them.",
+            "Fix the findings or use `--accept-new` for those a count can cover. A count cannot raise a numeric ceiling.",
           ].join("\n"),
         ];
   if (diff === "" && report.incomplete && report.recorded.files === 0) {
