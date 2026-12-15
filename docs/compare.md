@@ -142,7 +142,7 @@ rope compare --allow-code markdownlint
 | `extensions` | Code a config names for the old linter to load: `customRules`, `markdownItPlugins` and `modulePaths`. |
 | `markdownlint` | Both of the above, for markdownlint only. |
 
-A kind applies to every replaced tool. A tool's name applies to that tool alone. `--allow-code` with no name, or with a name that is not on this list, stops the run with exit code 2 and says what it takes. Given more than once, the flag allows every name it was given. The flag belongs to `compare` only.
+A kind applies to every replaced tool. A tool's name applies to that tool alone. An unknown name stops the run with exit code 2 and lists the built-ins and names defined by the repository. An empty flag also stops the run. Given more than once, the flag allows every name it was given. The flag belongs to `compare` only.
 
 Every word after `--allow-code` is read as one name, up to the next option or `--`. A path there is not taken for a path: it is a name Ropes does not know, and the run stops. So is a word with a comma in it, since no name holds one. Put the command first, and paths before the flag or after `--`:
 
@@ -153,9 +153,32 @@ rope compare --allow-code config -- docs
 
 The names can also follow an equals sign, with commas between them. That form takes nothing else, so paths can follow it: `rope compare --allow-code=config,extensions docs`.
 
-Only the command line turns this on. No file in the repository and no setting in `ropes.toml` can, so a checkout cannot allow its own code to run.
+### Allowing specific files
 
-A run that was allowed code says so, whether or not anything needed it. The plain report names the flag as it was given and lists each file whose code ran, with the kind that let it. In the JSON report `allowedCode` holds the names given, and each entry under `findings` and `rules` has `ranCode`, a list of `file` and `kind`, when code ran for it. For `extensions` the file is the config that names the code. A config script that failed is still listed, because it ran.
+A repository can give a short name to a set of files. Only a caller who explicitly selects that name grants permission for the comparison. Review the definition and the files it names before using it. A name can mean something different on another branch.
+
+For example, a Markdown project uses a local rule in `.markdownlint-cli2.jsonc` and wants a comparison that runs only that custom rule.
+
+```json
+{ "customRules": ["./rules/no-todo.cjs"] }
+```
+
+In `ropes.toml`, add the following table alongside the existing `pilot = 0` marker.
+
+```toml
+[compare.allow-code.reviewed-docs.markdownlint]
+extensions = ["rules/no-todo.cjs"]
+```
+
+Run `rope compare --allow-code reviewed-docs`. If the old config also names `./rules/other.cjs`, Ropes stops before starting the old linter and reports the missing permission. It cannot compare faithfully by silently dropping that rule.
+
+- The table names the bundle and then the replaced tool. Names start with a lowercase letter or digit and may also contain hyphens. Built-in names are reserved. Use a separate table for each tool. A bundle cannot refer to another bundle.
+- Each table needs a nonempty `config` list, a nonempty `extensions` list, or both. Write exact file paths from the repository root with forward slashes. Omit the leading `./` here. Globs, parent traversal, missing files and symbolic links cannot grant access.
+- A `config` list can name individual scripts such as `.markdownlint.cjs`. A file-scoped `extensions` list works with explicit local `./` entries in `customRules` from a data config. A runner script, package name, plugin list or module search path cannot establish which extension file the linter will load. Ropes leaves that comparison incomplete.
+- Selecting multiple names combines the files for each tool and kind. A broad built-in still allows its entire scope. For example, adding `--allow-code extensions` would allow all extensions, even when a narrower name was also supplied.
+- This permission controls the files loaded directly. A permitted script can run arbitrary code, import other files or write to disk. Trust its dependencies as well. The flag applies only to replaced tools.
+
+A run that was allowed code says so, whether or not anything needed it. The plain report names the flag as it was given and lists each file whose code ran, with the kind that let it. In the JSON report `allowedCode` holds the names given, and each entry under `findings` and `rules` has `ranCode`, a list of `file` and `kind`, when code ran for it. A file-scoped grant lists the direct custom-rule files. Broad `extensions` permission lists the config that names the code. A config script that failed is still listed, because it ran.
 
 Three things stay as they are with the flag:
 
