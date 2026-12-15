@@ -1,22 +1,11 @@
 import { expect } from "bun:test";
 import path from "node:path";
 
-import { lintFiles, withOxlint } from "./subprocess-fixture.ts";
+import { expectReports, lintFiles, withOxlint } from "./subprocess-fixture.ts";
 
 const config = {
   categories: { correctness: "off" },
   rules: { "ropes/no-unsanitized-git-env": "error" },
-};
-
-const assertGitCases = async (
-  invalid: Record<string, string>,
-  clean: Record<string, string>
-) => {
-  const result = await lintFiles(config, { ...invalid, ...clean });
-  expect(result.exitCode).toBe(1);
-  expect(
-    result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
-  ).toEqual(Object.keys(invalid).toSorted());
 };
 
 withOxlint(
@@ -39,7 +28,7 @@ withOxlint(
       "quoted.ts": "execSync('\"git.exe\" status');",
       "template.ts": `const command = \`git log \${ref}\`; exec(command);`,
     };
-    await assertGitCases(invalid, {
+    await expectReports(config, invalid, {
       "argv.ts":
         'execFile("git status", []); spawn("git-lfs", []); execSync("echo git status");',
       "defaults.ts": "const sh=Bun.$.env().env(gitSafeEnv()); sh`git status`;",
@@ -80,7 +69,7 @@ withOxlint(
       "unknown.ts":
         'Bun.spawn(["git"], {env: {...gitSafeEnv(), GIT_UNKNOWN:root}});',
     };
-    await assertGitCases(invalid, {
+    await expectReports(config, invalid, {
       "alias.ts":
         'const env=gitSafeEnv();const options={env}; function run(env) { Bun.spawn(["git"], options); }',
       "identity.ts":
@@ -110,7 +99,7 @@ withOxlint(
       "replace.ts":
         'execSync("git status",{env:{...gitSafeEnv(),GIT_CONFIG_COUNT:"1"}});',
     };
-    await assertGitCases(invalid, {
+    await expectReports(config, invalid, {
       "alias.ts":
         'import {gitSafeEnv as safe} from "./git"; const run=Bun.spawn; run(["git"],{env:safe()});',
       "cycle-calls.ts":
@@ -170,7 +159,7 @@ withOxlint(
         'import util from "node:util"; import cp from "child_process";const {execFile:run}=cp; const {promisify:wrap}=util;wrap(run)("git status",{shell:true});',
       "shell.ts": 'spawnSync("git status",{shell:true});',
     };
-    await assertGitCases(invalid, {
+    await expectReports(config, invalid, {
       "argv.ts": 'spawn("git status", {shell:false});',
       "bun-mode.ts": 'Bun.spawn(["git status"],{shell:true});',
       "fake.ts": 'const {spawn}=notChildProcess; spawn("git",[]);',
@@ -193,7 +182,7 @@ withOxlint(
       "snapshot.ts":
         "const cmd=Bun.$`git log`; Bun.$.env(gitSafeEnv()); await cmd;",
     };
-    await assertGitCases(invalid, {
+    await expectReports(config, invalid, {
       "alias-default.ts":
         'import {$ as sh} from "bun";sh.env(gitSafeEnv());await Bun.$`git log`;',
       "default.ts":
