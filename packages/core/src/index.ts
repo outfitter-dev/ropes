@@ -98,10 +98,21 @@ export { previewPolicy } from "./commands/policy-preview.ts";
 export { EXIT_CODE, exitCodeOf } from "./contracts/result.ts";
 export type { ExitCode, Result } from "./contracts/result.ts";
 export type { CheckTrace } from "./contracts/trace.ts";
+export { diagnoseRepairs } from "./commands/repair-diagnosis.ts";
+export type {
+  RepairDiagnosis,
+  RepairStepDiagnosis,
+  RepairStepEvidence,
+  RepairToolDiagnosis,
+} from "./commands/repair-diagnosis.ts";
 export { readRepairs, saveRepair } from "./commands/repairs.ts";
 export { resolveLocalCli } from "./commands/local-cli.ts";
 export type { LocalCliRequest } from "./commands/local-cli.ts";
-export type { RepairInput, RepairRecord } from "./contracts/repair.ts";
+export type {
+  RepairInput,
+  RepairPathProbe,
+  RepairRecord,
+} from "./contracts/repair.ts";
 
 export type { PresetRequest } from "./commands/preset-operation.ts";
 export type { PresetResponse } from "./contracts/preset.ts";

@@ -4,8 +4,20 @@ import { ToolStatusSchema } from "./doctor.ts";
 import { PlanSchema } from "./plan.ts";
 import { outcomeOf, ResultSchema } from "./result.ts";
 
+/** A bounded child PATH lookup. It is not evidence of an adapter's invocation. */
+export const RepairPathProbeSchema = z
+  .object({
+    // Accept a command name only. Local paths and arguments stay in the hook.
+    command: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/iu),
+    resolution: z.enum(["direct", "missing", "symlink", "unknown"]),
+  })
+  .readonly();
+export type RepairPathProbe = z.infer<typeof RepairPathProbeSchema>;
+
 /** An observed attempt, kept separately from its author's recommendation. */
 export const RepairInputSchema = z.object({
+  /** A fixture child PATH lookup. Absent in records written before this evidence existed. */
+  childPathProbe: RepairPathProbeSchema.optional(),
   convention: z.object({
     authored: z.object({
       failing: z.string(),

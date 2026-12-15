@@ -11,6 +11,7 @@ import {
 import { renderJson } from "@ropes/core/render";
 
 import { testGitEnv } from "../../core/tests/git-env.ts";
+import { observeRepairPath } from "./repair-path.ts";
 import { RATIONALE } from "./trace-fixture.ts";
 
 // A hook's `GIT_DIR` or a developer's Git config must not reach the fixture.
@@ -79,6 +80,7 @@ try {
   const revision = await git("rev-parse", "HEAD");
   const repository = await git("rev-list", "--max-parents=0", "HEAD");
   const recorded = await saveRepair(directory, {
+    childPathProbe: await observeRepairPath(),
     convention: {
       authored: {
         failing: 'import { PrivateType } from "./private/types";',
