@@ -1,4 +1,4 @@
-import { test } from "bun:test";
+import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -87,4 +87,16 @@ export const lintFiles = async (
   } finally {
     await rm(root, { force: true, recursive: true });
   }
+};
+
+export const expectReports = async (
+  config: Record<string, unknown>,
+  invalid: Readonly<Record<string, string>>,
+  clean: Readonly<Record<string, string>>
+): Promise<void> => {
+  const result = await lintFiles(config, { ...invalid, ...clean });
+  expect(result.exitCode).toBe(1);
+  expect(
+    result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
+  ).toEqual(Object.keys(invalid).toSorted());
 };

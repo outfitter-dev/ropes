@@ -1,7 +1,7 @@
 import { expect } from "bun:test";
 import path from "node:path";
 
-import { lintFiles, withOxlint } from "./subprocess-fixture.ts";
+import { expectReports, lintFiles, withOxlint } from "./subprocess-fixture.ts";
 
 const config = {
   categories: { correctness: "off" },
@@ -31,8 +31,7 @@ withOxlint(
       "overload.ts":
         "function probe(): void; function probe(id: number): void; function probe(id = pid) { process.kill(id, 0); } expect(() => probe()).toThrow();",
     };
-    const result = await lintFiles(config, {
-      ...invalid,
+    await expectReports(config, invalid, {
       "cycle.ts":
         "const a = () => b(); const b = () => a(); expect(a).toThrow();",
       "deferred.ts":
@@ -51,10 +50,6 @@ withOxlint(
       "supplied.ts":
         "expect(() => ((value = process.kill(pid, 0)) => value)(1)).toThrow();",
     });
-    expect(result.exitCode).toBe(1);
-    expect(
-      result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
-    ).toEqual(Object.keys(invalid).toSorted());
   }
 );
 
@@ -97,8 +92,7 @@ withOxlint(
       "void.ts":
         "const probe = (value = process.kill(pid, 0)) => value; expect(() => probe(void 0)).toThrow();",
     };
-    const result = await lintFiles(config, {
-      ...invalid,
+    await expectReports(config, invalid, {
       "deferred.ts":
         "const save = (f) => list.push(f); expect(() => save(() => process.kill(pid, 0))).toThrow();",
       "expect.ts":
@@ -112,10 +106,6 @@ withOxlint(
       "undefined.ts":
         "function check(undefined) { const probe = (value = process.kill(pid, 0)) => value; expect(() => probe(undefined)).toThrow(); }",
     });
-    expect(result.exitCode).toBe(1);
-    expect(
-      result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
-    ).toEqual(Object.keys(invalid).toSorted());
   }
 );
 
@@ -142,8 +132,7 @@ withOxlint(
       "truthy.ts":
         "const run=enabled=>enabled && process.kill(pid,0); expect(()=>run(true)).toThrow();",
     };
-    const result = await lintFiles(config, {
-      ...invalid,
+    await expectReports(config, invalid, {
       "branch.ts":
         "const probe=()=>process.kill(pid,0); const check=enabled=>enabled?probe():fail(); expect(()=>check(false)).toThrow();",
       "foreign.cjs":
@@ -160,10 +149,6 @@ withOxlint(
       "sibling-safe.ts":
         "const run=signal=>{const probe=()=>process.kill(pid,signal); const check=signal=>probe(); check(0);}; expect(()=>run(1)).toThrow();",
     });
-    expect(result.exitCode).toBe(1);
-    expect(
-      result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
-    ).toEqual(Object.keys(invalid).toSorted());
   }
 );
 
@@ -200,8 +185,7 @@ withOxlint(
       "returned.ts": "expect(()=>{return process.kill(pid,0);}).toThrow();",
       "thrown.ts": "expect(()=>{throw process.kill(pid,0);}).toThrow();",
     };
-    const result = await lintFiles(config, {
-      ...invalid,
+    await expectReports(config, invalid, {
       "after-return.ts": "expect(()=>{return;process.kill(pid,0);}).toThrow();",
       "after-throw.ts":
         "expect(()=>{throw new Error(); process.kill(pid,0);}).toThrow();",
@@ -212,10 +196,6 @@ withOxlint(
         "function make(n){ return ()=>process.kill(pid,n); } expect(make(1)).toThrow();",
       "while.ts": "expect(()=>{while(false)process.kill(pid,0);}).toThrow();",
     });
-    expect(result.exitCode).toBe(1);
-    expect(
-      result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
-    ).toEqual(Object.keys(invalid).toSorted());
   }
 );
 
@@ -234,8 +214,7 @@ withOxlint(
       "nullish.ts": `${defs}expect(null??unsafe).toThrowError();`,
       "repeated.ts": `${defs}const ok=false||true;expect((ok&&ok)?unsafe:safe).toThrow();`,
     };
-    const result = await lintFiles(config, {
-      ...invalid,
+    await expectReports(config, invalid, {
       "cycle.ts": `${defs}const x=true?y:unsafe,y=x;expect(x).toThrow();`,
       "deferred.ts": `${defs}expect(()=>(true?unsafe:safe)).toThrow();`,
       "inactive.ts": `${defs}expect(false?unsafe:safe).toThrow();`,
@@ -244,9 +223,5 @@ withOxlint(
       "nested-safe.ts": `${defs}expect(()=>{if((false||false)&&true)unsafe();}).toThrow();`,
       "unknown.ts": `${defs}expect(choose?unsafe:safe).toThrow();`,
     });
-    expect(result.exitCode).toBe(1);
-    expect(
-      result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
-    ).toEqual(Object.keys(invalid).toSorted());
   }
 );
