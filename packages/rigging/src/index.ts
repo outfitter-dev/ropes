@@ -12,7 +12,14 @@ import { inspectSuppressions } from "./suppressions.ts";
 import type { Finding, SourceFile } from "./types.ts";
 
 export { buildAuditBrief, renderAuditBriefMarkdown } from "./audit-brief.ts";
+export { buildAuditBriefReview } from "./audit-source-text.ts";
 export type { AuditBrief, AuditBriefItem } from "./audit-brief.ts";
+export type {
+  AuditBriefReview,
+  AuditConsumer,
+  AuditLocation,
+  SourceTextAuditItem,
+} from "./audit-source-text.ts";
 export type { Finding, SourceFile } from "./types.ts";
 
 export interface Report {
