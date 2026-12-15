@@ -98,7 +98,7 @@ preset = true
 
 ## Migrating from `tsc` and framework codegen
 
-Use `rope compare` before retiring `tsc`. Ropes runs `tsc --noEmit --incremental false --pretty false` read-only beside `bun check`, compares diagnostics per selected file, and reports compiler version differences, project `references` (`tsc -b`), and sibling test configs (such as `tsconfig.tests.json` in multi-package repositories like Trails).
+Use `rope compare` before retiring `tsc`. Ropes runs `tsc --noEmit --incremental false --pretty false` read-only beside `bun check`, compares diagnostics per selected file and calls out project `references` (`tsc -b`) and sibling test configs such as `tsconfig.tests.json`. With one root project, [require independent project coverage](compare.md#compare-typescript-project-inputs) to catch imports and generated declarations missing from the selection. Check compiler versions, options and any additional projects separately before changing the existing gate.
 
 Framework type generation (such as `next typegen`, `svelte-kit sync`, `nuxt prepare`, `astro sync`, or `react-router typegen`) stays in the repository's task runner—read-only `rope check` never invokes codegen or writes generated files. When `tsconfig.json` references framework-generated types that are missing on disk, `bun-check` exits `2` (`incomplete`) naming the missing artifact and the exact pre-step command to run first.
 

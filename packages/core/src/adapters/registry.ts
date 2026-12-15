@@ -33,7 +33,7 @@ import { rumdlAdapter } from "./rumdl/adapter.ts";
 import { RUMDL_TABLE, rumdlPresetAdapter } from "./rumdl/preset.ts";
 import { taploAdapter } from "./taplo/adapter.ts";
 import { terminologyAdapter } from "./terminology-text/adapter.ts";
-import { tsconfigPreset } from "./tsconfig/preset.ts";
+import { inheritedPreset, tsconfigPreset } from "./tsconfig/preset.ts";
 
 export { createAstCodemodEngine as createCodemodEngine } from "./ast-grep/codemod.ts";
 export { startTaploWorker as startBundledEngine } from "./taplo/wasm.ts";
@@ -108,6 +108,7 @@ export const adaptersFor = (
   compilerApiAdapter(pins.bun, "tsconfig.json"),
   bunCheckAdapter({
     configFile: "tsconfig.json",
+    inheritedPreset,
     keptImports: [...lintImports(), ...formatImports()],
     programInputs: ["tsconfig.json", "tsconfig.*.json", "*.json", "*.jsonc"],
     version: pins.bun,
