@@ -663,6 +663,25 @@
         "enabled": {
           "description": "Whether TypeScript is type checked. Off unless set to true.",
           "type": "boolean"
+        },
+        "projects": {
+          "description": "Check the complete root compiler project instead of individual files. Requires enabled = true.",
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?![\\\\/]|[A-Za-z]:)(?!(?:[\\s\\S]*[\\\\/])?\\.\\.(?:[\\\\/]|(?![\\s\\S])))"
+          }
+        },
+        "required_inputs": {
+          "description": "Exact repository-relative paths that must belong to the project, including generated declarations.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?![\\\\/]|[A-Za-z]:)(?!(?:[\\s\\S]*[\\\\/])?\\.\\.(?:[\\\\/]|(?![\\s\\S])))"
+          }
         }
       },
       "additionalProperties": false

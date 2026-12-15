@@ -17,6 +17,7 @@ import type {
 import { prepare } from "./prepare.ts";
 import type { CommandDeps, Prepared, PrepareResult } from "./prepare.ts";
 import { collectPreviewInputs } from "./preview-inputs.ts";
+import { previewProjects } from "./project-inputs.ts";
 import { CopyError, withCopy } from "./scratch.ts";
 import { setupLinkProblem } from "./setup-links.ts";
 import { prepareSetup } from "./setup.ts";
@@ -136,6 +137,9 @@ export const writePlan = async (
     if (checks?.ok === false) {
       return checks;
     }
+    const projects =
+      checks === undefined ? undefined : await previewProjects(checks.value);
+    paths.push(...(projects?.files ?? []));
     const inputs = await collectPreviewInputs(checks?.value ?? prepared);
     const uniqueInputs = [
       ...new Map(inputs.map((input) => [input.path, input])).values(),
@@ -150,7 +154,9 @@ export const writePlan = async (
         }
         return preview;
       },
-      uniqueInputs
+      uniqueInputs,
+      projects?.active === true ||
+        plan.batches.some((batch) => batch.project !== undefined)
     );
     return { ok: true, value: report };
   } catch (error) {

@@ -153,7 +153,7 @@ const scopedSteps = (batches: readonly PlanBatch[]): string[] =>
       batch.unit === "workspace" ? "Workspace" : `Package ${batch.package}`;
     return [
       [
-        `${scope} step for ${batch.adapter} covers`,
+        `${scope} step for ${batch.adapter}${batch.project === undefined ? "" : ` (${batch.project})`} covers`,
         ...batch.paths.map((path) => `  ${path}`),
       ].join("\n"),
     ];

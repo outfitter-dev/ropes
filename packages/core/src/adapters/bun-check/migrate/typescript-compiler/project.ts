@@ -23,6 +23,11 @@ export const readOnlyProject = (bin: string, config: string) => [
   "false",
   "--incremental",
   "false",
+  // These are paths. TypeScript clears them with null, even when inherited.
+  "--generateTrace",
+  "null",
+  "--generateCpuProfile",
+  "null",
   "--pretty",
   "false",
 ];

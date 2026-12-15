@@ -3,7 +3,15 @@ import { z } from "zod";
 import { BaselineSourceSchema, RecordedSchema } from "./baseline.ts";
 import { DelegatedSchema, ProtectedSchema } from "./delegation.ts";
 import { SharedFactsSchema } from "./facts.ts";
-import { PackageTargetSchema, TargetDecisionSchema } from "./targets.ts";
+import { PlanBatchSchema, PlanStepSchema } from "./plan-step.ts";
+import { TargetDecisionSchema } from "./targets.ts";
+
+export {
+  PlanBatchSchema,
+  PlanStepSchema,
+  RecoverySchema,
+} from "./plan-step.ts";
+export type { PlanBatch, PlanStep, Recovery } from "./plan-step.ts";
 
 /**
  * Provisional and unstable. The schema version covers the plan, the result
@@ -80,50 +88,6 @@ export const SelectionSchema = z.discriminatedUnion("kind", [
 ]);
 export type Selection = z.infer<typeof SelectionSchema>;
 
-/** A bundled method an adapter may use after a specific engine failure. */
-export const RecoverySchema = z
-  .object({
-    /** The immutable bundled dependency providing this engine. */
-    package: z.string().min(1),
-    platform: z.enum(["darwin", "linux", "win32"]),
-    tool: z.string().min(1),
-    version: z.string().min(1),
-    /** The precise failure that permits this recovery method to run. */
-    when: z.string().min(1),
-  })
-  .readonly();
-export type Recovery = z.infer<typeof RecoverySchema>;
-
-export const PlanStepSchema = z
-  .object({
-    /** Adapter id from the registry. */
-    adapter: z.string().min(1),
-    /** A required policy fact could not be decided. The step cannot run. */
-    incomplete: z.string().optional(),
-    /** Conditional recovery declared before the primary engine runs. */
-    recovery: RecoverySchema.optional(),
-    /**
-     * True when what the step keeps is the Ropes setup. Then `doctor --fix`
-     * writes it, and `fix` only checks it.
-     */
-    setup: z.boolean().optional(),
-    /** Declared API support evidence consumed by this engine start. */
-    target: PackageTargetSchema.optional(),
-    /**
-     * A wider range the step also accepts, with a notice, when the installed
-     * tool is newer than the pin in `versionRange`. Absent in a strict run.
-     */
-    tolerates: z.string().min(1).optional(),
-    /** The external tool the adapter drives. */
-    tool: z.string().min(1),
-    /** The version of the tool the step needs. */
-    versionRange: z.string().min(1),
-    /** Whether the step may write: under `fix`, or `doctor --fix` for setup. */
-    writes: z.boolean(),
-  })
-  .readonly();
-export type PlanStep = z.infer<typeof PlanStepSchema>;
-
 /**
  * Why a path is left out, and the setting that decided it: the Ropes
  * config, or the mark git carries for a generated file.
@@ -144,24 +108,6 @@ export const IgnoredSchema = z
   .object({ adapter: z.string().min(1), tool: z.string().min(1) })
   .readonly();
 export type Ignored = z.infer<typeof IgnoredSchema>;
-
-/**
- * One start of an engine for a set of selected files. The batches are
- * what `check` and `fix` run, in this order.
- */
-export const PlanBatchSchema = PlanStepSchema.unwrap()
-  .extend({
-    /** The root-relative package directory. `.` is the workspace itself. */
-    package: z.string().min(1),
-    /** Root-relative files, in plan order. Never empty. */
-    paths: z.array(z.string().min(1)).min(1).readonly(),
-    /** The rules the start runs, for an adapter that ships rule packs. */
-    rules: z.array(z.string().min(1)).readonly().optional(),
-    /** Project scope. Absent for adapters that operate on independent files. */
-    unit: z.enum(["package", "workspace"]).optional(),
-  })
-  .readonly();
-export type PlanBatch = z.infer<typeof PlanBatchSchema>;
 
 /**
  * The part a kept file plays in a tool's config. `preset` is what Ropes

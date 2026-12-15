@@ -93,9 +93,38 @@ export const OPT_IN = {
         "Shipped rule packs, by name, that are run. `rope rules adopt` writes this."
       ),
   }),
-  typescript: optInPreset("TypeScript compiler options").extend(
-    optInSwitch("TypeScript is type checked")
-  ),
+  typescript: optInPreset("TypeScript compiler options")
+    .extend({
+      ...optInSwitch("TypeScript is type checked"),
+      projects: z
+        .array(z.string().min(1).regex(REPO_FOLDER))
+        .min(1)
+        .optional()
+        .describe(
+          "Check the complete root compiler project instead of individual files. Requires enabled = true."
+        ),
+      required_inputs: z
+        .array(z.string().min(1).regex(REPO_FOLDER))
+        .optional()
+        .describe(
+          "Exact repository-relative paths that must belong to the project, including generated declarations."
+        ),
+    })
+    .refine(
+      (settings) =>
+        settings.projects === undefined || settings.enabled === true,
+      {
+        message: "projects requires enabled = true",
+      }
+    )
+    .refine(
+      (settings) =>
+        settings.required_inputs === undefined ||
+        settings.projects !== undefined,
+      {
+        message: "required_inputs requires projects",
+      }
+    ),
   workflows: z.strictObject(
     optInSwitch("GitHub Actions workflow files are checked")
   ),

@@ -15,12 +15,7 @@ import path from "node:path";
 import type { PreviewInput } from "../adapters/adapter.ts";
 import { toRootRelative } from "../config/root.ts";
 import { filesUnder } from "./files.ts";
-import {
-  inModules,
-  linkModules,
-  linkPackageModules,
-  nest,
-} from "./scratch-modules.ts";
+import { inModules, linkPackageModules, nest } from "./scratch-modules.ts";
 
 const under = (dir: string, file: string): boolean =>
   file === dir || file.startsWith(`${dir}${path.sep}`);
@@ -115,7 +110,8 @@ export const withCopy = async <T>(
   root: { readonly root: string; readonly vcsRoot: string },
   also: readonly string[],
   body: (copy: string) => Promise<T>,
-  inputs: readonly PreviewInput[] = []
+  inputs: readonly PreviewInput[] = [],
+  project = false
 ): Promise<T> => {
   const base = await realpath(await mkdtemp(path.join(tmpdir(), "ropes-dry-")));
   try {
@@ -126,8 +122,11 @@ export const withCopy = async <T>(
       [...dirs].map((dir) => mkdir(path.join(copy, dir), { recursive: true }))
     );
     await Promise.all(files.map((file) => place(root.root, copy, file)));
-    await linkModules(root.root, copy);
-    await linkPackageModules(root.root, copy, dirs, inputs);
+    try {
+      await linkPackageModules(root.root, copy, dirs, inputs, project);
+    } catch {
+      throw new CopyError("project dependencies");
+    }
     for (const input of inputs) {
       const target = path.join(copy, input.path);
       const located = await toRootRelative(copy, copy, target);

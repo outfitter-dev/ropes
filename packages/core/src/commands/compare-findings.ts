@@ -120,7 +120,10 @@ export const handedTo = (
         )
     )
     .map((entry) => entry.path)
-    .filter((file) => there.has(file));
+    .filter(
+      (file) =>
+        there.has(file) || adapter.descriptor.project?.inputs.has(file) === true
+    );
 
 /**
  * For each check that took over from another tool the repository still has

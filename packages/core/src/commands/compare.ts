@@ -14,7 +14,7 @@ import { renderCompare } from "../render/compare.ts";
 import type { Command, Operation, ReadRequest } from "./command.ts";
 import { adoptionGates } from "./compare-adoption.ts";
 import { allowing, NO_NAME } from "./compare-allow.ts";
-import { compareFindings } from "./compare-findings.ts";
+import { compareFindings, handedTo } from "./compare-findings.ts";
 import { unfit } from "./compare-fit.ts";
 import type { Asked } from "./compare-fit.ts";
 import { compareRules } from "./compare-rules.ts";
@@ -22,10 +22,6 @@ import { compareExitCode, verdictOf } from "./compare-verdict.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps, Prepared } from "./prepare.ts";
 import { toolIgnores } from "./tool-ignores.ts";
-
-const runs = (entry: PlannedPath, id: string): boolean =>
-  entry.skipped === undefined &&
-  entry.steps.some((step) => step.adapter === id && step.setup !== true);
 
 /** Why Ropes does not hand `file` to the adapter, though its tool reads it. */
 const leftOut = (
@@ -86,7 +82,9 @@ const compareOne = async (
   const { plan, root } = prepared;
   const { id, tool } = adapter.descriptor;
   const project =
-    on && request.requireAdapters?.includes(id) === true
+    on &&
+    (adapter.descriptor.project !== undefined ||
+      request.requireAdapters?.includes(id) === true)
       ? adapter.projectCoverage
       : undefined;
   if (project !== undefined && plan.selection.kind !== "workspace") {
@@ -172,12 +170,7 @@ export const runCompare = async (
   const answers = await Promise.all(
     adapters.map((adapter) => {
       // A file Ropes keeps is planned before it exists. No tool lists it.
-      const mine = new Set(
-        plan.paths
-          .filter((entry) => runs(entry, adapter.descriptor.id))
-          .map((entry) => entry.path)
-          .filter((file) => there.has(file))
-      );
+      const mine = new Set(handedTo(adapter, prepared.value, there));
       // Policy decides whether a failed list matters. A check that is on
       // for a file of the run may still be handed none, when `include`
       // leaves its files out.
