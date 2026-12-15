@@ -8,6 +8,7 @@ import {
   oxlintAdapter,
   SUPPORTED_RANGE,
 } from "../src/adapters/oxlint/adapter.ts";
+import { outcomesFromExit } from "../src/adapters/oxlint/run.ts";
 import { adaptersFor } from "../src/adapters/registry.ts";
 import { createCommands } from "../src/commands/registry.ts";
 import type { PlannedPath } from "../src/contracts/plan.ts";
@@ -50,15 +51,6 @@ const inRepo = async <T>(
     await rm(root, { force: true, recursive: true });
   }
 };
-
-/** A stand-in executable that prints `stdout` and exits with `code`. */
-const fake = async (root: string, name: string, stdout: string, code: number) =>
-  await fakeCommand(
-    path.join(root, `fake-lint-${name}`),
-    `process.stdout.write(${JSON.stringify(`${stdout}\n`)});
-process.exit(${code});
-`
-  );
 
 test("the adapter is off until asked for, writes, and follows a pin", () => {
   expect(oxlintAdapter().descriptor).toMatchObject({
@@ -143,74 +135,81 @@ test("a file that is not there yet is left to the adapter that keeps it", async 
   });
 });
 
-test("a run that linted fewer files than it was given passes none of them", async () => {
-  await inRepo({ "a.ts": "", "b.ts": "" }, async (root) => {
-    const command = await fake(
-      root,
-      "one-file",
-      JSON.stringify({ diagnostics: [], number_of_files: 1 }),
-      0
+withEngine(
+  "a partial report isolates the ignored file on the second pass",
+  async () => {
+    await inRepo(
+      {
+        ".oxlintrc.json": JSON.stringify({ ignorePatterns: ["b.ts"] }),
+        "a.ts": "export const a = 1;\n",
+        "b.ts": "export const b = 1;\n",
+      },
+      async (root) => {
+        const outcomes = await oxlintAdapter().check({
+          package: ".",
+          paths: ["a.ts", "b.ts"],
+          root,
+        });
+        expect(outcomes).toEqual([
+          { findings: [], path: "a.ts", status: "passed" },
+          {
+            findings: [],
+            path: "b.ts",
+            reason: "oxlint linted 0 of the 1 files it was given",
+            status: "incomplete",
+          },
+        ]);
+      }
     );
-    const outcomes = await oxlintAdapter({ command }).check({
-      package: ".",
-      paths: ["a.ts", "b.ts"],
-      root,
-    });
-    // Each file is then run by itself, and the stand-in still says one.
-    expect(outcomes.map((outcome) => outcome.status)).toEqual([
-      "passed",
-      "passed",
-    ]);
-    const none = await fake(
-      root,
-      "no-files",
-      JSON.stringify({ diagnostics: [], number_of_files: 0 }),
-      0
-    );
-    const outcome = await checkOne(oxlintAdapter({ command: none }), {
-      path: "a.ts",
-      root,
-    });
-    expect(outcome).toMatchObject({
-      reason: "oxlint linted 0 of the 1 files it was given",
-      status: "incomplete",
-    });
-  });
-});
+  }
+);
 
-test("an exit code that is not 0 or 1, or a report that cannot be read, is incomplete", async () => {
-  await inRepo({ "a.ts": "" }, async (root) => {
-    const crashed = await fake(root, "crashed", "", 2);
-    expect(
-      await checkOne(oxlintAdapter({ command: crashed }), {
-        path: "a.ts",
-        root,
-      })
-    ).toMatchObject({ status: "incomplete" });
-    const garbled = await fake(root, "garbled", "Failed to parse config", 1);
-    expect(
-      await checkOne(oxlintAdapter({ command: garbled }), {
-        path: "a.ts",
-        root,
-      })
-    ).toMatchObject({
+test("unusable reports leave every requested file incomplete with the exact reason", () => {
+  const input = { package: ".", paths: ["a.ts", "b.ts"], root: "." };
+  const report = JSON.stringify({ diagnostics: [], number_of_files: 2 });
+  const cases = [
+    {
+      exitCode: 2,
+      reason: "oxlint exited 2: no message",
+      stderr: "",
+      stdout: "",
+    },
+    {
+      exitCode: 2,
+      reason: "oxlint exited 2: invalid option",
+      stderr: "invalid option\nhelp",
+      stdout: report,
+    },
+    {
+      exitCode: 1,
       reason:
         "oxlint ran, but oxlint printed a report Ropes cannot read: Failed to parse config",
-      status: "incomplete",
-    });
-    const silent = await fake(
-      root,
-      "silent",
-      JSON.stringify({ diagnostics: [], number_of_files: 1 }),
-      1
-    );
-    expect(
-      await checkOne(oxlintAdapter({ command: silent }), { path: "a.ts", root })
-    ).toMatchObject({
+      stderr: "",
+      stdout: "Failed to parse config\n",
+    },
+    {
+      exitCode: 0,
+      reason: "oxlint linted 1 of the 2 files it was given",
+      stderr: "",
+      stdout: JSON.stringify({ diagnostics: [], number_of_files: 1 }),
+    },
+    {
+      exitCode: 1,
       reason: "oxlint exited 1 without reporting a finding",
-      status: "incomplete",
-    });
-  });
+      stderr: "",
+      stdout: report,
+    },
+  ];
+  for (const { reason, ...exit } of cases) {
+    expect(outcomesFromExit(input, exit)).toEqual(
+      input.paths.map((file) => ({
+        findings: [],
+        path: file,
+        reason,
+        status: "incomplete",
+      }))
+    );
+  }
 });
 
 test("a TypeScript file gets a lint step only when the config switches lint on", async () => {
