@@ -106,6 +106,19 @@ test("a scoped config must be a canonical regular nonsymlink file", async () => 
   expect(await Bun.file(marker).exists()).toBe(false);
 });
 
+test("a directory at a script entry cannot make a comparison disappear", async () => {
+  const runner = ".markdownlint-cli2.cjs";
+  await mkdir(path.join(root, runner));
+  const leave = scoped({ config: [runner] });
+  for (const result of await Promise.all([
+    oldFindings(root, ["a.md"], leave),
+    oldRules(root, "rumdl", leave),
+  ])) {
+    expect(result).toMatchObject({ ok: false, tool: "markdownlint" });
+    expect(JSON.stringify(result)).toContain("regular nonsymlink file");
+  }
+});
+
 test("a scoped nested config is refused before markdownlint starts", async () => {
   const marker = path.join(root, "nested-ran");
   await write(".markdownlint.json", "{}\n");

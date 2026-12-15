@@ -4,8 +4,8 @@ import type { ToolTable } from "../../../../contracts/config.ts";
 import type { Retired } from "../../../adapter.ts";
 import { leftovers } from "./leftovers.ts";
 import { merge } from "./merge.ts";
+import { CONFIG_FILES, fileExists, present } from "./names.ts";
 import { gathered } from "./rules.ts";
-import { CONFIG_FILES, present } from "./source.ts";
 
 /** What a config says it extends. Throws when the text is not TOML. */
 export const extendsOf = (text: string): unknown => {
@@ -83,7 +83,7 @@ const reasons = async (
  */
 export const retired = async (setup: Setup): Promise<Retired | null> => {
   const [files, left] = await Promise.all([
-    present(setup.root, CONFIG_FILES),
+    present(setup.root, CONFIG_FILES, fileExists),
     leftovers(setup.root),
   ]);
   const needs = [setup.config];

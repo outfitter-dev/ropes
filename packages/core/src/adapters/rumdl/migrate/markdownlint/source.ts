@@ -16,13 +16,7 @@ import {
 import type { ScriptReader } from "./names.ts";
 import { runnerNotes, SETTLED } from "./notes.ts";
 
-export {
-  CONFIG_FILES,
-  CONFIG_INPUTS,
-  PACKAGE,
-  PACKAGE_KEY,
-  present,
-} from "./names.ts";
+export { CONFIG_INPUTS, PACKAGE, PACKAGE_KEY } from "./names.ts";
 export type { ScriptReader } from "./names.ts";
 
 const Table = z.record(z.string(), z.unknown());
