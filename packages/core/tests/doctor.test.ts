@@ -11,7 +11,7 @@ import { createCommands } from "../src/commands/registry.ts";
 import { DoctorReportSchema } from "../src/contracts/doctor.ts";
 import { FixReportSchema } from "../src/contracts/fix.ts";
 import { parsePlan } from "../src/contracts/parse.ts";
-import { FIXED, PASSED, fakeAdapter } from "./fake-adapter.ts";
+import { FINDINGS, FIXED, PASSED, fakeAdapter } from "./fake-adapter.ts";
 
 const KEPT = ".ropes/generated/notes.toml";
 const SHIPPED = "width = 80\n";
@@ -97,6 +97,34 @@ test("doctor reports the setup and writes nothing without --fix", async () => {
   expect(await exists(KEPT)).toBe(false);
   const plain = await run("doctor", { json: false });
   expect(plain.output).toContain("Run `rope doctor --fix`. Exit code 1.");
+});
+
+test("dry-run checks the record with repaired setup and preserves the checkout", async () => {
+  const baseline = ".ropes/baseline.json";
+  const before = JSON.stringify({
+    entries: { "a.md": { "fake/fake/rule": 1 } },
+    version: 0,
+  });
+  await Bun.write(path.join(root, baseline), before);
+  const reads = async (dir: string) =>
+    (await Bun.file(path.join(dir, KEPT))
+      .text()
+      .catch(() => "")) === SHIPPED;
+  const adapter = fakeAdapter({
+    check: async (input) => ((await reads(input.root)) ? PASSED : FINDINGS),
+  });
+  const preview = await run("doctor", { dryRun: true, fix: true }, [
+    kept,
+    adapter,
+  ]);
+  const dry = DoctorReportSchema.parse(JSON.parse(preview.output ?? ""));
+  expect(await exists(KEPT)).toBe(false);
+  expect(await text(baseline)).toBe(before);
+  const actual = await run("doctor", { fix: true }, [kept, adapter]);
+  const fixed = DoctorReportSchema.parse(JSON.parse(actual.output ?? ""));
+  expect(fixed.baseline?.skipped).toBe(1);
+  expect(dry.baseline).toEqual(fixed.baseline);
+  expect(await text(baseline)).toBe(before);
 });
 
 test("doctor --fix writes the setup and nothing of the repository's own", async () => {

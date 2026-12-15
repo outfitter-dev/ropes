@@ -8,6 +8,20 @@ import { gitIndexOverrideFor } from "./git-index-env.ts";
 import { protectedWriteAt } from "./protected-config.ts";
 import { outside } from "./relocate.ts";
 
+/** A directory or dangling link at the record path holds no findings. */
+export const strayBaseline = async (
+  root: string
+): Promise<string | undefined> => {
+  const found = await lstat(path.join(root, BASELINE_FILE)).catch(() => null);
+  if (found === null || found.isFile()) {
+    return undefined;
+  }
+  if (await Bun.file(path.join(root, BASELINE_FILE)).exists()) {
+    return undefined;
+  }
+  return `${BASELINE_FILE} is ${found.isSymbolicLink() ? "a link that leads to no file" : "not a file"}, so no record is read.`;
+};
+
 /** Why Ropes must not write the record at its path, if anything says so. */
 export const blocked = async (
   root: string,

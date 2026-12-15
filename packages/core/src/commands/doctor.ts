@@ -14,7 +14,7 @@ import type {
   Operation,
   ReadRequest,
 } from "./command.ts";
-import { baselineUpkeep } from "./doctor-baseline.ts";
+import { baselineUpkeep, refreshAfterBaseline } from "./doctor-baseline.ts";
 import { writePlan } from "./fix.ts";
 import type { FixRun } from "./fix.ts";
 import { idleOf } from "./idle.ts";
@@ -126,33 +126,6 @@ const workspaceStatus = async (
   };
 };
 
-const refreshAfterBaseline = async (
-  setup: Prepared,
-  first: FixReport,
-  also: readonly string[],
-  shouldRefresh: boolean
-): Promise<Operation<FixReport>> => {
-  if (!shouldRefresh) {
-    return { ok: true, value: first };
-  }
-  const refreshed = await writePlan(setup, {
-    also,
-    dryRun: false,
-    mode: "doctor",
-  });
-  if (!refreshed.ok) {
-    return refreshed;
-  }
-  return {
-    ok: true,
-    value: {
-      ...refreshed.value,
-      changed: [...new Set([...first.changed, ...refreshed.value.changed])],
-      diff: `${first.diff}${refreshed.value.diff}`,
-    },
-  };
-};
-
 /**
  * `rope doctor` checks the Ropes setup: the files Ropes keeps, and the
  * tools the plan needs. It also names the rule packs that apply here and are
@@ -183,8 +156,23 @@ const inspectDoctor = async (
   const old = fixing
     ? await oldConfigs(setup.adapters, setup.plan, root, setup.config)
     : null;
+  const upkeep = (previewRoot?: string) =>
+    baselineUpkeep(
+      root,
+      {
+        dryRun: request.dryRun === true,
+        fix: fixing,
+        ...(previewRoot === undefined ? {} : { previewRoot }),
+        strict: request.strict === true,
+      },
+      deps
+    );
+  let preview: { baseline: DoctorReport["baseline"] } | undefined;
   const ran: FixRun = fixing
     ? await writePlan(setup, {
+        afterPreview: async (copy) => {
+          preview = { baseline: await upkeep(copy) };
+        },
         also: old?.files ?? [],
         dryRun: request.dryRun === true,
         mode: "doctor",
@@ -202,22 +190,14 @@ const inspectDoctor = async (
   if (typeof found === "string") {
     return { error: found, ok: false };
   }
-  const baseline = await baselineUpkeep(
-    root,
-    {
-      dryRun: request.dryRun === true,
-      fix: fixing,
-      strict: request.strict === true,
-    },
-    deps
-  );
+  const baseline = preview === undefined ? await upkeep() : preview.baseline;
   // If baseline upkeep lowered ceilings in `.ropes/baseline.json`, re-project
   // managed tool configs in the same run so overrides reflect the new limits.
   const synced = await refreshAfterBaseline(
     setup,
     ran.value,
     old?.files ?? [],
-    fixing && baseline?.written === true && request.dryRun !== true
+    baseline
   );
   if (!synced.ok) {
     return { error: synced.error, ok: false };

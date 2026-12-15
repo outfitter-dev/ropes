@@ -92,6 +92,8 @@ export interface WriteOptions {
   readonly mode: WriteMode;
   /** Files a dry run's copy must hold even when git ignores them. */
   readonly also?: readonly string[];
+  /** Inspect the repaired setup before the dry run discards its copy. */
+  readonly afterPreview?: (copy: string) => Promise<void>;
 }
 
 /**
@@ -134,7 +136,13 @@ export const writePlan = async (
     const report = await withCopy(
       root,
       paths,
-      (copy) => apply(prepared, copy, { dryRun, mode }),
+      async (copy) => {
+        const preview = await apply(prepared, copy, { dryRun, mode });
+        if (preview.changed.length > 0) {
+          await options.afterPreview?.(copy);
+        }
+        return preview;
+      },
       uniqueInputs
     );
     return { ok: true, value: report };

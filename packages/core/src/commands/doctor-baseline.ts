@@ -1,12 +1,12 @@
-import { lstat } from "node:fs/promises";
-import path from "node:path";
-
 import { BASELINE_FILE } from "../contracts/baseline.ts";
 import type { BaselineUpkeep } from "../contracts/doctor.ts";
-import { absentFrom } from "./baseline-paths.ts";
+import type { FixReport } from "../contracts/fix.ts";
+import { absentFrom, strayBaseline } from "./baseline-paths.ts";
 import { readBaseline } from "./baseline.ts";
-import type { CommandDeps } from "./prepare.ts";
-import { settleBaseline } from "./rules-baseline.ts";
+import type { Operation } from "./command.ts";
+import { writePlan } from "./fix.ts";
+import type { CommandDeps, Prepared } from "./prepare.ts";
+import { prepareBaseline, settleBaseline } from "./rules-baseline.ts";
 
 const NOTHING = {
   checked: false,
@@ -19,25 +19,6 @@ const NOTHING = {
   skipped: 0,
   written: false,
 } satisfies BaselineUpkeep;
-
-/**
- * Something at the record's path that is no record: a folder, or a link
- * that leads to no file. The reader sees no file there, so `check` would run
- * as if nothing were recorded.
- */
-const stray = async (root: string): Promise<BaselineUpkeep | undefined> => {
-  const found = await lstat(path.join(root, BASELINE_FILE)).catch(() => null);
-  if (found === null || found.isFile()) {
-    return undefined;
-  }
-  if (await Bun.file(path.join(root, BASELINE_FILE)).exists()) {
-    return undefined;
-  }
-  return {
-    ...NOTHING,
-    problem: `${BASELINE_FILE} is ${found.isSymbolicLink() ? "a link that leads to no file" : "not a file"}, so no record is read.`,
-  };
-};
 
 /** Recorded files that are gone, found without running a check. */
 const report = async (root: string): Promise<BaselineUpkeep | undefined> => {
@@ -61,28 +42,30 @@ export const baselineUpkeep = async (
   root: string,
   on: {
     readonly dryRun: boolean;
+    readonly previewRoot?: string;
     readonly fix: boolean;
     readonly strict: boolean;
   },
   deps: CommandDeps
 ): Promise<BaselineUpkeep | undefined> => {
-  const astray = await stray(root);
+  const astray = await strayBaseline(root);
   if (astray !== undefined) {
-    return astray;
+    return { ...NOTHING, problem: astray };
   }
   if (!on.fix) {
     return await report(root);
   }
-  const ran = await settleBaseline(
-    { cwd: root, paths: [], strict: on.strict, yes: !on.dryRun },
-    deps,
-    true
-  );
+  const request = { cwd: root, paths: [], strict: on.strict, yes: !on.dryRun };
+  const prepared = await prepareBaseline(request, deps, on.previewRoot);
+  if (!prepared.ok) {
+    return { ...NOTHING, problem: prepared.error };
+  }
+  if (prepared.value.plan.baseline === undefined) {
+    return undefined;
+  }
+  const ran = await settleBaseline(request, prepared.value, "upkeep");
   if (!ran.ok) {
     return { ...NOTHING, problem: ran.error };
-  }
-  if (ran.value === undefined) {
-    return undefined;
   }
   const { report: settled, skipped } = ran.value;
   return {
@@ -99,5 +82,32 @@ export const baselineUpkeep = async (
       : [],
     skipped,
     written: settled.written,
+  };
+};
+
+export const refreshAfterBaseline = async (
+  setup: Prepared,
+  first: FixReport,
+  also: readonly string[],
+  baseline: BaselineUpkeep | undefined
+): Promise<Operation<FixReport>> => {
+  if (first.dryRun || baseline?.written !== true) {
+    return { ok: true, value: first };
+  }
+  const refreshed = await writePlan(setup, {
+    also,
+    dryRun: false,
+    mode: "doctor",
+  });
+  if (!refreshed.ok) {
+    return refreshed;
+  }
+  return {
+    ok: true,
+    value: {
+      ...refreshed.value,
+      changed: [...new Set([...first.changed, ...refreshed.value.changed])],
+      diff: `${first.diff}${refreshed.value.diff}`,
+    },
   };
 };
