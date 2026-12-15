@@ -4,10 +4,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { RepairRecordSchema } from "../src/contracts/repair.ts";
-import { check, parseResult, readRepairs, saveRepair } from "../src/index.ts";
-import type { RepairInput, Result } from "../src/index.ts";
+import {
+  check,
+  diagnoseRepairs,
+  parseResult,
+  readRepairs,
+  saveRepair,
+} from "../src/index.ts";
 import { withFixture } from "./acceptance-repo.ts";
 import resultFixture from "./fixtures/result.json" with { type: "json" };
+import { inputFor } from "./repair-input.ts";
 
 const missing = async (file: string): Promise<boolean> => {
   try {
@@ -17,26 +23,6 @@ const missing = async (file: string): Promise<boolean> => {
     return error instanceof Error && "code" in error && error.code === "ENOENT";
   }
 };
-
-const inputFor = (result: Result): RepairInput => ({
-  convention: {
-    authored: {
-      failing: "private import",
-      passing: "public import",
-      rationale: "Use the public entry point.",
-    },
-    file: "rules/private-import.yml",
-    hash: "rule-version",
-    rule: "local/private-import",
-  },
-  edit: { baseFiles: {}, baseRevision: "fixture", patch: "" },
-  event: { host: "claude-code", id: "event", session: "session" },
-  original: result,
-  policy: { file: "ropes.toml", hash: "policy-version" },
-  repository: "fixture",
-  result,
-  tools: [],
-});
 
 test.each([2, 3, 4, 5, 6, 7])(
   "the offline reader preserves version %i observations verbatim",
@@ -84,7 +70,8 @@ test.each([2, 3, 4, 5, 6, 7])(
           schemaVersion: 1,
         })
       );
-      const observed: unknown = await readRepairs(directory);
+      const read = await readRepairs(directory);
+      const observed: unknown = read;
       expect(observed).toEqual({
         ok: true,
         value: [
@@ -97,6 +84,15 @@ test.each([2, 3, 4, 5, 6, 7])(
           },
         ],
       });
+      if (!read.ok) {
+        throw new Error("Expected archived repair records.");
+      }
+      const diagnoses = diagnoseRepairs(read.value);
+      expect(diagnoses[0]?.steps[0]).toMatchObject({
+        current: { observed: true },
+        original: { observed: true },
+      });
+      expect(diagnoses[0]?.tools).toEqual([]);
     } finally {
       await rm(directory, { force: true, recursive: true });
     }

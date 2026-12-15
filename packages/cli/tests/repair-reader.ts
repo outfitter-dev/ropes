@@ -1,4 +1,4 @@
-import { readRepairs } from "@ropes/core";
+import { diagnoseRepairs, readRepairs } from "@ropes/core";
 
 const [directory] = process.argv.slice(2);
 if (directory === undefined) {
@@ -13,6 +13,7 @@ console.log(
     history.value.map((record) => ({
       authored: record.convention.authored,
       capturedAt: record.capturedAt,
+      diagnosis: diagnoseRepairs([record])[0],
       edit: record.edit,
       evidence: record.evidence,
       findings: record.result.steps.flatMap((step) => step.findings),

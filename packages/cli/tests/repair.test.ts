@@ -2,8 +2,9 @@ import { expect, test } from "bun:test";
 import { mkdtemp, readdir, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { parseResult, readRepairs } from "@ropes/core";
+import { diagnoseRepairs, parseResult, readRepairs } from "@ropes/core";
 import { renderJson } from "@ropes/core/render";
 
 import {
@@ -12,19 +13,16 @@ import {
   runEntry,
   withFixture,
 } from "../../core/tests/acceptance-repo.ts";
-import { testGitEnv } from "../../core/tests/git-env.ts";
+import { testGitEnv as fixtureEnv } from "../../core/tests/git-env.ts";
 import manifest from "../package.json" with { type: "json" };
+import { linkRepairTools } from "./repair-path.ts";
 import { FILES, RATIONALE } from "./trace-fixture.ts";
 
-const HOOK = new URL("repair-hook.ts", import.meta.url);
-const READER = new URL("repair-reader.ts", import.meta.url);
+const HOOK = fileURLToPath(new URL("repair-hook.ts", import.meta.url));
+const READER = fileURLToPath(new URL("repair-reader.ts", import.meta.url));
 const ROPE = new URL(manifest.bin.rope, new URL("../", import.meta.url));
 
 // A hook's `GIT_DIR` or a developer's Git config must not reach the fixture.
-const fixtureEnv = (
-  extra: Record<string, string>
-): Record<string, string | undefined> => testGitEnv(extra);
-
 const checkFixture = async (cwd: string) => {
   const ran = await runEntry(ROPE, ["check", "--json"], cwd);
   const result = parseResult(json(ran));
@@ -35,18 +33,27 @@ const checkFixture = async (cwd: string) => {
 };
 
 test("a fresh offline reader recovers the failed attempt and verified repair", async () => {
-  if (Bun.which("ast-grep") === null) {
+  const astGrep = Bun.which("ast-grep");
+  if (astGrep === null) {
     console.warn(
       "skipped: ast-grep is not on PATH, so the offline repair proof did not run"
     );
     return;
+  }
+  const git = Bun.which("git");
+  if (git === null) {
+    throw new Error("The offline repair proof requires git.");
   }
   const history = await realpath(
     await mkdtemp(path.join(tmpdir(), "ropes-repairs-"))
   );
   const records = path.join(history, "records");
   const baseline = path.join(history, "original.json");
+  const engines = path.join(history, "engines");
+  const sentinelName = "REPAIR_TEST_CREDENTIAL_SENTINEL";
+  const sentinel = "repair-test-credential-must-not-be-recorded";
   try {
+    await linkRepairTools(engines, astGrep, git);
     await withFixture(async ({ main }) => {
       await Promise.all(
         Object.entries(FILES).map(([file, text]) =>
@@ -78,9 +85,11 @@ test("a fresh offline reader recovers the failed attempt and verified repair", a
       ).toContain("local/private-import");
       await Bun.write(baseline, renderJson(original));
       const hook = async (id: string, directory = records) => {
-        const child = Bun.spawn([process.execPath, HOOK.pathname], {
+        const child = Bun.spawn([process.execPath, HOOK], {
           cwd: main.root,
           env: fixtureEnv({
+            PATH: engines,
+            REPAIR_TEST_CREDENTIAL_SENTINEL: sentinel,
             ROPES_REPAIR_BASELINE: baseline,
             ROPES_REPAIR_DIR: directory,
           }),
@@ -154,6 +163,44 @@ test("a fresh offline reader recovers the failed attempt and verified repair", a
         first?.result.plan.selection
       );
       expect(second?.convention.authored.rationale).toBe(RATIONALE);
+      const serialized = JSON.stringify(found.value);
+      expect(serialized).not.toContain(engines);
+      expect(serialized).not.toContain(sentinelName);
+      expect(serialized).not.toContain(sentinel);
+      expect(serialized).not.toContain(astGrep);
+      expect(
+        found.value.every(
+          ({ childPathProbe }) => childPathProbe?.resolution === "symlink"
+        )
+      ).toBe(true);
+      const diagnosed = diagnoseRepairs(found.value);
+      expect(diagnosed).toHaveLength(2);
+      expect(
+        diagnosed[0]?.steps.some(
+          ({ current, original: before }) =>
+            current.observed &&
+            before.observed &&
+            current.adapter === before.adapter &&
+            current.path === before.path &&
+            current.status === "findings" &&
+            before.status === "findings"
+        )
+      ).toBe(true);
+      const repaired = diagnosed[1]?.steps.find(
+        ({ change, current, original: before }) =>
+          change === "matched" &&
+          current.observed &&
+          current.status === "passed" &&
+          before.observed &&
+          before.findings.some(({ rule }) => rule === "local/private-import")
+      );
+      expect(repaired).toBeDefined();
+      expect(diagnosed[1]?.childPathProbe).toEqual({
+        command: "ast-grep",
+        observed: true,
+        resolution: "symlink",
+      });
+      expect(diagnosed[1]?.parent).toEqual({ availability: "unknown" });
     });
     const saved = await readRepairs(records);
     if (!saved.ok) {
@@ -178,7 +225,7 @@ test("a fresh offline reader recovers the failed attempt and verified repair", a
         );
       })
     );
-    const child = Bun.spawn([process.execPath, READER.pathname, records], {
+    const child = Bun.spawn([process.execPath, READER, records], {
       cwd: history,
       env: fixtureEnv({ PATH: "" }),
       stderr: "pipe",
@@ -192,6 +239,10 @@ test("a fresh offline reader recovers the failed attempt and verified repair", a
     expect(output).toContain('"outcome":"findings"');
     expect(output).toContain('"outcome":"clean"');
     expect(output).toContain('"rule":"TS2305"');
+    expect(output).toContain('"status":"findings"');
+    expect(output).toContain('"availability":"unknown"');
+    expect(output).not.toContain(sentinel);
+    expect(output).not.toContain(astGrep);
   } finally {
     await rm(history, { force: true, recursive: true });
   }
