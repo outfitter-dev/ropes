@@ -188,7 +188,13 @@ rope compare --require-adapter rumdl --json
 
 The optional JSON `adoption` array lists each required adapter as `covered`, `gap`, or `unconfirmed`, and each external gate as `retained`. Missing comparison evidence, a comparison with zero files on the old side, or an incomplete comparison is unconfirmed and exits 2. Lost files or findings are gaps and exit 1. Incomplete evidence takes precedence. A retained gate records the caller's decision and makes no claim about its execution. A name cannot be required and retained in the same run.
 
-For adapters that cannot independently list their files, including rumdl and the type check, coverage remains unconfirmed. Keep the existing gate until independent evidence establishes equivalence. When these flags are given, unconfirmed required gates make the verdict incomplete and coverage gaps make it not ready. The adoption inventory covers the gates the caller named, so inventory existing commands before relying on it. Named paths qualify only those paths. No configuration or source files are written.
+For adapters that cannot independently list their files, including rumdl, coverage remains unconfirmed. Keep the existing gate until independent evidence establishes equivalence. When these flags are given, unconfirmed required gates make the verdict incomplete and coverage gaps make it not ready. The adoption inventory covers the gates the caller named, so inventory existing commands before relying on it. Named paths qualify at most those paths. No configuration or source files are written.
+
+### Compare TypeScript project inputs
+
+Run `rope compare --require-adapter bun-check --json` from a workspace with the type check enabled and a single root `tsconfig.json`. Ropes asks both `tsc` and `bun check --no-script` for their project inputs with `--listFilesOnly`. Both must list the same nonempty set of local TypeScript files. The list includes transitive imports and generated declarations, even when Git ignores them. It omits compiler libraries, installed dependencies under `node_modules` and JSON data. Check `toolOnly` for missed inputs. The project lists have no effect on which files `explain`, `check` or `fix` select.
+
+Named or changed paths, additional project configs, references, unusable lists and unexplained imports outside the workspace leave this gate unconfirmed. Compare each project separately before changing any native gate. A coverage match does not verify effective compiler options, build order or type generation. Without the explicit requirement, the type check still compares diagnostics on selected files without trying to establish project coverage.
 
 ## Trace a Bun script before choosing gates
 

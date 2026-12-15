@@ -11,8 +11,15 @@ import type {
   Replaces,
   RuleDifference,
 } from "../../../replaced.ts";
+import {
+  TOOL,
+  configRefusal,
+  findTscBinary,
+  isRecord,
+  readCompilerConfig,
+  readOnlyProject,
+} from "./project.ts";
 
-const TOOL = "tsc";
 const DIAGNOSTIC_LINE =
   /^(?<file>[^\n]+?)\((?<line>\d+),\d+\):\s+(?:error|warning)\s+(?<code>TS\d+):/u;
 const GLOBAL_ERROR_LINE = /^error\s+TS\d+:/mu;
@@ -80,66 +87,6 @@ export const parseTscDiagnostics = (
   return occurrences;
 };
 
-const findTscBinary = async (root: string): Promise<string | null> => {
-  const local = path.join(root, "node_modules", ".bin", TOOL);
-  if (await Bun.file(local).exists()) {
-    return local;
-  }
-  return Bun.which(TOOL);
-};
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const readCompilerConfig = async (
-  filePath: string
-): Promise<Record<string, unknown> | null> => {
-  const file = Bun.file(filePath);
-  if (!(await file.exists())) {
-    return null;
-  }
-  try {
-    const parsed: unknown = Bun.JSONC.parse(await file.text());
-    return isRecord(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
-};
-
-const configRefusal = (
-  configFile: string,
-  parsedConfig: Record<string, unknown> | null
-): ReplacedRun | null => {
-  if (parsedConfig === null) {
-    return null;
-  }
-  const hasRefs =
-    Array.isArray(parsedConfig.references) &&
-    parsedConfig.references.length > 0;
-  const emptyFiles =
-    Array.isArray(parsedConfig.files) && parsedConfig.files.length === 0;
-  const noInclude =
-    !Array.isArray(parsedConfig.include) || parsedConfig.include.length === 0;
-  if (hasRefs && (emptyFiles || noInclude)) {
-    return {
-      ok: false,
-      reason: `${configFile} is a references-only project config; compare each referenced package config directly`,
-      tool: TOOL,
-    };
-  }
-  const opts = isRecord(parsedConfig.compilerOptions)
-    ? parsedConfig.compilerOptions
-    : {};
-  if (opts.composite === true || typeof opts.tsBuildInfoFile === "string") {
-    return {
-      ok: false,
-      reason: `${configFile} sets composite or tsBuildInfoFile, which tsc can write even with --noEmit`,
-      tool: TOOL,
-    };
-  }
-  return null;
-};
-
 /**
  * Runs the repository's existing `tsc` read-only (`--noEmit --incremental false --pretty false`)
  * so `rope compare` can compare diagnostics side-by-side against `bun check`.
@@ -168,19 +115,7 @@ export const replacesTsc =
     let ran: Awaited<ReturnType<typeof exec>>;
     try {
       ran = await exec(
-        [
-          bin,
-          "-p",
-          configFile,
-          "--noEmit",
-          "--composite",
-          "false",
-          "--incremental",
-          "false",
-          "--pretty",
-          "false",
-          "--listFiles",
-        ],
+        [...readOnlyProject(bin, configFile), "--listFiles"],
         root
       );
     } catch {

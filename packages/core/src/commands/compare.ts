@@ -80,20 +80,37 @@ const compareOne = async (
   asked: Asked,
   prepared: Prepared,
   planned: ReadonlyMap<string, PlannedPath>,
-  strict: boolean
+  request: ReadRequest
 ): Promise<ComparedTool | NotCompared | null> => {
   const { adapter, mine, on } = asked;
   const { plan, root } = prepared;
   const { id, tool } = adapter.descriptor;
-  if (adapter.covers === undefined) {
+  const project =
+    on && request.requireAdapters?.includes(id) === true
+      ? adapter.projectCoverage
+      : undefined;
+  if (
+    project !== undefined &&
+    (plan.selection.kind !== "workspace" || mine.size === 0)
+  ) {
+    return unread(
+      adapter.descriptor,
+      "Project coverage requires a whole workspace with selected files."
+    );
+  }
+  const list =
+    project === undefined
+      ? adapter.covers
+      : () => project(root.root, prepared.present);
+  if (list === undefined) {
     return on ? { adapter: id, reason: NO_LIST, tool } : null;
   }
-  const problem = await unfit(asked, prepared, strict);
+  const problem = await unfit(asked, prepared, request.strict === true);
   if (problem !== undefined) {
     return unread(adapter.descriptor, problem);
   }
   const named = plan.selection.kind === "paths" ? plan.selection.paths : [];
-  const listed = await adapter.covers(root.root, named);
+  const listed = await list(root.root, named);
   if (!listed.ok) {
     // A tool the repository does not use is not a comparison that failed.
     return on ? unread(adapter.descriptor, listed.reason) : null;
@@ -174,7 +191,7 @@ export const runCompare = async (
         { adapter, mine, on },
         prepared.value,
         planned,
-        request.strict === true
+        request
       );
     })
   );

@@ -5,6 +5,7 @@ import { heldTo } from "../pins.ts";
 import { missingCodegenReason } from "./codegen.ts";
 import { withoutKeptImports } from "./kept-imports.ts";
 import type { KeptImport } from "./kept-imports.ts";
+import { compilerCoverage } from "./migrate/typescript-compiler/coverage.ts";
 import {
   replacedTscRules,
   replacesTsc,
@@ -83,6 +84,7 @@ export const bunCheckAdapter = (options: BunCheckOptions = {}): Adapter => {
     ...(options.configFile === undefined
       ? {}
       : {
+          projectCoverage: compilerCoverage(command, options.configFile),
           replacedRules: replacedTscRules(options.configFile),
           replaces: replacesTsc(options.configFile),
         }),
