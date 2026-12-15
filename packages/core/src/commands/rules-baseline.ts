@@ -1,21 +1,20 @@
 import path from "node:path";
 
-import { BASELINE_FILE, BASELINE_VERSION } from "../contracts/baseline.ts";
-import type { CeilingsRecord, Recorded } from "../contracts/baseline.ts";
-import { toolOwned } from "../contracts/enforcement.ts";
+import { BASELINE_FILE } from "../contracts/baseline.ts";
+import type { CeilingsRecord } from "../contracts/baseline.ts";
 import { SCHEMA_VERSION } from "../contracts/plan.ts";
-import type { StepResult } from "../contracts/result.ts";
 import type { RulesBaselineReport } from "../contracts/rules-report.ts";
-import { unifiedDiff } from "../render/diff.ts";
 import { nextRecord } from "../runner/baseline-record.ts";
 import type { NextRecord } from "../runner/baseline-record.ts";
 import { runPlan } from "../runner/run.ts";
+import { emitted } from "./baseline-emit.ts";
+import { looseNotes, notesOf, totalOf } from "./baseline-notes.ts";
 import { absentFrom, blocked, heldFrom } from "./baseline-paths.ts";
 import { pathProblem, readBaseline } from "./baseline.ts";
 import type { Operation, ReadRequest } from "./command.ts";
 import { settleMaxLinesCeilings } from "./line-count.ts";
 import { prepare } from "./prepare.ts";
-import type { CommandDeps } from "./prepare.ts";
+import type { CommandDeps, Prepared } from "./prepare.ts";
 import { toolIgnores } from "./tool-ignores.ts";
 
 export interface RulesBaselineRequest extends ReadRequest {
@@ -26,55 +25,6 @@ export interface RulesBaselineRequest extends ReadRequest {
 }
 
 const unusable = (error: string): Operation<never> => ({ error, ok: false });
-
-const plural = (count: number, one: string, many: string): string =>
-  `${count} ${count === 1 ? one : many}`;
-
-const looseNotes = (next: NextRecord): string[] => [
-  ...(next.unconfirmed === 0
-    ? []
-    : [
-        `${plural(next.unconfirmed, "finding taken out belongs", "findings taken out belong")} to rules Ropes does not ship. For those Ropes knows only that the tool reported fewer findings, and a rule that stopped applying to a file looks the same as a fix.`,
-      ]),
-  ...next.silent.map(
-    (rule) =>
-      `${rule} was recorded in several files and now reports nothing anywhere. If its scope or the tool's config changed, the findings are still there, and they block again once the rule sees those files.`
-  ),
-];
-
-const notesOf = (steps: readonly StepResult[], first: boolean): string[] => {
-  const unfinished = steps.filter(
-    (step) => step.status === "incomplete"
-  ).length;
-  const beyond = steps
-    .flatMap((step) => step.findings)
-    .filter(
-      (finding) =>
-        finding.enforcement?.level !== "advisory" &&
-        (!toolOwned(finding.rule) || pathProblem(finding.path) !== undefined)
-    ).length;
-  return [
-    ...(unfinished === 0
-      ? []
-      : [
-          `${plural(unfinished, "step", "steps")} could not run, so the run is incomplete. ${first ? "A first record needs every check to run, so none is written." : "A count is not lowered for a check that did not run."} \`rope check\` says which.`,
-        ]),
-    ...(beyond === 0
-      ? []
-      : [
-          `${plural(beyond, "blocking finding is", "blocking findings are")} of a kind or in a file a record cannot name, so \`rope check\` still reports ${beyond === 1 ? "it" : "them"}.`,
-        ]),
-  ];
-};
-
-const totalOf = (
-  entries: Record<string, Recorded>
-): RulesBaselineReport["recorded"] => ({
-  files: Object.keys(entries).length,
-  findings: Object.values(entries)
-    .flatMap((rules) => Object.values(rules))
-    .reduce((sum, count) => sum + count, 0),
-});
 
 const CHANGED = "The record changed during the run. Run the command again.";
 
@@ -98,45 +48,6 @@ const EMPTY: NextRecord = {
   silent: [],
   skipped: 0,
   unconfirmed: 0,
-};
-
-/** The change to the record as a diff, written when `write` asks. */
-const emit = async (
-  target: string,
-  entries: Record<string, Recorded>,
-  ceilings: CeilingsRecord | undefined,
-  write: boolean
-): Promise<{ diff: string; written: boolean }> => {
-  const handle = Bun.file(target);
-  const before = (await handle.exists()) ? await handle.text() : "";
-  const body =
-    ceilings === undefined
-      ? { entries, version: BASELINE_VERSION }
-      : { ceilings, entries, version: BASELINE_VERSION };
-  const text = `${JSON.stringify(body, null, 2)}\n`;
-  if (write) {
-    await Bun.write(target, text);
-  }
-  return { diff: unifiedDiff(BASELINE_FILE, before, text), written: write };
-};
-
-/** `emit`, with a file that cannot be read or written as a refusal. */
-const emitted = async (
-  target: string,
-  entries: Record<string, Recorded>,
-  ceilings: CeilingsRecord | undefined,
-  on: { readonly same: boolean; readonly write: boolean }
-): Promise<Operation<{ diff: string; written: boolean }>> => {
-  if (on.same) {
-    return { ok: true, value: { diff: "", written: false } };
-  }
-  try {
-    return { ok: true, value: await emit(target, entries, ceilings, on.write) };
-  } catch (error) {
-    return unusable(
-      `${BASELINE_FILE} could not be read or written. ${error instanceof Error ? error.message : String(error)}`
-    );
-  }
 };
 
 export interface Settled {
@@ -166,32 +77,30 @@ const settleRecordCeilings = async (
   );
 };
 
-/**
- * The run behind `rope rules baseline`. With `upkeep`, it is the part
- * `doctor --fix` may do: it needs a record to exist, adds nothing, and
- * lowers a count only under a rule the plan shows ran.
- */
-export const settleBaseline = async (
+/** The same full selection for explicit recording and doctor upkeep. */
+export const prepareBaseline = (
   request: RulesBaselineRequest,
   deps: CommandDeps,
-  upkeep: boolean
-): Promise<Operation<Settled | undefined>> => {
-  const prepared = await prepare(
+  previewRoot?: string
+) =>
+  prepare(
     { ...request, paths: [] },
     deps,
     false,
     undefined,
-    toolIgnores
+    toolIgnores,
+    previewRoot === undefined ? {} : { previewRoot }
   );
-  if (!prepared.ok) {
-    return prepared;
-  }
-  const { adapters, plan, root } = prepared.value;
-  if (upkeep && plan.baseline === undefined) {
-    return { ok: true, value: undefined };
-  }
+
+/** Upkeep never accepts new findings and only lowers confirmed counts. */
+export const settleBaseline = async (
+  request: RulesBaselineRequest,
+  { adapters, config, plan, root }: Prepared,
+  mode: "upkeep" | "record"
+): Promise<Operation<Settled>> => {
+  const upkeep = mode === "upkeep";
   const target = path.join(root.root, BASELINE_FILE);
-  const refused = await blocked(root.root, target, prepared.value.config);
+  const refused = await blocked(root.root, target, config);
   if (refused !== undefined) {
     return unusable(refused);
   }
@@ -216,7 +125,7 @@ export const settleBaseline = async (
     incomplete && first
       ? EMPTY
       : nextRecord(plan, result.steps, record?.entries, {
-          acceptNew: request.acceptNew === true,
+          acceptNew: !upkeep && request.acceptNew === true,
           confirmedOnly: upkeep,
           gone: new Set(dropped),
           held,
@@ -307,11 +216,10 @@ export const recordBaseline = async (
   request: RulesBaselineRequest,
   deps: CommandDeps
 ): Promise<Operation<RulesBaselineReport>> => {
-  const ran = await settleBaseline(request, deps, false);
-  if (!ran.ok) {
-    return ran;
+  const prepared = await prepareBaseline(request, deps);
+  if (!prepared.ok) {
+    return prepared;
   }
-  return ran.value === undefined
-    ? unusable("There is no record to settle.")
-    : { ok: true, value: ran.value.report };
+  const ran = await settleBaseline(request, prepared.value, "record");
+  return ran.ok ? { ok: true, value: ran.value.report } : ran;
 };

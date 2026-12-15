@@ -125,7 +125,10 @@ export const prepare = async (
   includeSkipped = false,
   starter?: RopesConfig,
   askTools?: AskTools,
-  marked?: ReadonlySet<string>
+  inputs: {
+    readonly marked?: ReadonlySet<string>;
+    readonly previewRoot?: string;
+  } = {}
 ): Promise<PrepareResult> => {
   const evaluation = evaluationAt(request.at);
   if (!evaluation.ok) {
@@ -162,6 +165,9 @@ export const prepare = async (
           ],
         }
       : config.value;
+  // Only the copy has the repaired setup. Selection, sparse paths and the
+  // record still belong to the checkout.
+  const toolRoot = inputs.previewRoot ?? root.root;
   const settled = await settle(
     deps.adapters(
       pins.pins,
@@ -172,7 +178,7 @@ export const prepare = async (
       effectiveConfig.terminology,
       effectiveConfig.rigging
     ),
-    root.root,
+    toolRoot,
     effectiveConfig
   );
   if (!settled.ok) {
@@ -198,7 +204,7 @@ export const prepare = async (
   ]);
   const [packages, generated, baseline] = await Promise.all([
     packagesAbove(root.root, all),
-    marked ?? generatedAmong(root, all),
+    inputs.marked ?? generatedAmong(root, all),
     readBaseline(root.root),
   ]);
   if (!baseline.ok) {
@@ -225,7 +231,7 @@ export const prepare = async (
       paths,
       present,
       protectedPaths,
-      root: root.root,
+      root: toolRoot,
       selection: activeSelection,
       targets,
     });

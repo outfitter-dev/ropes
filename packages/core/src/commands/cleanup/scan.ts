@@ -93,7 +93,7 @@ export const scanCleanup = async (
     false,
     undefined,
     undefined,
-    generated
+    { marked: generated }
   );
   if (!prepared.ok) {
     throw new Error(prepared.error);

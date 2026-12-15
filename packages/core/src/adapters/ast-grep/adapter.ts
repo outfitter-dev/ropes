@@ -4,6 +4,7 @@ import type { FoundRules } from "../found.ts";
 import { probeOnPath } from "../on-path.ts";
 import { heldTo } from "../pins.ts";
 import { describeRules } from "./definitions.ts";
+import { localPreviewInputs } from "./local.ts";
 import { readProject, tidy } from "./project.ts";
 import { rewriteBatch } from "./rewrite.ts";
 import {
@@ -111,6 +112,12 @@ export const rulesAdapter = (options: RulesOptions = {}): Adapter => {
     describeRules: (root) => describeRules(root, folders),
     descriptor,
     fix: (input) => run(input, rewriteBatch),
+    ...(folders.length === 0
+      ? {}
+      : {
+          previewInputs: (input: StepInput) =>
+            localPreviewInputs(input.root, folders),
+        }),
     probe: () => probeOnPath(command),
     settled: async (root) => {
       const project = await readProject(root);

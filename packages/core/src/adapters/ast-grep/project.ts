@@ -21,7 +21,7 @@ const isOutside = (folder: string): boolean =>
 export const tidy = (folder: string): string =>
   path.posix.normalize(folder.replaceAll("\\", "/")).replace(/\/$/u, "") || ".";
 
-const foldersIn = (parsed: unknown): readonly unknown[] | null => {
+const foldersIn = (parsed: unknown, key: string): readonly unknown[] | null => {
   // An empty file, or one with comments only, names no folders.
   if (parsed === null || parsed === undefined) {
     return [];
@@ -29,10 +29,52 @@ const foldersIn = (parsed: unknown): readonly unknown[] | null => {
   if (typeof parsed !== "object") {
     return null;
   }
-  if (!(KEY in parsed) || parsed[KEY] === null) {
+  const value: unknown = Object.entries(parsed).find(
+    ([name]) => name === key
+  )?.[1];
+  if (value === undefined || value === null) {
     return [];
   }
-  return Array.isArray(parsed[KEY]) ? parsed[KEY] : null;
+  return Array.isArray(value) ? value : null;
+};
+
+const projectFile = async (root: string) => {
+  const here = await Promise.all(
+    NAMES.map((name) => Bun.file(path.join(root, name)).exists())
+  );
+  return NAMES.find((_, index) => here[index] === true);
+};
+
+const readFolders = async (
+  root: string,
+  file: string,
+  key: string
+): Promise<Project> => {
+  let parsed: unknown = null;
+  try {
+    parsed = YAML.parse(await Bun.file(path.join(root, file)).text());
+  } catch {
+    return { message: `${file}: it could not be read as YAML`, ok: false };
+  }
+  const named = foldersIn(parsed, key);
+  const folders = (named ?? []).filter(
+    (folder) => typeof folder === "string" && folder !== ""
+  );
+  if (named === null || folders.length !== named.length) {
+    return { message: `${file}: ${key} must be a list of folders`, ok: false };
+  }
+  const texts = folders.map(String);
+  const outside = texts.find(isOutside);
+  if (outside !== undefined) {
+    return {
+      message: `${file}: ${key} names ${outside}, which is outside the repository`,
+      ok: false,
+    };
+  }
+  return {
+    found: { file, folders: [...new Set(texts.map(tidy))], key },
+    ok: true,
+  };
 };
 
 /**
@@ -41,38 +83,25 @@ const foldersIn = (parsed: unknown): readonly unknown[] | null => {
  * rules among them, since it starts in the root. Nothing is written.
  */
 export const readProject = async (root: string): Promise<Project> => {
-  const here = await Promise.all(
-    NAMES.map((name) => Bun.file(path.join(root, name)).exists())
-  );
-  const file = NAMES.find((_, index) => here[index] === true);
+  const file = await projectFile(root);
   if (file === undefined) {
     return { ok: true };
   }
-  let parsed: unknown = null;
-  try {
-    parsed = YAML.parse(await Bun.file(path.join(root, file)).text());
-  } catch {
-    return { message: `${file}: it could not be read as YAML`, ok: false };
-  }
-  const named = foldersIn(parsed);
-  const folders = (named ?? []).filter(
-    (folder) => typeof folder === "string" && folder !== ""
-  );
-  if (named === null || folders.length !== named.length) {
-    return { message: `${file}: ${KEY} must be a list of folders`, ok: false };
-  }
-  const texts = folders.map(String);
-  const outside = texts.find(isOutside);
-  if (outside !== undefined) {
-    return {
-      message: `${file}: ${KEY} names ${outside}, which is outside the repository`,
-      ok: false,
-    };
-  }
-  return texts.length === 0
+  const result = await readFolders(root, file, KEY);
+  return result.ok && result.found?.folders.length === 0
     ? { ok: true }
-    : {
-        found: { file, folders: [...new Set(texts.map(tidy))], key: KEY },
-        ok: true,
-      };
+    : result;
+};
+
+/** Utility folders are engine inputs, never regular rules to plan or count. */
+export const previewUtilities = async (root: string) => {
+  const file = await projectFile(root);
+  if (file === undefined) {
+    return null;
+  }
+  const result = await readFolders(root, file, "utilDirs");
+  if (!result.ok) {
+    throw new Error(result.message);
+  }
+  return result.found ?? null;
 };

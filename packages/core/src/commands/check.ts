@@ -5,6 +5,7 @@ import { describeIdle } from "../render/idle.ts";
 import { renderJson } from "../render/json.ts";
 import { selectionNotices } from "../render/selection.ts";
 import { runPlan } from "../runner/run.ts";
+import { strayBaseline } from "./baseline-paths.ts";
 import type { Command, Operation, ReadRequest } from "./command.ts";
 import { idleOf } from "./idle.ts";
 import { prepare } from "./prepare.ts";
@@ -46,7 +47,10 @@ export const runCheck = async (
           return [template.replaceAll("{files}", files)];
         })
       : [];
+  const stray =
+    plan.baseline === undefined ? await strayBaseline(plan.root) : undefined;
   const extra = [
+    ...(stray === undefined ? [] : [stray]),
     ...selectionNotices(plan.selection),
     ...partialScopeNotices,
     ...idle,

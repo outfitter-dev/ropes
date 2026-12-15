@@ -1,9 +1,11 @@
-import { stat } from "node:fs/promises";
+import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 
 import { Glob, YAML } from "bun";
 
+import type { PreviewInput } from "../adapter.ts";
 import { exec } from "../exec.ts";
+import { previewUtilities } from "./project.ts";
 
 /** The rules a repository wrote, read from the folders it names. */
 export type LocalRules =
@@ -56,6 +58,41 @@ const filesOf = async (root: string, folder: string): Promise<string[]> => {
     RULE_FILES.scan({ cwd: path.join(root, folder), dot: true })
   );
   return found.toSorted().map((file) => path.posix.join(folder, file));
+};
+
+/** Keep only the configured rule files, including ignored rules and empty folders. */
+export const localPreviewInputs = async (
+  root: string,
+  folders: readonly RuleFolder[]
+): Promise<PreviewInput[]> => {
+  const direct = async (file: string): Promise<PreviewInput> => {
+    const source = path.resolve(root, file);
+    if ((await realpath(source)) !== source) {
+      throw new Error(`local rule previews require a direct path: ${file}`);
+    }
+    return { path: file, source };
+  };
+  const project = await previewUtilities(root);
+  const selected = new Set([
+    ...folders.map(({ folder }) => folder),
+    ...(project?.folders ?? []),
+  ]);
+  const inputs = await Promise.all(
+    [...selected].map(async (folder): Promise<PreviewInput[]> => {
+      if (!(await isFolder(path.join(root, folder)))) {
+        return [];
+      }
+      const directory = await direct(folder);
+      const files = await filesOf(root, folder);
+      return [
+        { ...directory, directory: true },
+        ...(await Promise.all(files.map(direct))),
+      ];
+    })
+  );
+  return project === null
+    ? inputs.flat()
+    : [await direct(project.file), ...inputs.flat()];
 };
 
 /**
