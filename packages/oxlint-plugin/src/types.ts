@@ -1,4 +1,5 @@
 export interface AstNode {
+  readonly range: readonly [number, number];
   readonly type: string;
 }
 
@@ -74,7 +75,9 @@ export interface BinaryExpressionNode extends AstNode {
 }
 
 export interface FunctionLikeNode extends AstNode {
+  readonly async?: boolean;
   readonly body?: AstNode;
+  readonly generator?: boolean;
   readonly id?: IdentifierNode | null;
   readonly params?: readonly AstNode[];
 }
@@ -139,6 +142,12 @@ export interface VisitorObject {
 
 /** The subset of Oxlint's lexical scope API used to follow local bindings. */
 export type Definition =
+  | { readonly type: "FunctionName"; readonly node: FunctionLikeNode }
+  | {
+      readonly type: "Parameter";
+      readonly node: FunctionLikeNode;
+      readonly name: IdentifierNode;
+    }
   | { readonly type: "Variable"; readonly node: VariableDeclaratorNode }
   | {
       readonly type: "ImportBinding";
@@ -146,16 +155,20 @@ export type Definition =
       readonly parent: ImportDeclarationNode | TSImportEqualsDeclarationNode;
     }
   | {
-      readonly type:
-        | "CatchClause"
-        | "ClassName"
-        | "FunctionName"
-        | "ImplicitGlobalVariable"
-        | "Parameter";
+      readonly type: "CatchClause" | "ClassName" | "ImplicitGlobalVariable";
     };
 
+export interface Binding {
+  readonly defs: readonly Definition[];
+  readonly name: string;
+  readonly references: readonly {
+    readonly init?: boolean;
+    readonly isWrite: () => boolean;
+  }[];
+}
+
 export interface LexicalScope {
-  readonly set: ReadonlyMap<string, { readonly defs: readonly Definition[] }>;
+  readonly set: ReadonlyMap<string, Binding>;
   readonly upper: LexicalScope | null;
 }
 
