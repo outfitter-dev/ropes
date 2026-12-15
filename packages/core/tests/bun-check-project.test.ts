@@ -112,3 +112,21 @@ projectTest(
     expect(result.code).toBe(1);
   }
 );
+
+projectTest(
+  "an ignored config in a separate excluded project cannot qualify",
+  async (root) => {
+    await Bun.write(path.join(root, "other/b.ts"), "export const y=2;\n");
+    await Bun.write(path.join(root, "other/tsconfig.json"), project(["b.ts"]));
+    await Bun.write(path.join(root, "other/.gitignore"), "tsconfig.json\n");
+    await Bun.write(
+      path.join(root, "ropes.toml"),
+      config.replace('"node_modules/**"', '"other/**"')
+    );
+    await fixtureGit(root, "add", "--", "other/b.ts");
+    const result = await check(root);
+    expect(result.report.adoption?.[0]?.status).toBe("unconfirmed");
+    expect(result.report.compared[0]?.reason).toContain("other/tsconfig.json");
+    expect(result.code).toBe(2);
+  }
+);

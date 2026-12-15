@@ -80,7 +80,8 @@ export const configRefusal = (
 };
 
 // File-mode checking consults the nearest compiler config even when Git
-// ignores it. Inspect each input directory and its parents once.
+// ignores it. Include excluded workspace files from disjoint projects and
+// compiler inputs outside Git. Search each parent directory only once.
 export const otherProject = async (
   root: string,
   configFile: string,
@@ -99,7 +100,7 @@ export const otherProject = async (
     return visible;
   }
   const seen = new Set<string>();
-  for (const input of inputs) {
+  for (const input of [...present, ...inputs]) {
     let directory = path.posix.dirname(input);
     while (!seen.has(directory)) {
       seen.add(directory);
