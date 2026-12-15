@@ -8,7 +8,7 @@ Commands print plain text for people or one structured document with `--json`. `
 
 Config and JSON formats remain provisional. Publishing a package does not freeze either format. Pin matching versions of `@ropes/cli` and `@ropes/core` and validate each report against the schema from that version.
 
-Keep `pilot = 0` in `ropes.toml`. A missing or unknown marker in a policy file stops the command with exit 2. With no policy file, documented defaults apply. The marker identifies the config format independently of any report version.
+Keep `pilot = 0` in `ropes.toml`. A missing or unknown marker in a policy file stops commands that load the policy with exit 2. You can still run `rope schema` to inspect the expected format. With no policy file, documented defaults apply. The marker identifies the config format independently of any report version.
 
 Choose the schema by command and options before checking `schemaVersion`. The reports below share version 8 but answer different questions. Keeping their fields in place lets existing readers continue to extract a result, a setup diagnosis, a rule list or a comparison without a migration.
 
