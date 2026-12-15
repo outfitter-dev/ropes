@@ -29,7 +29,7 @@ export const scopedExtensions = async (
   table: Rules,
   allowed: AllowedCode
 ): Promise<ExtensionEntries> => {
-  if (!isScoped(allowed, "extensions")) {
+  if (!isScoped(allowed, "extensions") || loadedBy(table).length === 0) {
     return { files: [], ok: true };
   }
   if (isScript(file)) {
@@ -48,9 +48,6 @@ export const scopedExtensions = async (
     };
   }
   const custom = table.customRules;
-  if (custom === undefined) {
-    return { files: [], ok: true };
-  }
   if (!Array.isArray(custom)) {
     return {
       ok: false,

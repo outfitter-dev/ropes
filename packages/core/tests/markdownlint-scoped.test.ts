@@ -238,6 +238,31 @@ test("a scoped custom rule must be a canonical regular nonsymlink file", async (
   expect(await Bun.file(marker).exists()).toBe(false);
 });
 
+test("an unused extension grant leaves a config-only comparison intact", async () => {
+  if (!(await engine("unused extension grant"))) {
+    return;
+  }
+  const marker = path.join(root, "unused-rule-ran");
+  await write("rule.cjs", rule("unused-rule", marker));
+  await write(
+    ".markdownlint-cli2.cjs",
+    "module.exports = { config: { MD041: false } };\n"
+  );
+  const config = [".markdownlint-cli2.cjs"];
+  const alone = await oldFindings(root, ["a.md"], scoped({ config }));
+  const together = await oldFindings(
+    root,
+    ["a.md"],
+    scoped({ config, extensions: ["rule.cjs"] })
+  );
+  expect(alone).toMatchObject({
+    ok: true,
+    ran: [{ file: ".markdownlint-cli2.cjs", kind: "config" }],
+  });
+  expect(together).toEqual(alone);
+  expect(await Bun.file(marker).exists()).toBe(false);
+});
+
 test("a script-derived extension list cannot use scoped leave", async () => {
   const configMarker = path.join(root, "config-ran");
   const ruleMarker = path.join(root, "rule-ran");
@@ -251,7 +276,7 @@ test("a script-derived extension list cannot use scoped leave", async () => {
     ["a.md"],
     scoped({
       config: [".markdownlint-cli2.cjs"],
-      extensions: ["reviewed.cjs"],
+      extensions: ["rule.cjs"],
     })
   );
 
