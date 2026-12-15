@@ -765,6 +765,7 @@ const noInlinePathContainmentRule = {
     const values = pathValues(context.sourceCode, flow.lookup);
     const { read } = values;
     const branches = flow.visitors(read);
+    const groups = new WeakMap;
     const comparisons = new WeakMap;
     const duplicate = (node, operand) => {
       const { parent } = node;
@@ -776,16 +777,28 @@ const noInlinePathContainmentRule = {
       if (!binding) {
         return false;
       }
-      const compared = comparisons.get(parent) ?? new Map;
-      comparisons.set(parent, compared);
-      if (compared.get(binding) === node.operator) {
+      const group = groups.get(parent) ?? parent;
+      const compared = comparisons.get(binding) ?? new WeakMap;
+      comparisons.set(binding, compared);
+      const operators = compared.get(group) ?? new Set;
+      if (operators.has(node.operator)) {
         return true;
       }
-      compared.set(binding, node.operator);
+      operators.add(node.operator);
+      compared.set(group, operators);
       return false;
     };
     return {
       ...branches,
+      "AssignmentExpression:exit"(node) {
+        branches["AssignmentExpression:exit"](node);
+        if (isIdentifier(node.left)) {
+          const binding = bindingOf(context.sourceCode, node.left);
+          if (binding) {
+            comparisons.delete(binding);
+          }
+        }
+      },
       "BinaryExpression:exit"(node) {
         values.binary(node);
         if (node.operator === undefined || !EQUALITY_OPS.has(node.operator)) {
@@ -818,6 +831,12 @@ const noInlinePathContainmentRule = {
       "ConditionalExpression:exit"(node) {
         values.conditional(node);
         branches["ConditionalExpression:exit"](node);
+      },
+      LogicalExpression(node) {
+        const { parent } = node;
+        if (parent?.type === "LogicalExpression" && "operator" in parent && parent.operator === node.operator) {
+          groups.set(node, groups.get(parent) ?? parent);
+        }
       },
       "MemberExpression:exit": values.member,
       "TemplateLiteral:exit": values.template

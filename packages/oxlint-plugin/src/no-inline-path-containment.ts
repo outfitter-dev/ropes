@@ -69,9 +69,10 @@ export const noInlinePathContainmentRule: Rule = {
     const { read } = values;
     const branches = flow.visitors(read);
 
-    // A symmetric comparison within one logical expression needs one repair.
-    // Independent comparisons on the same line must retain their own reports.
-    const comparisons = new WeakMap<AstNode, Map<Binding, string>>();
+    // Nested operators of the same kind form a single short-circuit chain.
+    // Keep independent groups, writes and comparisons of different bindings apart.
+    const groups = new WeakMap<AstNode, AstNode>();
+    const comparisons = new WeakMap<Binding, WeakMap<AstNode, Set<string>>>();
     const duplicate = (
       node: BinaryExpressionNode,
       operand: AstNode | undefined
@@ -89,16 +90,29 @@ export const noInlinePathContainmentRule: Rule = {
       if (!binding) {
         return false;
       }
-      const compared = comparisons.get(parent) ?? new Map<Binding, string>();
-      comparisons.set(parent, compared);
-      if (compared.get(binding) === node.operator) {
+      const group = groups.get(parent) ?? parent;
+      const compared =
+        comparisons.get(binding) ?? new WeakMap<AstNode, Set<string>>();
+      comparisons.set(binding, compared);
+      const operators = compared.get(group) ?? new Set<string>();
+      if (operators.has(node.operator)) {
         return true;
       }
-      compared.set(binding, node.operator);
+      operators.add(node.operator);
+      compared.set(group, operators);
       return false;
     };
     return {
       ...branches,
+      "AssignmentExpression:exit"(node: BinaryExpressionNode) {
+        branches["AssignmentExpression:exit"](node);
+        if (isIdentifier(node.left)) {
+          const binding = bindingOf(context.sourceCode, node.left);
+          if (binding) {
+            comparisons.delete(binding);
+          }
+        }
+      },
       "BinaryExpression:exit"(node: BinaryExpressionNode) {
         values.binary(node);
         if (node.operator === undefined || !EQUALITY_OPS.has(node.operator)) {
@@ -142,6 +156,16 @@ export const noInlinePathContainmentRule: Rule = {
       ) {
         values.conditional(node);
         branches["ConditionalExpression:exit"](node);
+      },
+      LogicalExpression(node: BinaryExpressionNode) {
+        const { parent } = node;
+        if (
+          parent?.type === "LogicalExpression" &&
+          "operator" in parent &&
+          parent.operator === node.operator
+        ) {
+          groups.set(node, groups.get(parent) ?? parent);
+        }
       },
       "MemberExpression:exit": values.member,
       "TemplateLiteral:exit": values.template,

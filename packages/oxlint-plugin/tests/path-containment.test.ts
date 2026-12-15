@@ -1,7 +1,7 @@
 import { expect } from "bun:test";
 import path from "node:path";
 
-import { lintFiles, withOxlint } from "./subprocess-fixture.ts";
+import { expectReports, lintFiles, withOxlint } from "./subprocess-fixture.ts";
 
 const config = {
   categories: { correctness: "off" },
@@ -12,27 +12,19 @@ const config = {
     ],
   },
 };
-const report = async (
-  invalid: Record<string, string>,
-  clean: Record<string, string>
-) => {
-  const result = await lintFiles(config, { ...invalid, ...clean });
-  expect(result.exitCode).toBe(1);
-  expect(
-    result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
-  ).toEqual(Object.keys(invalid).toSorted());
-};
+
 withOxlint(
   "path checks follow relative values, exact parent segments and resolved paths",
   async () => {
-    await report(
+    await expectReports(
+      config,
       {
         "aliases.ts":
           'import {relative as offset, sep as slash} from "node:path";const p=".."+slash;offset(a,b).includes(p);',
         "common.cjs":
           'const {realpathSync:canonical}=require("node:fs"); canonical(x).startsWith(root+path.sep);',
         "comparison.ts":
-          'const rel=relative(a,b); if (rel===".." || ".."===rel) fail();',
+          'const rel=relative(a,b); if (rel===".." || ".."===rel || rel==="..") fail();',
         "first.ts":
           'const rel=path.relative(a,b).replaceAll(path.sep,"/"); const first=rel.split("/")[0]; first==="..";',
         "imported.ts":
@@ -77,7 +69,8 @@ withOxlint(
 withOxlint(
   "the current lexical binding decides path provenance across assignments and branches",
   async () => {
-    await report(
+    await expectReports(
+      config,
       {
         "alias.ts":
           'let item;item=path.relative(root,file);const earlier=item;item=label;earlier.startsWith("../");',
@@ -118,6 +111,34 @@ withOxlint(
         "sibling.ts":
           'let x=label;if(pick)x=relative(a,b);else x.startsWith("../");',
       }
+    );
+  }
+);
+
+withOxlint(
+  "separate path comparisons survive logical chain deduplication",
+  async () => {
+    const result = await lintFiles(config, {
+      "bindings.ts":
+        'const a=relative(x,y), b=relative(x,z);a===".." || ".."===a || b==="..";',
+      "groups.ts":
+        'const r=relative(x,y);(r===".." && ready) || (r===".." && fallback);',
+      "mutation.ts":
+        'let r=relative(a,b);r===".." || (r=relative(x,y), false) || ".."===r;',
+      "polarity.ts": 'const r=relative(x,y);r===".." || r!==".." || ".."===r;',
+      "statements.ts": 'const r=relative(x,y);r==="..";".."===r;',
+    });
+    expect(result.exitCode).toBe(1);
+    expect(
+      result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
+    ).toEqual(
+      [
+        "bindings.ts",
+        "groups.ts",
+        "mutation.ts",
+        "polarity.ts",
+        "statements.ts",
+      ].flatMap((file) => [file, file])
     );
   }
 );
