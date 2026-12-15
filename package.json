@@ -48,5 +48,8 @@
     "bun": ">=1.4.4"
   },
   "packageManager": "bun@1.4.4",
+  "patchedDependencies": {
+    "@skillset/cli@0.31.0": "patches/@skillset%2Fcli@0.31.0.patch"
+  },
   "trustedDependencies": []
 }

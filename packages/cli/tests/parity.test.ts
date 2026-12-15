@@ -31,10 +31,8 @@ proof(
         "--json",
         ...(options.preview === true ? ["--dry-run"] : []),
       ];
-      const [rope, core] = await Promise.all([
-        runEntry(ROPE, args, main.root, options.path),
-        runEntry(CORE, [verb, file], main.root, options.path),
-      ]);
+      const rope = await runEntry(ROPE, args, main.root, options.path);
+      const core = await runEntry(CORE, [verb, file], main.root, options.path);
       expect([rope.exitCode, core.exitCode]).toEqual([
         expectedExit,
         expectedExit,

@@ -102,6 +102,31 @@ withEngine("a config the schema refuses is a schema finding", async () => {
 });
 
 withEngine(
+  "a literal local schema validates the file and a missing schema never passes",
+  async () => {
+    const files = {
+      ".taplo.toml":
+        '[[rule]]\ninclude = ["app.toml"]\n[rule.schema]\npath = "my schema.json"\n',
+      "app.toml": 'name = "valid"\n',
+    };
+    const schema = {
+      "my schema.json":
+        '{"type":"object","properties":{"name":{"type":"string"}}}\n',
+    };
+    const good = await checked({ ...files, ...schema }, "app.toml");
+    expect(good.status).toBe("passed");
+    const bad = await checked(
+      { ...files, ...schema, "app.toml": "name = 42\n" },
+      "app.toml"
+    );
+    expect(bad.status).toBe("findings");
+    expect(bad.findings[0]?.rule).toBe("schema");
+    const missing = await checked(files, "app.toml");
+    expect(missing.status).toBe("incomplete");
+  }
+);
+
+withEngine(
   "a file the engine's own config excludes is incomplete",
   async () => {
     const files = {

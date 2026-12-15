@@ -66,6 +66,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "@skillset/cli@0.31.0": "patches/@skillset%2Fcli@0.31.0.patch",
+  },
   "trustedDependencies": [],
   "packages": {
     "@andrewbranch/untar.js": ["@andrewbranch/untar.js@1.0.4", "", {}, "sha512-pVXSwPsLuw8IGLo2Di0EaOfsk+ntVvpkk942J/sHYIkwvtKUakEcPh7HBgZ6tuimgzKSEHgCvO4XgQ05DEbwDw=="],

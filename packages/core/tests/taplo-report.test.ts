@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { exec } from "../src/adapters/exec.ts";
 import { taploAdapter } from "../src/adapters/taplo/adapter.ts";
+import { fakeCommand } from "./fake-command.ts";
 import { checkOne } from "./one-file.ts";
 import { check, fakeTaplo, inRepo } from "./taplo-fixture.ts";
 
@@ -56,6 +57,22 @@ test("unexpected-exit diagnostics are bounded and handle empty stderr", async ()
       reason: "taplo exited 101: no diagnostic output",
       status: "incomplete",
     });
+  });
+});
+
+test("file evidence cannot hide unexpected standard output", async () => {
+  await inRepo(async (root, bin) => {
+    const command = await fakeCommand(
+      path.join(bin, "unexpected-output"),
+      `console.error(' INFO taplo:files: found files total=1 excluded=0 files=["a.toml"] cwd="."');
+      console.log("failed to load schema");`
+    );
+    const result = await checkOne(taploAdapter({ command }), {
+      path: "a.toml",
+      root,
+    });
+    expect(result.status).toBe("incomplete");
+    expect(result.reason).toContain("stdout");
   });
 });
 

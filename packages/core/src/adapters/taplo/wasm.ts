@@ -137,22 +137,38 @@ export const recoverTaplo = async (
     const command = STANDALONE
       ? WASM_WORKER
       : fileURLToPath(import.meta.resolve(WASM_CLI));
-    const { exitCode, stderr } = await exec(
-      [
-        process.execPath,
-        command,
-        "lint",
-        ...configArgs,
-        "--colors",
-        "never",
-        "--",
-        file,
-      ],
+    const args = [
+      command,
+      "lint",
+      ...configArgs,
+      "--colors",
+      "never",
+      "--",
+      file,
+    ];
+    // The WebAssembly CLI joins relative files to its JavaScript `cwd`.
+    // Normalize that bridge so a Windows drive path does not reach the
+    // POSIX-compiled path logic with backslash separators.
+    const invocation =
+      STANDALONE || process.platform !== "win32"
+        ? [process.execPath, ...args]
+        : [
+            process.execPath,
+            "--eval",
+            'import { pathToFileURL } from "node:url"; const cwd = process.cwd().replaceAll("\\\\", "/"); process.cwd = () => cwd; await import(pathToFileURL(process.argv[1]).href);',
+            "--",
+            ...args,
+          ];
+    const { exitCode, stderr, stdout } = await exec(
+      invocation,
       root,
       { RUST_LOG: "taplo=info" },
       deadline
     );
     deadline.throwIfAborted();
+    if (stdout.trim() !== "") {
+      return incomplete("unexpected output on stdout");
+    }
     const problem = checkExitAndStderr(exitCode, stderr);
     if (problem !== undefined) {
       return incomplete(problem);

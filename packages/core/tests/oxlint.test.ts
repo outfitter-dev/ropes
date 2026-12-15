@@ -52,9 +52,9 @@ const inRepo = async <T>(
 };
 
 /** A stand-in executable that prints `stdout` and exits with `code`. */
-const fake = async (root: string, stdout: string, code: number) =>
+const fake = async (root: string, name: string, stdout: string, code: number) =>
   await fakeCommand(
-    path.join(root, "fake-lint"),
+    path.join(root, `fake-lint-${name}`),
     `process.stdout.write(${JSON.stringify(`${stdout}\n`)});
 process.exit(${code});
 `
@@ -147,6 +147,7 @@ test("a run that linted fewer files than it was given passes none of them", asyn
   await inRepo({ "a.ts": "", "b.ts": "" }, async (root) => {
     const command = await fake(
       root,
+      "one-file",
       JSON.stringify({ diagnostics: [], number_of_files: 1 }),
       0
     );
@@ -162,6 +163,7 @@ test("a run that linted fewer files than it was given passes none of them", asyn
     ]);
     const none = await fake(
       root,
+      "no-files",
       JSON.stringify({ diagnostics: [], number_of_files: 0 }),
       0
     );
@@ -178,14 +180,14 @@ test("a run that linted fewer files than it was given passes none of them", asyn
 
 test("an exit code that is not 0 or 1, or a report that cannot be read, is incomplete", async () => {
   await inRepo({ "a.ts": "" }, async (root) => {
-    const crashed = await fake(root, "", 2);
+    const crashed = await fake(root, "crashed", "", 2);
     expect(
       await checkOne(oxlintAdapter({ command: crashed }), {
         path: "a.ts",
         root,
       })
     ).toMatchObject({ status: "incomplete" });
-    const garbled = await fake(root, "Failed to parse config", 1);
+    const garbled = await fake(root, "garbled", "Failed to parse config", 1);
     expect(
       await checkOne(oxlintAdapter({ command: garbled }), {
         path: "a.ts",
@@ -198,6 +200,7 @@ test("an exit code that is not 0 or 1, or a report that cannot be read, is incom
     });
     const silent = await fake(
       root,
+      "silent",
       JSON.stringify({ diagnostics: [], number_of_files: 1 }),
       1
     );
