@@ -3,10 +3,10 @@ import {
   isFunctionLike,
   isIdentifier,
   isSpreadElement,
-  staticString,
   unwrapExpr,
 } from "./ast-helpers.ts";
 import { bindingOf } from "./bindings.ts";
+import { moduleReference } from "./module-reference.ts";
 import type {
   AstNode,
   Binding,
@@ -16,8 +16,8 @@ import type {
 
 export interface CallSite {
   readonly source: RuleContext["sourceCode"];
-  readonly parameters: ReadonlyMap<Binding, AstNode>;
-  readonly owner?: FunctionLikeNode;
+  // A missing entry means unknown. Null means definitely omitted.
+  readonly parameters: ReadonlyMap<Binding, AstNode | null>;
 }
 
 export const isNode = (value: unknown): value is AstNode =>
@@ -31,7 +31,7 @@ export const isNode = (value: unknown): value is AstNode =>
 export const valueAt = (
   site: CallSite,
   input: AstNode | undefined
-): AstNode | undefined => {
+): AstNode | null | undefined => {
   let node = unwrapExpr(input);
   const seen = new Set<Binding>();
   while (isIdentifier(node)) {
@@ -62,8 +62,11 @@ export const valueAt = (
     if (definition?.type === "FunctionName") {
       return definition.node;
     }
-    if (definition?.type !== "Variable" || !isIdentifier(definition.node.id)) {
+    if (definition?.type !== "Variable") {
       return undefined;
+    }
+    if (!isIdentifier(definition.node.id)) {
+      return node;
     }
     node = unwrapExpr(definition.node.init);
   }
@@ -84,35 +87,37 @@ export const isRuntimeName = (
   name: "expect" | "process"
 ): boolean => {
   const node = valueAt(site, input);
-  if (!isIdentifier(node)) {
+  if (!node) {
     return false;
   }
-  const def = bindingOf(site.source, node)?.defs[0];
-  if (!def) {
+  if (
+    isIdentifier(node) &&
+    bindingOf(site.source, node)?.defs[0] === undefined
+  ) {
     return node.name === name;
   }
-  if (def.type !== "ImportBinding" || !("source" in def.parent)) {
+  const ref = moduleReference(site.source, node);
+  if (!ref) {
     return false;
   }
-  const mod = staticString(def.parent.source);
-  const imported = "imported" in def.node ? def.node.imported?.name : undefined;
   if (name === "process") {
     return (
-      (mod === "node:process" || mod === "process") &&
-      (imported === undefined || imported === "default")
+      (ref.module === "node:process" || ref.module === "process") &&
+      (ref.member === undefined || ref.member === "default")
     );
   }
   return (
-    mod !== undefined &&
-    testModules.has(mod) &&
-    (imported === "expect" ||
-      (mod === "expect" && def.node.type === "ImportDefaultSpecifier"))
+    testModules.has(ref.module) &&
+    (ref.member === "expect" ||
+      (ref.module === "expect" &&
+        (ref.member === "default" || ref.member === undefined)))
   );
 };
 
 const isUndefined = (site: CallSite, input: AstNode): boolean => {
   const value = valueAt(site, input);
   return (
+    value === null ||
     (isIdentifier(value) &&
       value.name === "undefined" &&
       bindingOf(site.source, value)?.defs[0] === undefined) ||
@@ -122,18 +127,30 @@ const isUndefined = (site: CallSite, input: AstNode): boolean => {
   );
 };
 
+const capturedParameters = (site: CallSite, fn: FunctionLikeNode) => {
+  const parameters = new Map<Binding, AstNode | null>();
+  // A sibling call can still capture an enclosing function's parameters.
+  // Discard only bindings from outside the callee's lexical ancestry.
+  for (const [binding, value] of site.parameters) {
+    const [def] = binding.defs;
+    if (
+      def?.type === "Parameter" &&
+      def.node.range[0] < fn.range[0] &&
+      def.node.range[1] >= fn.range[1]
+    ) {
+      parameters.set(binding, value);
+    }
+  }
+  return parameters;
+};
+
 export const bindCall = (
   site: CallSite,
   fn: FunctionLikeNode,
   args: readonly AstNode[]
 ) => {
-  const outer = site.owner;
-  const nested =
-    outer !== undefined &&
-    fn.range[0] > outer.range[0] &&
-    fn.range[1] <= outer.range[1];
-  const parameters = new Map<Binding, AstNode>(nested ? site.parameters : []);
-  const local = { owner: fn, parameters, source: site.source };
+  const parameters = capturedParameters(site, fn);
+  const local = { parameters, source: site.source };
   const defaults: AstNode[] = [];
   for (const [index, param] of (fn.params ?? []).entries()) {
     const arg = args[index];
@@ -157,8 +174,11 @@ export const bindCall = (
     }
     if (isIdentifier(name)) {
       const binding = bindingOf(site.source, name);
-      const value = valueAt(supplied === arg ? site : local, supplied);
-      if (binding && value) {
+      const value =
+        supplied === undefined
+          ? null
+          : valueAt(supplied === arg ? site : local, supplied);
+      if (binding && value !== undefined) {
         parameters.set(binding, value);
       }
     }

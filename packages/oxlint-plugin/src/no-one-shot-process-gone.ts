@@ -10,10 +10,10 @@ import type { CallSite } from "./process-callbacks.ts";
 import {
   bindCall,
   invokedFunction,
-  isNode,
   isRuntimeName,
   valueAt,
 } from "./process-callbacks.ts";
+import { callHistory, evaluatedChildren } from "./process-traversal.ts";
 import type {
   AstNode,
   CallExpressionNode,
@@ -63,51 +63,24 @@ const expectedCallback = (
     : undefined;
 };
 
-const childrenOf = (node: AstNode): AstNode[] => {
-  const children: AstNode[] = [];
-  for (const [key, value] of Object.entries(node)) {
-    if (key === "parent" || key === "loc" || key === "range") {
-      continue;
-    }
-    if (Array.isArray(value)) {
-      for (const child of value) {
-        if (isNode(child)) {
-          children.push(child);
-        }
-      }
-    } else if (isNode(value)) {
-      children.push(value);
-    }
-  }
-  return children;
-};
-
 // Traverse evaluated expressions iteratively. Enter nested functions only
 // through calls, so declaring or returning a probe does not trigger this rule.
 const invokesProbe = (root: CallSite, assertion: FunctionLikeNode): boolean => {
-  const pending: { node: AstNode; site: CallSite }[] = [];
-  const visited = new Map<FunctionLikeNode, Set<string>>();
+  const pending: (
+    | { node: AstNode; site: CallSite }
+    | { leave: FunctionLikeNode }
+  )[] = [];
+  const history = callHistory();
   const enqueue = (
     site: CallSite,
     fn: FunctionLikeNode,
     args: readonly AstNode[]
   ) => {
     const { defaults, local } = bindCall(site, fn, args);
-    // Revisit for a new value at a parameter, not every permutation of
-    // arguments in a recursive call graph.
-    const known = visited.get(fn) ?? new Set<string>();
-    const before = known.size;
-    known.add("called");
-    for (const [binding, value] of local.parameters) {
-      known.add(`${binding.name}=${value.range[0]}`);
-    }
-    for (const node of defaults) {
-      known.add(`default:${node.range[0]}`);
-    }
-    if (known.size === before) {
+    if (!history.enter(fn, local, defaults)) {
       return;
     }
-    visited.set(fn, known);
+    pending.push({ leave: fn });
     for (const node of defaults) {
       pending.push({ node, site: local });
     }
@@ -119,7 +92,14 @@ const invokesProbe = (root: CallSite, assertion: FunctionLikeNode): boolean => {
   enqueue(root, assertion, []);
   while (pending.length > 0) {
     const next = pending.pop();
-    if (!next || isFunctionLike(next.node)) {
+    if (!next) {
+      break;
+    }
+    if ("leave" in next) {
+      history.leave(next.leave);
+      continue;
+    }
+    if (isFunctionLike(next.node)) {
       continue;
     }
     const { node, site } = next;
@@ -132,7 +112,7 @@ const invokesProbe = (root: CallSite, assertion: FunctionLikeNode): boolean => {
         enqueue(invoked.site, invoked.fn, node.arguments ?? []);
       }
     }
-    for (const child of childrenOf(node)) {
+    for (const child of evaluatedChildren(site, node)) {
       pending.push({ node: child, site });
     }
   }

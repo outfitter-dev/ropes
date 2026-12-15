@@ -143,6 +143,11 @@ export interface VisitorObject {
 /** The subset of Oxlint's lexical scope API used to follow local bindings. */
 export type Definition =
   | { readonly type: "FunctionName"; readonly node: FunctionLikeNode }
+  | {
+      readonly type: "Parameter";
+      readonly node: FunctionLikeNode;
+      readonly name: IdentifierNode;
+    }
   | { readonly type: "Variable"; readonly node: VariableDeclaratorNode }
   | {
       readonly type: "ImportBinding";
@@ -150,11 +155,7 @@ export type Definition =
       readonly parent: ImportDeclarationNode | TSImportEqualsDeclarationNode;
     }
   | {
-      readonly type:
-        | "CatchClause"
-        | "ClassName"
-        | "ImplicitGlobalVariable"
-        | "Parameter";
+      readonly type: "CatchClause" | "ClassName" | "ImplicitGlobalVariable";
     };
 
 export interface Binding {
