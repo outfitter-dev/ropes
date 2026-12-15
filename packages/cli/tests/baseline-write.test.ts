@@ -35,7 +35,7 @@ test("rules baseline writes the record, and afterwards only lowers it", async ()
     const preview = await run("rules", "baseline");
     expect(preview.exitCode).toBe(0);
     expect(preview.stdout).toContain(
-      `${BASELINE_FILE} would hold 1 finding in 1 file.`
+      `${BASELINE_FILE} would store counts for 1 finding in 1 file.`
     );
     expect(preview.stdout).toContain("Nothing was written.");
     expect(await main.files()).toEqual(before);

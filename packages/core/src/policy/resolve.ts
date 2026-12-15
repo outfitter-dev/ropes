@@ -1,5 +1,5 @@
 import type { Baseline } from "../contracts/baseline.ts";
-import { BASELINE_FILE } from "../contracts/baseline.ts";
+import { BASELINE_FILE, ceilingSupersedes } from "../contracts/baseline.ts";
 import { SCHEMA_VERSION } from "../contracts/plan.ts";
 import type {
   Evaluation,
@@ -52,11 +52,6 @@ const generatedPath = (path: string, inPackage: string): PlannedPath => ({
   steps: [],
 });
 
-const isMaxLinesRuleKey = (rule: string): boolean =>
-  rule === "max-lines" ||
-  rule.endsWith("/max-lines") ||
-  rule.endsWith("(max-lines)");
-
 /** The record applies where a step runs. A file left out has no findings. */
 const recordedFor = (
   planned: PlannedPath,
@@ -66,14 +61,13 @@ const recordedFor = (
   if (recorded === undefined || planned.steps.length === 0) {
     return planned;
   }
-  const hasCeiling =
-    baseline?.ceilings?.["max-lines"] !== undefined &&
-    Object.hasOwn(baseline.ceilings["max-lines"], planned.path);
-  if (!hasCeiling) {
+  if (baseline?.ceilings === undefined) {
     return { ...planned, baseline: recorded };
   }
   const filtered = Object.fromEntries(
-    Object.entries(recorded).filter(([rule]) => !isMaxLinesRuleKey(rule))
+    Object.entries(recorded).filter(
+      ([rule]) => !ceilingSupersedes(baseline.ceilings, planned.path, rule)
+    )
   );
   return Object.keys(filtered).length === 0
     ? planned

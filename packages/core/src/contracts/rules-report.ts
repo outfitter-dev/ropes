@@ -84,7 +84,7 @@ export const PendingRecordSchema = z
   .object({
     found: z.number().int().min(1),
     path: z.string().min(1),
-    /** 0 when the record has no count for the rule in this file. */
+    /** 0 when no count applies, including when a numeric ceiling takes precedence. */
     recorded: z.number().int().min(0),
     /** `<tool>/<rule>`, as the record names it. */
     rule: z.string().min(1),
@@ -112,9 +112,9 @@ export const RulesBaselineReportSchema = z
     lowered: z.number().int().min(0),
     /** What a person should know, one line each. */
     notes: z.array(z.string()).readonly(),
-    /** Findings beyond the record. They stay out without `--accept-new`. */
+    /** Findings the effective record does not cover. */
     pending: z.array(PendingRecordSchema).readonly(),
-    /** What the record holds after the change. */
+    /** Counts stored after the change, including those superseded by numeric ceilings. */
     recorded: z
       .object({
         files: z.number().int().min(0),

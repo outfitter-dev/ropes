@@ -30,6 +30,18 @@ export const CeilingsRecordSchema = z
   .readonly();
 export type CeilingsRecord = z.infer<typeof CeilingsRecordSchema>;
 
+/** A count cannot cover growth on a file governed by a numeric ceiling. */
+export const ceilingSupersedes = (
+  ceilings: CeilingsRecord | undefined,
+  file: string,
+  rule: string
+): boolean =>
+  ceilings?.["max-lines"] !== undefined &&
+  Object.hasOwn(ceilings["max-lines"], file) &&
+  (rule === "max-lines" ||
+    rule.endsWith("/max-lines") ||
+    rule.endsWith("(max-lines)"));
+
 /** The file as it is written: counts by root-relative path, then by rule. */
 export const BaselineFileSchema = z
   .object({

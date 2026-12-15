@@ -126,6 +126,7 @@ export const settleBaseline = async (
       ? EMPTY
       : nextRecord(plan, result.steps, record?.entries, {
           acceptNew: !upkeep && request.acceptNew === true,
+          ceilings: record?.ceilings,
           confirmedOnly: upkeep,
           gone: new Set(dropped),
           held,
@@ -192,7 +193,10 @@ export const settleBaseline = async (
         file: BASELINE_FILE,
         incomplete,
         lowered: totalLowered,
-        notes: [...notesOf(result.steps, first), ...looseNotes(next)],
+        notes: [
+          ...notesOf(result.steps, first),
+          ...looseNotes(next, record?.ceilings),
+        ],
         pending: next.pending,
         recorded: totalOf(next.entries),
         schemaVersion: SCHEMA_VERSION,

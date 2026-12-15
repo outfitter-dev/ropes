@@ -22,6 +22,8 @@ The first run records every such finding. Once a record exists, the command only
 
 `--accept-new` records those too. Use it when a rule is newly turned on, or when new findings were let in on purpose.
 
+If a file has a numeric `max-lines` ceiling, growth past it stays pending even with `--accept-new`. A count cannot raise the limit. If an older record also lists a finding count for that rule on the same file, the plan ignores the count while the ceiling is present. Bring the file within its limit, preview `rope rules baseline` and review the change before writing it with `--yes`. Retire that count before `doctor --fix` removes the ceiling, or the count can start hiding growth again.
+
 The command exits 0 when the record covers every finding it can hold, 1 when findings were left out, and 2 when a step could not run. An incomplete run writes no first record, because that record would miss whatever the step would have found. It may still lower an existing one for the checks that did run. A `syntax` finding or a report Ropes makes itself is never recorded, and neither is a finding in a file whose name the record cannot hold, such as one that starts like a drive letter. The command says how many of those still block.
 
 Ropes refuses to write when `.ropes/baseline.json` is a link or a directory. It also refuses when a [delegate](delegation.md) names the file as its own.
