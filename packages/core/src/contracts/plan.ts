@@ -155,6 +155,8 @@ export const PlanBatchSchema = PlanStepSchema.unwrap()
     package: z.string().min(1),
     /** Root-relative files, in plan order. Never empty. */
     paths: z.array(z.string().min(1)).min(1).readonly(),
+    /** The root-relative compiler config that selected this complete batch. */
+    project: z.string().min(1).optional(),
     /** The rules the start runs, for an adapter that ships rule packs. */
     rules: z.array(z.string().min(1)).readonly().optional(),
     /** Project scope. Absent for adapters that operate on independent files. */

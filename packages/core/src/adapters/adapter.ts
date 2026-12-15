@@ -1,3 +1,4 @@
+import type { RopesConfig } from "../contracts/config.ts";
 import type { FactReport } from "../contracts/facts.ts";
 import type { Finding } from "../contracts/finding.ts";
 import type { StepStatus } from "../contracts/result.ts";
@@ -198,6 +199,16 @@ export interface Adapter {
    * its engine in the engine's own files. It reads, and never writes.
    */
   readonly settled?: (root: string) => Promise<Settled>;
+  /** An explicit project lists its own inputs before the resolver plans it. */
+  readonly project?: (
+    config: RopesConfig
+  ) =>
+    | ((
+        root: string,
+        present: readonly string[],
+        checkout: string
+      ) => Promise<Settled>)
+    | undefined;
   /**
    * The files the tool itself would check from the root with no Ropes plan:
    * every file it finds, or only what it finds under `paths` when some are

@@ -25,8 +25,8 @@ export interface ResolveInput extends PathPlanInput {
   readonly root: string;
   readonly evaluation?: Evaluation;
   /**
-   * The files version control marks as generated output. Nothing runs on
-   * one, unless an adapter keeps the file.
+   * Generated files are reserved for their keepers and explicit read-only
+   * projects whose compiler listed them.
    */
   readonly generated?: ReadonlySet<string>;
   /** What the caller asked for. */
@@ -135,14 +135,48 @@ export const resolvePlan = (given: ResolveInput): Plan => {
     input.descriptors.flatMap((descriptor) => descriptor.owns ?? [])
   );
   const paths = [...new Set(input.paths)].toSorted();
+  const projects = input.descriptors.filter(
+    (descriptor) => descriptor.project !== undefined
+  );
   const planned = [
     ...paths.filter((path) => kept.has(path)),
     ...paths.filter((path) => !kept.has(path)),
-  ].map((path) =>
-    given.generated?.has(path) === true && !kept.has(path)
-      ? generatedPath(path, packageOf(path, input.packages))
-      : recordedFor(planPath(path, input, scope), given.baseline)
-  );
+  ].map((path) => {
+    const generated = given.generated?.has(path) === true && !kept.has(path);
+    const member = projects.find(
+      ({ project }) => project?.inputs.has(path) === true
+    )?.project;
+    if (generated && member === undefined) {
+      return generatedPath(path, packageOf(path, input.packages));
+    }
+    // A compiler can see ignored files. That does not select them for a
+    // formatter, rule pack or any other unrelated adapter.
+    const onlyProject =
+      generated ||
+      (member !== undefined &&
+        input.presentFiles?.has(path) === false &&
+        !kept.has(path));
+    const descriptors =
+      projects.length === 0
+        ? input.descriptors
+        : input.descriptors.filter(({ project }) =>
+            project === undefined ? !onlyProject : project.inputs.has(path)
+          );
+    return recordedFor(
+      planPath(
+        path,
+        {
+          ...input,
+          descriptors,
+          ...(onlyProject && member !== undefined
+            ? { presentFiles: member.inputs }
+            : {}),
+        },
+        scope
+      ),
+      given.baseline
+    );
+  });
   const batches = batchesFor(planned, input.descriptors).map((batch) =>
     withPacks.has(batch.adapter)
       ? { ...batch, rules: rulesOn(rules, batch.adapter) }

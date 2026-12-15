@@ -1,7 +1,5 @@
-import type { Adapter, AdapterDescriptor } from "../adapters/adapter.ts";
-import { readPins } from "../adapters/pins.ts";
-import type { Pins, PinsResult } from "../adapters/pins.ts";
-import { loadConfig } from "../config/load.ts";
+import type { Adapter } from "../adapters/adapter.ts";
+import type { Pins } from "../adapters/pins.ts";
 import { discoverRoot, toRootRelative } from "../config/root.ts";
 import type { RopesConfig, ToolTables } from "../contracts/config.ts";
 import type { Protected } from "../contracts/delegation.ts";
@@ -16,16 +14,16 @@ import type { PathPlanInput } from "../policy/plan-path.ts";
 import { resolvePlan } from "../policy/resolve.ts";
 import { readBaseline } from "./baseline.ts";
 import type { Operation, ReadRequest } from "./command.ts";
-import { unknownName } from "./config-names.ts";
 import { validatePreparedDelegation } from "./delegates.ts";
-import { describeConfigError, describeRootError } from "./errors.ts";
+import { describeRootError } from "./errors.ts";
 import { evaluationAt } from "./evaluation.ts";
 import { generatedAmong } from "./generated.ts";
 import { packagesAbove } from "./packages.ts";
+import { omittedInput, projectInputs } from "./project-inputs.ts";
 import { protectedPathsAt } from "./protected-config.ts";
-import { gatherSelection } from "./selection.ts";
+import { gatherSelection, reconcileExpandedSelection } from "./selection.ts";
 import { settlePlan } from "./settle-plan.ts";
-import { settle } from "./settle.ts";
+import { configuredAdapters, exactly } from "./settle.ts";
 import type { AskTools, ToolIgnores } from "./tool-ignores.ts";
 import { protectedTableProblem } from "./tool-tables.ts";
 
@@ -54,66 +52,6 @@ export interface Prepared {
 
 export type PrepareResult = Operation<Prepared>;
 
-/** The pins nearest the root: its own `mise.toml`, else the repository's. */
-const pinsFor = async (root: RepoRoot): Promise<PinsResult> => {
-  const near = await readPins(root.root);
-  const settled =
-    !near.ok || Object.keys(near.pins).length > 0 || root.vcsRoot === root.root;
-  return settled ? near : await readPins(root.vcsRoot);
-};
-
-/** The descriptor held to its pin alone, as a strict run reads it. */
-const exactly = ({
-  tested: _tested,
-  ...descriptor
-}: AdapterDescriptor): AdapterDescriptor => descriptor;
-
-const reconcileExpandedSelection = async (
-  initialPlan: Plan,
-  selection: Selection,
-  diffFocus: PathPlanInput["diffFocus"],
-  changed: ReadonlySet<string>,
-  replan: (
-    paths: readonly string[],
-    focus: PathPlanInput["diffFocus"],
-    nextSelection: Selection
-  ) => Promise<Plan>
-): Promise<Plan> => {
-  if (selection.kind !== "changes" || diffFocus === undefined) {
-    return initialPlan;
-  }
-  const settledExpanded = [
-    ...new Set(
-      initialPlan.batches
-        .map((batch) => batch.adapter)
-        .filter((id) => diffFocus.expandedAdapters.has(id))
-    ),
-  ].toSorted();
-  const prevExpanded = selection.expandedAdapters ?? [];
-  const same =
-    settledExpanded.length === prevExpanded.length &&
-    settledExpanded.every((id, idx) => id === prevExpanded[idx]);
-  if (same) {
-    return initialPlan;
-  }
-  const nextSelection: Selection = {
-    ...selection,
-    ...(settledExpanded.length === 0
-      ? { expandedAdapters: undefined }
-      : { expandedAdapters: settledExpanded }),
-  };
-  const prunedPaths = initialPlan.paths
-    .filter(
-      (entry) => diffFocus.changed.has(entry.path) || entry.steps.length > 0
-    )
-    .map((entry) => entry.path);
-  const nextFocus: PathPlanInput["diffFocus"] =
-    settledExpanded.length === 0
-      ? undefined
-      : { changed, expandedAdapters: new Set(settledExpanded) };
-  return await replan(prunedPaths, nextFocus, nextSelection);
-};
-
 /**
  * Everything `explain`, `check` and `fix` share: find the root, load the
  * config and the pins, expand the selection and resolve the plan. All three
@@ -139,64 +77,46 @@ export const prepare = async (
     return { error: describeRootError(found.error), ok: false };
   }
   const root = found.value;
-  const [config, pins] = await Promise.all([
-    loadConfig(root.root, starter),
-    pinsFor(root),
-  ]);
-  if (!config.ok) {
-    return { error: describeConfigError(config.error), ok: false };
-  }
-  if (!pins.ok) {
-    return { error: pins.message, ok: false };
-  }
-  const effectiveConfig: RopesConfig =
-    request.rigging === true
-      ? {
-          ...config.value,
-          settings: [
-            ...config.value.settings.filter(
-              (entry) => entry.key !== "rigging.enabled"
-            ),
-            {
-              key: "rigging.enabled",
-              source: { kind: "default" },
-              value: true,
-            },
-          ],
-        }
-      : config.value;
-  // Only the copy has the repaired setup. Selection, sparse paths and the
-  // record still belong to the checkout.
+  // The preview holds the repaired setup. Selection and baseline still belong to the checkout.
   const toolRoot = inputs.previewRoot ?? root.root;
-  const settled = await settle(
-    deps.adapters(
-      pins.pins,
-      effectiveConfig.tools,
-      effectiveConfig.editor,
-      effectiveConfig.rulesLocal?.value,
-      effectiveConfig.install,
-      effectiveConfig.terminology,
-      effectiveConfig.rigging
-    ),
+  const configured = await configuredAdapters(
+    deps,
+    root,
     toolRoot,
-    effectiveConfig
+    request.rigging === true,
+    starter
   );
-  if (!settled.ok) {
-    return settled;
+  if (!configured.ok) {
+    return configured;
   }
-  const { adapters } = settled;
-  const owned = adapters.flatMap((adapter) => adapter.descriptor.owns ?? []);
-  const descriptors = adapters.map(({ descriptor }) => descriptor);
-  const unknown = unknownName(effectiveConfig, descriptors);
-  if (unknown !== undefined) {
-    return { error: unknown, ok: false };
-  }
+  const {
+    adapters: available,
+    descriptors,
+    effectiveConfig,
+    owned,
+  } = configured.value;
   const gathered = await gatherSelection(root, request, owned, descriptors);
   if (!gathered.ok) {
     return gathered;
   }
   const { candidateProgram, changed, named, present } = gathered.value;
-  let { all, selection } = gathered.value;
+  const projects = await projectInputs(
+    available,
+    gathered.value,
+    effectiveConfig,
+    {
+      ask: askTools !== undefined,
+      checkout: root.root,
+      root: toolRoot,
+      strict: request.strict === true,
+    }
+  );
+  if (!projects.ok) {
+    return projects;
+  }
+  const { adapters } = projects.value;
+  let { all } = projects.value;
+  let { selection } = gathered.value;
   let diffFocus: PathPlanInput["diffFocus"];
   const protectedPaths = await protectedPathsAt(root.root, effectiveConfig, [
     ...all,
@@ -312,6 +232,10 @@ export const prepare = async (
         root.root
       )
   );
+  const omitted = omittedInput(plan, adapters);
+  if (omitted !== undefined) {
+    return { error: omitted, ok: false };
+  }
   return await validatePreparedDelegation({
     adapters,
     config: effectiveConfig,

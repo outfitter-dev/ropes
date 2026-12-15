@@ -150,7 +150,8 @@ export const writePlan = async (
         }
         return preview;
       },
-      uniqueInputs
+      uniqueInputs,
+      plan.batches.some((batch) => batch.project !== undefined)
     );
     return { ok: true, value: report };
   } catch (error) {

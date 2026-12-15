@@ -46,7 +46,7 @@ export const batchesFor = (
   descriptors: readonly AdapterDescriptor[]
 ): PlanBatch[] => {
   const packages = [...new Set(planned.map((entry) => entry.package))];
-  return inRunOrder(descriptors).flatMap(({ id, unit }) =>
+  return inRunOrder(descriptors).flatMap(({ id, unit, project }) =>
     (unit === "workspace" ? [WORKSPACE] : packages.toSorted()).flatMap(
       (inPackage) => {
         const steps = planned
@@ -67,6 +67,7 @@ export const batchesFor = (
                   ...first.step,
                   package: inPackage,
                   paths: steps.map(({ path }) => path),
+                  ...(project === undefined ? {} : { project: project.file }),
                   unit,
                   // The engine cannot fix one half of its project while checking the other.
                   writes: steps.every(({ step }) => step.writes),

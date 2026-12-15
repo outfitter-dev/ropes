@@ -1,0 +1,126 @@
+import { realpath } from "node:fs/promises";
+import path from "node:path";
+
+import type { Covered } from "../adapter.ts";
+import { exec } from "../exec.ts";
+import { missingCodegenReason } from "./codegen.ts";
+import {
+  configRefusal,
+  otherProject,
+  readCompilerConfig,
+} from "./migrate/typescript-compiler/project.ts";
+import { listedInputs } from "./program-inputs.ts";
+
+export interface Program {
+  readonly checkout?: string;
+  readonly file: string;
+  readonly inheritedPreset?:
+    | ((root: string) => Promise<string | undefined>)
+    | undefined;
+  readonly requiredInputs: readonly string[];
+}
+
+/** Only a canonical, readable, single project can establish whole-project coverage. */
+export const projectProblem = async (
+  root: string,
+  configFile: string
+): Promise<string | null> => {
+  const config = path.join(root, configFile);
+  const parsed = await readCompilerConfig(config);
+  if (
+    path.basename(configFile) !== configFile ||
+    path.extname(configFile) !== ".json" ||
+    parsed === null ||
+    (await realpath(config).catch(() => null)) !== config
+  ) {
+    return `Project coverage requires a readable, local root ${configFile}`;
+  }
+  const refusal = configRefusal(configFile, parsed);
+  if (refusal !== null) {
+    return refusal.reason;
+  }
+  if (
+    parsed.references !== undefined &&
+    (!Array.isArray(parsed.references) || parsed.references.length > 0)
+  ) {
+    return "Compare each referenced TypeScript project directly";
+  }
+  return await missingCodegenReason(root, configFile);
+};
+
+export const validateInputs = async (
+  root: string,
+  project: Program,
+  present: readonly string[],
+  listed: Covered
+): Promise<Covered> => {
+  if (!listed.ok) {
+    return listed;
+  }
+  const inputs = new Set(listed.files);
+  const missing = project.requiredInputs.find((file) => !inputs.has(file));
+  if (missing !== undefined) {
+    return {
+      ok: false,
+      reason: `Required input ${missing} is missing from project ${project.file}. Generate it or check the compiler configuration.`,
+    };
+  }
+  const other = await otherProject(
+    root,
+    project.file,
+    present,
+    listed.files,
+    await project.inheritedPreset?.(root)
+  );
+  return other === undefined
+    ? listed
+    : {
+        ok: false,
+        reason: `Compare additional TypeScript config ${other} separately`,
+      };
+};
+
+export const listCommand = (bun: string, config: string) => [
+  bun,
+  "check",
+  "--no-script",
+  "--no-pretty",
+  "--listFilesOnly",
+  "-p",
+  config,
+];
+
+/** A regular project check needs only Bun. Native comparison asks both compilers. */
+export const listProgram = async (
+  command: string,
+  project: Program,
+  root: string,
+  present: readonly string[]
+): Promise<Covered> => {
+  try {
+    const canonical = await realpath(root);
+    const problem = await projectProblem(canonical, project.file);
+    if (problem !== null) {
+      return { ok: false, reason: problem };
+    }
+    const binary = Bun.which(command);
+    if (binary === null) {
+      return { ok: false, reason: `${command} is not on PATH` };
+    }
+    const ran = await exec(listCommand(binary, project.file), canonical);
+    const listed = await listedInputs(
+      canonical,
+      ran,
+      "bun",
+      new Set(present),
+      true,
+      project.checkout
+    );
+    return await validateInputs(canonical, project, present, listed);
+  } catch {
+    return {
+      ok: false,
+      reason: `Could not read the inputs of TypeScript project ${project.file}`,
+    };
+  }
+};
