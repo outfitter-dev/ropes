@@ -24,6 +24,24 @@ test("Knip hints preserve a comma in a Windows path and a colon in the remedy", 
   });
 });
 
+test("issue annotations before a hint never duplicate JSON findings", () => {
+  const report = [
+    '{"issues":[{"file":"package.json","dependencies":["dep"],"devDependencies":["dev"]}]}',
+    "Unused dependencies (1)",
+    "::error file=package.json,line=1,endLine=1,col=1,endColumn=1,title=✂️ Knip / Unused dependencies::dep in package.json",
+    "Unused devDependencies (1)",
+    "::warning file=package.json,line=1,endLine=1,col=1,endColumn=1,title=✂️ Knip / Unused devDependencies::dev in package.json",
+    heading,
+    annotation,
+  ];
+  const parsed = parseKnipReports(report.join("\n"), "knip");
+  expect(parsed.ok && parsed.findings.map((f) => f.rule)).toEqual([
+    "unused-dependency",
+    "unused-dev-dependency",
+    "configuration-hint",
+  ]);
+});
+
 test("truncated or orphaned Knip annotations cannot produce a clean run", () => {
   for (const lines of [
     [json, "not output"],

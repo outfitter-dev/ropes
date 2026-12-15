@@ -15,24 +15,27 @@ jobs:
 const workflowPath = ".github/workflows/probe.yml";
 
 const fixture = async ({
+  blocking = true,
   config = "knip.json",
   extra = "",
   hint = false,
   narrow = false,
-  blocking = true,
+  warn = false,
   yaml,
 }: {
+  blocking?: boolean;
   config?: string;
   extra?: string;
   hint?: boolean;
   narrow?: boolean;
-  blocking?: boolean;
+  warn?: boolean;
   yaml?: string;
 }) => {
   const root = await makeRepo({
     [config]: JSON.stringify({
       entry: ["index.ts"],
       ignoreDependencies: hint ? ["stale-control"] : [],
+      rules: { binaries: warn ? "warn" : "error" },
       treatConfigHintsAsErrors: blocking,
     }),
     "index.ts": "export const a = 1;\n",
@@ -93,6 +96,12 @@ withKnip(
     ]);
   }
 );
+
+withKnip("a native warning remains a single Ropes finding", async () => {
+  const result = await fixture({ warn: true, yaml: workflowPath });
+  expect(result.code).toBe(1);
+  expect(result.findings.map((f) => f.rule)).toEqual(["unlisted-binary"]);
+});
 
 withKnip("ordinary findings and blocking hints each appear once", async () => {
   const yaml = ".github/workflows/probe.yaml";

@@ -82,6 +82,8 @@ The plan and result that `--json` prints are provisional and carry `schemaVersio
 
 Opt-in adapters and policy tables cover dead-code analysis (`[deadcode]` via Knip), declarative retired vocabulary (`[terminology]`, see [docs/terminology.md](docs/terminology.md)), check-placement and suppression inspection (`[rigging]`, see [docs/rigging.md](docs/rigging.md)), GitHub workflow linting (`[workflows]` via actionlint), Tailwind v4 CSS linting (`[css]` via Biome, see [docs/css.md](docs/css.md)), `[tools.oxlint]`/`[tools.oxfmt]` config projection (including native `max-lines` ceilings, `ts-libraries`/`subprocess-safety` profiles, and prebuilt `.ropes/generated/oxlint-plugin.mjs` boundary rules, see [docs/boundaries.md](docs/boundaries.md)), and deterministic AST codemods (`rope codemod`, see [docs/codemods.md](docs/codemods.md)).
 
+With `[deadcode]` enabled, Knip analyzes the workspace once. Its default plan includes workflow YAML and JSONC configuration files. Knip's `treatConfigHintsAsErrors` turns an actionable hint into a `knip/configuration-hint` finding. Ordinary hints stay nonblocking. Findings outside an explicit file selection appear in a note.
+
 [Delegation](docs/delegation.md) records external tools’ path and domain ownership, preserves their authored configs, and keeps their scope visible in check results.
 
 ## Configuration is a pilot
