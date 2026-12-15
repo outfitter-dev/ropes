@@ -4,6 +4,8 @@ A rule with 300 old findings cannot be made blocking in one step, and while it s
 
 The record is `.ropes/baseline.json`, at the repository root. New records use LF. Updating a record that uses CRLF throughout keeps those endings. It is committed, because it decides whether `rope check` passes and has to say the same thing in CI and on every machine.
 
+For Oxlint's `max-lines`, a growing file can keep the same finding count. [Record a per-file line limit](max-lines.md) to block that growth.
+
 ## Write the record
 
 ```sh
