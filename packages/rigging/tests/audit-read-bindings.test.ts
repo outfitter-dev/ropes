@@ -83,3 +83,39 @@ test("a default Bun import from another module shadows the runtime global", () =
     { consumers: [], unknown: "read-call-unmatched" },
   ]);
 });
+
+test("named expressions shadow read bindings only inside the expression", () => {
+  const file: SourceFile = {
+    content: [
+      'import * as fs from "node:fs/promises";',
+      'test("local function", async function Bun() {',
+      '  expect(await Bun.file("src/a.ts").text()).toContain("a");',
+      "});",
+      'test("local class", async () => {',
+      "  const Fixture = class fs {",
+      "    async inspect() {",
+      '      expect(await fs.readFile("src/b.ts")).toContain("b");',
+      "    }",
+      "  };",
+      '  expect(await fs.readFile("src/c.ts")).toContain("c");',
+      "});",
+      'test("runtime", async () => {',
+      '  expect(await Bun.file("src/d.ts").text()).toContain("d");',
+      "});",
+    ].join("\n"),
+    path: "tests/expression-scopes.test.ts",
+  };
+  expect(
+    unknowns(file, [
+      finding(file, 3, "Bun.file"),
+      finding(file, 8, "readFile"),
+      finding(file, 11, "readFile"),
+      finding(file, 14, "Bun.file"),
+    ])
+  ).toMatchObject([
+    { consumers: [], unknown: "read-call-unmatched" },
+    { consumers: [], unknown: "read-call-unmatched" },
+    { consumers: [{ kind: "evidence" }], unknown: null },
+    { consumers: [{ kind: "evidence" }], unknown: null },
+  ]);
+});

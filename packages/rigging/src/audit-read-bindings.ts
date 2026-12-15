@@ -65,6 +65,16 @@ const shadowed = (
   call: ts.CallExpression,
   name: string
 ): boolean => {
+  // Expression names bind inside the expression, never in the enclosing scope.
+  const local = ts.findAncestor(
+    call,
+    (node) =>
+      (ts.isFunctionExpression(node) || ts.isClassExpression(node)) &&
+      node.name?.text === name
+  );
+  if (local !== undefined) {
+    return true;
+  }
   const owners = enclosingOwners(call);
   let found = false;
   const visit = (node: ts.Node): void => {
