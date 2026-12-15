@@ -857,37 +857,6 @@ const bindCall = (site, fn, args) => {
   return { defaults, local };
 };
 const isBlock = (node) => node?.type === "BlockStatement";
-const returnedValue = (body) => {
-  if (!isBlock(body)) {
-    return body;
-  }
-  for (const step of body.body) {
-    if (step.type === "ReturnStatement" && "argument" in step && isNode(step.argument)) {
-      return step.argument;
-    }
-    if (step.type !== "VariableDeclaration" && step.type !== "FunctionDeclaration") {
-      return;
-    }
-  }
-  return;
-};
-const invokedFunction = (site, input) => {
-  const callee = valueAt(site, input);
-  if (isFunctionLike(callee)) {
-    return { fn: callee, site };
-  }
-  if (isCallExpression(callee)) {
-    const factory = valueAt(site, callee.callee);
-    if (isFunctionLike(factory) && factory.async !== true && factory.generator !== true) {
-      const { local } = bindCall(site, factory, callee.arguments ?? []);
-      const result = valueAt(local, returnedValue(factory.body));
-      if (isFunctionLike(result)) {
-        return { fn: result, site: local };
-      }
-    }
-  }
-  return;
-};
 
 // packages/oxlint-plugin/src/process-traversal.ts
 const childrenOf = (node) => {
@@ -932,8 +901,8 @@ const conditionalChildren = (site, node) => {
   }
   if (node.type === "LogicalExpression" && "left" in node && isNode(node.left) && "operator" in node) {
     const left = valueAt(site, node.left);
-    if ((left === null || isLiteral2(left)) && shortCircuits(node.operator, left?.value)) {
-      return [node.left];
+    if ((left === null || isLiteral2(left)) && "right" in node && isNode(node.right)) {
+      return shortCircuits(node.operator, left?.value) ? [node.left] : [node.left, node.right];
     }
   }
   return;
@@ -984,6 +953,50 @@ const callHistory = () => {
       active.set(fn, (active.get(fn) ?? 1) - 1);
     }
   };
+};
+const selectedCallback = (site, input) => {
+  let value = valueAt(site, input);
+  const seen = new Set;
+  while (value?.type === "ConditionalExpression" || value?.type === "LogicalExpression") {
+    if (seen.has(value)) {
+      return;
+    }
+    seen.add(value);
+    const evaluated = conditionalChildren(site, value);
+    value = valueAt(site, evaluated?.at(-1));
+  }
+  return value;
+};
+const returnedValue = (body) => {
+  if (!isBlock(body)) {
+    return body;
+  }
+  for (const step of body.body) {
+    if (step.type === "ReturnStatement" && "argument" in step && isNode(step.argument)) {
+      return step.argument;
+    }
+    if (step.type !== "VariableDeclaration" && step.type !== "FunctionDeclaration") {
+      return;
+    }
+  }
+  return;
+};
+const invokedFunction = (site, input) => {
+  const callee = selectedCallback(site, input);
+  if (isFunctionLike(callee)) {
+    return { fn: callee, site };
+  }
+  if (isCallExpression(callee)) {
+    const factory = selectedCallback(site, callee.callee);
+    if (isFunctionLike(factory) && factory.async !== true && factory.generator !== true) {
+      const { local } = bindCall(site, factory, callee.arguments ?? []);
+      const result = selectedCallback(local, returnedValue(factory.body));
+      if (isFunctionLike(result)) {
+        return { fn: result, site: local };
+      }
+    }
+  }
+  return;
 };
 
 // packages/oxlint-plugin/src/no-one-shot-process-gone.ts
