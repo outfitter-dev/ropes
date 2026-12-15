@@ -370,16 +370,6 @@ const staticString2 = (node) => {
   }
   return;
 };
-const calleeName = (node) => {
-  const callee = unwrapExpr(node.callee);
-  if (isIdentifier(callee)) {
-    return callee.name;
-  }
-  if (isMemberExpression(callee) && callee.computed !== true) {
-    return isIdentifier(callee.property) ? callee.property.name : undefined;
-  }
-  return;
-};
 const propertyName = (prop) => {
   if (prop.computed !== true && isIdentifier(prop.key)) {
     return prop.key.name;
@@ -387,14 +377,364 @@ const propertyName = (prop) => {
   return staticString2(prop.key);
 };
 
+// packages/oxlint-plugin/src/bindings.ts
+const bindingOf = (source, node) => {
+  let scope = source.getScope(node);
+  while (scope !== null) {
+    const binding = scope.set.get(node.name);
+    if (binding !== undefined) {
+      return binding;
+    }
+    scope = scope.upper;
+  }
+  return;
+};
+const stableValue = (source, input) => {
+  let node = unwrapExpr(input);
+  const seen = new Set;
+  while (isIdentifier(node)) {
+    const binding = bindingOf(source, node);
+    if (!binding || binding.defs.length === 0) {
+      return node;
+    }
+    if (seen.has(binding) || binding.defs.length !== 1 || binding.references.some((ref) => ref.isWrite() && ref.init !== true)) {
+      return;
+    }
+    seen.add(binding);
+    const [def] = binding.defs;
+    if (def?.type !== "Variable" || !isIdentifier(def.node.id)) {
+      return node;
+    }
+    node = unwrapExpr(def.node.init);
+  }
+  return node;
+};
+
+// packages/oxlint-plugin/src/path-flow.ts
+const union = (a, b) => [
+  ...new Set([...a, ...b])
+];
+const pathFlow = (source) => {
+  let current = new Map;
+  const saved = new WeakMap;
+  const fork = (node) => {
+    if (!saved.has(node)) {
+      saved.set(node, current);
+      current = new Map(current);
+    }
+  };
+  const optional = (node) => {
+    if (node.parent) {
+      fork(node.parent);
+    }
+  };
+  const alternate = (node) => {
+    const { parent } = node;
+    const before = parent && saved.get(parent);
+    if (parent && before) {
+      saved.set(parent, current);
+      current = new Map(before);
+    }
+  };
+  const join = (node) => {
+    const other = saved.get(node);
+    if (!other) {
+      return;
+    }
+    for (const [binding, origins] of other) {
+      current.set(binding, union(origins, current.get(binding) ?? []));
+    }
+    saved.delete(node);
+  };
+  const restore = (node) => {
+    current = saved.get(node) ?? current;
+    saved.delete(node);
+  };
+  const write = (name, value) => {
+    if (!isIdentifier(name)) {
+      return;
+    }
+    const binding = bindingOf(source, name);
+    if (!binding) {
+      return;
+    }
+    if (value.length === 0) {
+      current.delete(binding);
+    } else {
+      current.set(binding, value);
+    }
+  };
+  return {
+    lookup: (binding) => current.get(binding),
+    visitors: (read) => ({
+      ArrowFunctionExpression: fork,
+      "ArrowFunctionExpression:exit": restore,
+      "AssignmentExpression:exit"(node) {
+        const value = read(node.right);
+        if (node.operator === "=") {
+          write(node.left, value);
+        } else if (node.operator === "&&=" || node.operator === "||=" || node.operator === "??=") {
+          write(node.left, union(read(node.left), value));
+        } else {
+          write(node.left, []);
+        }
+      },
+      CatchClause: fork,
+      "CatchClause:exit": join,
+      "ConditionalExpression > .alternate": alternate,
+      "ConditionalExpression > .consequent": optional,
+      "ConditionalExpression:exit": join,
+      "ForInStatement > .body": optional,
+      "ForInStatement:exit": join,
+      "ForOfStatement > .body": optional,
+      "ForOfStatement:exit": join,
+      "ForStatement > .body": optional,
+      "ForStatement > .update": optional,
+      "ForStatement:exit": join,
+      FunctionDeclaration: fork,
+      "FunctionDeclaration:exit": restore,
+      FunctionExpression: fork,
+      "FunctionExpression:exit": restore,
+      "IfStatement > .alternate": alternate,
+      "IfStatement > .consequent": optional,
+      "IfStatement:exit": join,
+      "LogicalExpression > .right": optional,
+      "LogicalExpression:exit": join,
+      SwitchCase: fork,
+      "SwitchCase:exit": join,
+      "VariableDeclarator:exit"(node) {
+        if (node.init) {
+          write(node.id, read(node.init));
+        }
+      },
+      "WhileStatement > .body": optional,
+      "WhileStatement:exit": join
+    })
+  };
+};
+
+// packages/oxlint-plugin/src/module-reference.ts
+const requiredModule = (source, input) => {
+  const node = unwrapExpr(input);
+  if (!isCallExpression(node) || !isIdentifier(node.callee) || node.callee.name !== "require" || bindingOf(source, node.callee)?.defs[0] !== undefined) {
+    return;
+  }
+  return staticString2(node.arguments?.[0]);
+};
+const isObjectPattern = (node) => node?.type === "ObjectPattern";
+const selectedMember = (pattern, name) => {
+  if (!isObjectPattern(pattern)) {
+    return;
+  }
+  for (const prop of pattern.properties ?? []) {
+    if (isProperty(prop) && isIdentifier(prop.value) && prop.value.name === name) {
+      return propertyName(prop);
+    }
+  }
+  return;
+};
+const moduleReference = (source, node) => {
+  if (!isIdentifier(node)) {
+    const mod = requiredModule(source, node);
+    return mod === undefined ? undefined : { module: mod };
+  }
+  const binding = bindingOf(source, node);
+  const def = binding?.defs[0];
+  if (def?.type === "ImportBinding" && "source" in def.parent) {
+    const mod = staticString2(def.parent.source);
+    if (mod === undefined) {
+      return;
+    }
+    if (def.node.type === "ImportDefaultSpecifier") {
+      return { member: "default", module: mod };
+    }
+    if ("imported" in def.node && def.node.imported !== undefined) {
+      return { member: def.node.imported.name, module: mod };
+    }
+    return { module: mod };
+  }
+  if (def?.type !== "Variable" || binding?.defs.length !== 1 || binding.references.some((r) => r.isWrite() && r.init !== true)) {
+    return;
+  }
+  const mod = requiredModule(source, def.node.init);
+  const member = selectedMember(def.node.id, node.name);
+  return mod === undefined || member === undefined ? undefined : { member, module: mod };
+};
+
+// packages/oxlint-plugin/src/path-api.ts
+const moduleFamily = (name) => {
+  if (/^(?:node:)?path(?:\/(?:posix|win32))?$/u.test(name)) {
+    return "path";
+  }
+  if (/^(?:node:)?fs(?:\/promises)?$/u.test(name)) {
+    return "fs";
+  }
+  return;
+};
+const variant = (family, name) => family === "path" ? name === "win32" || name === "posix" : family === "fs" && name === "promises";
+const namespace = (source, node) => {
+  if (!node) {
+    return;
+  }
+  if (isIdentifier(node) && bindingOf(source, node)?.defs[0] === undefined) {
+    return node.name === "fs" || node.name === "path" ? node.name : undefined;
+  }
+  const ref = moduleReference(source, node);
+  if (!ref) {
+    return;
+  }
+  const family = moduleFamily(ref.module);
+  return ref.member === undefined || ref.member === "default" || variant(family, ref.member) ? family : undefined;
+};
+const receiver = (source, input) => {
+  const node = stableValue(source, input);
+  if (isMemberExpression(node) && node.computed !== true && isIdentifier(node.property)) {
+    const family = namespace(source, stableValue(source, node.object));
+    return variant(family, node.property.name) ? family : undefined;
+  }
+  return namespace(source, node);
+};
+const supported = (family, name) => {
+  if (!family || name === undefined) {
+    return;
+  }
+  if (family === "fs") {
+    return name === "realpath" || name === "realpathSync" ? name : undefined;
+  }
+  return name;
+};
+const pathApi = (source, input) => {
+  const node = stableValue(source, input);
+  if (isIdentifier(node)) {
+    if (bindingOf(source, node)?.defs[0] === undefined) {
+      return node.name;
+    }
+    const ref = moduleReference(source, node);
+    return ref && supported(moduleFamily(ref.module), ref.member);
+  }
+  if (!isMemberExpression(node)) {
+    return;
+  }
+  const name = node.computed !== true && isIdentifier(node.property) ? node.property.name : staticString2(node.property);
+  return supported(receiver(source, node.object), name);
+};
+
+// packages/oxlint-plugin/src/path-values.ts
+const literalKinds = (value) => {
+  if (value === "..") {
+    return ["parent"];
+  }
+  if (value === "/" || value === "\\") {
+    return ["separator"];
+  }
+  return /^\.\.[/\\]/u.test(value) ? ["parentPrefix"] : [];
+};
+const combined = (left, right) => {
+  if (left.includes("parentPrefix") || left.includes("rootPrefix")) {
+    return left;
+  }
+  if (!right.includes("separator")) {
+    return [];
+  }
+  return left.includes("parent") ? ["parentPrefix"] : ["rootPrefix"];
+};
+const template = (node, read) => {
+  const head = node.quasis[0]?.value.cooked;
+  const after = node.quasis[1]?.value.cooked;
+  const [first, second] = node.expressions;
+  if (!first) {
+    return literalKinds(head ?? "");
+  }
+  if (head === "..") {
+    return combined(["parent"], read(first));
+  }
+  if (head !== "") {
+    return [];
+  }
+  const left = read(first);
+  if (after === "/" || after === "\\") {
+    return combined(left, ["separator"]);
+  }
+  return after === "" ? combined(left, read(second)) : [];
+};
+const splitFirst = (node, read) => {
+  const index = unwrapExpr(node.property);
+  const call = unwrapExpr(node.object);
+  if (node.computed !== true || !isLiteral2(index) || index.value !== 0 || !isCallExpression(call)) {
+    return [];
+  }
+  const method = unwrapExpr(call.callee);
+  if (isMemberExpression(method) && method.computed !== true && isIdentifier(method.property) && method.property.name === "split" && read(call.arguments?.[0]).includes("separator") && read(method.object).includes("relative")) {
+    return ["first"];
+  }
+  return [];
+};
+const callKinds = (node, read, api) => {
+  if (api === "relative") {
+    return ["relative"];
+  }
+  if (api === "resolve" || api === "realpath" || api === "realpathSync") {
+    return ["absolute"];
+  }
+  const callee = unwrapExpr(node.callee);
+  if (isMemberExpression(callee) && callee.computed !== true && isIdentifier(callee.property) && (callee.property.name === "replace" || callee.property.name === "replaceAll")) {
+    return read(callee.object).includes("relative") ? ["relative"] : [];
+  }
+  if (api !== undefined && /^(?:normalize(?:[A-Z]\w*)?|toPosix)$/u.test(api)) {
+    return (node.arguments ?? []).some((arg) => read(arg).includes("relative")) ? ["relative"] : [];
+  }
+  return [];
+};
+const pathValues = (source, lookup) => {
+  const values = new WeakMap;
+  const read = (input) => {
+    const node = unwrapExpr(input);
+    if (!node) {
+      return [];
+    }
+    const cached = values.get(node);
+    if (cached) {
+      return cached;
+    }
+    if (isIdentifier(node)) {
+      const binding = bindingOf(source, node);
+      const local = binding && lookup(binding);
+      if (local) {
+        return local;
+      }
+      if (pathApi(source, node) === "sep") {
+        return ["separator"];
+      }
+    }
+    const value = staticString2(node);
+    return value === undefined ? [] : literalKinds(value);
+  };
+  return {
+    binary(node) {
+      if (node.operator === "+") {
+        values.set(node, combined(read(node.left), read(node.right)));
+      }
+    },
+    call(node) {
+      const api = pathApi(source, node.callee);
+      values.set(node, callKinds(node, read, api));
+      return api;
+    },
+    conditional(node) {
+      values.set(node, union(read(node.consequent), read(node.alternate)));
+    },
+    member: (node) => {
+      values.set(node, pathApi(source, node) === "sep" ? ["separator"] : splitFirst(node, read));
+    },
+    read,
+    template: (node) => {
+      values.set(node, template(node, read));
+    }
+  };
+};
+
 // packages/oxlint-plugin/src/no-inline-path-containment.ts
 const EQUALITY_OPS = new Set(["==", "===", "!=", "!=="]);
-const PATH_MODULES = new Set([
-  "node:path",
-  "node:path/posix",
-  "node:path/win32",
-  "path"
-]);
 const parseAllowFiles = (options) => {
   const [first] = options;
   if (typeof first === "object" && first !== null && "allowFiles" in first && Array.isArray(first.allowFiles)) {
@@ -402,192 +742,85 @@ const parseAllowFiles = (options) => {
   }
   return new Set;
 };
-const isNamedCall = (node, name) => isCallExpression(node) && calleeName(node) === name;
-const isPathSepExpr = (node, sepNames, pathNamespaces) => {
-  const expr = unwrapExpr(node);
-  if (expr === undefined) {
-    return false;
+const pathOperand = (left, right) => (left.includes("relative") || left.includes("first")) && right.includes("parent");
+const methodCheck = (method, receiver, argument) => {
+  if (method !== "startsWith" && method !== "includes") {
+    return;
   }
-  if (isIdentifier(expr)) {
-    return sepNames.has(expr.name);
+  if (receiver.includes("relative") && (argument.includes("parent") || argument.includes("parentPrefix"))) {
+    return "relativeCheck";
   }
-  if (isMemberExpression(expr) && expr.computed !== true && isIdentifier(expr.property) && expr.property.name === "sep") {
-    const receiver = unwrapExpr(expr.object);
-    return isIdentifier(receiver) && pathNamespaces.has(receiver.name);
+  if (method === "startsWith" && receiver.includes("absolute") && argument.includes("rootPrefix")) {
+    return "prefixCheck";
   }
-  return false;
-};
-const isParentPrefix = (node, sepNames, pathNamespaces) => {
-  const value = staticString2(node);
-  if (value === ".." || value === "../" || value === "..\\") {
-    return true;
-  }
-  const expr = unwrapExpr(node);
-  if (isTemplateLiteral2(expr) && expr.expressions.length === 1) {
-    const head = expr.quasis[0]?.value.cooked ?? "";
-    const tail = expr.quasis[1]?.value.cooked ?? "";
-    return head === ".." && tail === "" && isPathSepExpr(expr.expressions[0], sepNames, pathNamespaces);
-  }
-  return false;
-};
-const isSlashPrefixTemplate = (node, sepNames, pathNamespaces) => {
-  const expr = unwrapExpr(node);
-  if (!isTemplateLiteral2(expr)) {
-    return false;
-  }
-  if (expr.expressions.length === 1) {
-    const head = expr.quasis[0]?.value.cooked ?? "";
-    const tail = expr.quasis[1]?.value.cooked ?? "";
-    return head === "" && (tail === "/" || tail === "\\");
-  }
-  if (expr.expressions.length === 2) {
-    const head = expr.quasis[0]?.value.cooked ?? "";
-    const mid = expr.quasis[1]?.value.cooked ?? "";
-    const tail = expr.quasis[2]?.value.cooked ?? "";
-    return head === "" && mid === "" && tail === "" && isPathSepExpr(expr.expressions[1], sepNames, pathNamespaces);
-  }
-  return false;
+  return;
 };
 const noInlinePathContainmentRule = {
   create(context) {
     const file = relativeToCwd(context.filename, context.cwd);
-    const allowFiles = parseAllowFiles(context.options);
-    if (allowFiles.has(file)) {
+    if (parseAllowFiles(context.options).has(file)) {
       return {};
     }
-    const scopes = [new Map];
-    const sepNames = new Set;
-    const pathNamespaces = new Set(["path"]);
-    const lookupKind = (name) => {
-      for (let index = scopes.length - 1;index >= 0; index -= 1) {
-        const scope = scopes[index];
-        if (scope !== undefined && scope.has(name)) {
-          return scope.get(name);
-        }
-      }
-      return;
-    };
-    const isDerivedFrom = (node, kind, followTransforms) => {
-      const expr = unwrapExpr(node);
-      if (expr === undefined) {
+    const flow = pathFlow(context.sourceCode);
+    const values = pathValues(context.sourceCode, flow.lookup);
+    const { read } = values;
+    const branches = flow.visitors(read);
+    const comparisons = new WeakMap;
+    const duplicate = (node, operand) => {
+      const { parent } = node;
+      const id = unwrapExpr(operand);
+      if (parent?.type !== "LogicalExpression" || !isIdentifier(id) || node.operator === undefined) {
         return false;
       }
-      if (isIdentifier(expr)) {
-        return lookupKind(expr.name) === kind;
+      const binding = bindingOf(context.sourceCode, id);
+      if (!binding) {
+        return false;
       }
-      if (isNamedCall(expr, kind)) {
+      const compared = comparisons.get(parent) ?? new Map;
+      comparisons.set(parent, compared);
+      if (compared.get(binding) === node.operator) {
         return true;
       }
-      if (!followTransforms || !isCallExpression(expr)) {
-        return false;
-      }
-      const callee = unwrapExpr(expr.callee);
-      if (isMemberExpression(callee) && callee.computed !== true && isIdentifier(callee.property) && (callee.property.name === "replace" || callee.property.name === "replaceAll")) {
-        return isDerivedFrom(callee.object, kind, true);
-      }
-      if (isIdentifier(callee) && expr.arguments?.length === 1) {
-        return isDerivedFrom(expr.arguments[0], kind, true);
-      }
+      compared.set(binding, node.operator);
       return false;
     };
-    const pushBlock = () => {
-      scopes.push(new Map);
-    };
-    const pushFn = (node) => {
-      const scope = new Map;
-      for (const param of node.params ?? []) {
-        if (isIdentifier(param)) {
-          scope.set(param.name, "other");
-        }
-      }
-      scopes.push(scope);
-    };
-    const popScope = () => {
-      if (scopes.length > 1) {
-        scopes.pop();
-      }
-    };
     return {
-      ArrowFunctionExpression: pushFn,
-      "ArrowFunctionExpression:exit": popScope,
-      BinaryExpression(node) {
+      ...branches,
+      "BinaryExpression:exit"(node) {
+        values.binary(node);
         if (node.operator === undefined || !EQUALITY_OPS.has(node.operator)) {
           return;
         }
-        const leftRel = isDerivedFrom(node.left, "relative", true);
-        const rightRel = isDerivedFrom(node.right, "relative", true);
-        if (leftRel && staticString2(node.right) === ".." || rightRel && staticString2(node.left) === "..") {
+        const left = read(node.left);
+        const right = read(node.right);
+        const operand = pathOperand(left, right) ? node.left : undefined;
+        const value = operand ?? (pathOperand(right, left) ? node.right : undefined);
+        if (value && !duplicate(node, value)) {
           context.report({ messageId: "relativeCheck", node });
         }
       },
-      BlockStatement: pushBlock,
-      "BlockStatement:exit": popScope,
-      CallExpression(node) {
-        if (isNamedCall(node, "isAbsolute") && isDerivedFrom(node.arguments?.[0], "relative", true)) {
+      "CallExpression:exit"(node) {
+        const api = values.call(node);
+        const arg = read(node.arguments?.[0]);
+        if (api === "isAbsolute" && arg.includes("relative")) {
           context.report({ messageId: "relativeCheck", node });
           return;
         }
         const callee = unwrapExpr(node.callee);
-        if (!isMemberExpression(callee) || callee.computed === true || !isIdentifier(callee.property) || callee.property.name !== "startsWith") {
+        if (!isMemberExpression(callee) || callee.computed === true || !isIdentifier(callee.property)) {
           return;
         }
-        const arg = node.arguments?.[0];
-        if (isDerivedFrom(callee.object, "relative", true) && isParentPrefix(arg, sepNames, pathNamespaces)) {
-          context.report({ messageId: "relativeCheck", node });
-          return;
-        }
-        if ((isDerivedFrom(callee.object, "realpath", false) || isDerivedFrom(callee.object, "resolve", false)) && isSlashPrefixTemplate(arg, sepNames, pathNamespaces)) {
-          context.report({ messageId: "prefixCheck", node });
+        const messageId = methodCheck(callee.property.name, read(callee.object), arg);
+        if (messageId !== undefined) {
+          context.report({ messageId, node });
         }
       },
-      FunctionDeclaration: pushFn,
-      "FunctionDeclaration:exit": popScope,
-      FunctionExpression: pushFn,
-      "FunctionExpression:exit": popScope,
-      ImportDeclaration(node) {
-        const mod = staticString2(node.source);
-        if (mod === undefined || !PATH_MODULES.has(mod)) {
-          return;
-        }
-        for (const spec of node.specifiers ?? []) {
-          const local = spec.local?.name;
-          if (local === undefined) {
-            continue;
-          }
-          if (spec.type === "ImportDefaultSpecifier" || spec.type === "ImportNamespaceSpecifier") {
-            pathNamespaces.add(local);
-          } else if (spec.imported?.name === "sep") {
-            sepNames.add(local);
-          }
-        }
+      "ConditionalExpression:exit"(node) {
+        values.conditional(node);
+        branches["ConditionalExpression:exit"](node);
       },
-      VariableDeclarator(node) {
-        if (!isIdentifier(node.id)) {
-          return;
-        }
-        const current = scopes.at(-1);
-        if (current === undefined) {
-          return;
-        }
-        if (node.init === null || node.init === undefined) {
-          current.set(node.id.name, "other");
-          return;
-        }
-        if (isDerivedFrom(node.init, "relative", true)) {
-          current.set(node.id.name, "relative");
-          return;
-        }
-        const init = unwrapExpr(node.init);
-        if (isNamedCall(init, "realpath")) {
-          current.set(node.id.name, "realpath");
-          return;
-        }
-        if (isNamedCall(init, "resolve")) {
-          current.set(node.id.name, "resolve");
-          return;
-        }
-        current.set(node.id.name, "other");
-      }
+      "MemberExpression:exit": values.member,
+      "TemplateLiteral:exit": values.template
     };
   },
   meta: {
@@ -689,87 +922,6 @@ const noNestedBarrelRule = {
     ],
     type: "suggestion"
   }
-};
-
-// packages/oxlint-plugin/src/bindings.ts
-const bindingOf = (source, node) => {
-  let scope = source.getScope(node);
-  while (scope !== null) {
-    const binding = scope.set.get(node.name);
-    if (binding !== undefined) {
-      return binding;
-    }
-    scope = scope.upper;
-  }
-  return;
-};
-const stableValue = (source, input) => {
-  let node = unwrapExpr(input);
-  const seen = new Set;
-  while (isIdentifier(node)) {
-    const binding = bindingOf(source, node);
-    if (!binding || binding.defs.length === 0) {
-      return node;
-    }
-    if (seen.has(binding) || binding.defs.length !== 1 || binding.references.some((ref) => ref.isWrite() && ref.init !== true)) {
-      return;
-    }
-    seen.add(binding);
-    const [def] = binding.defs;
-    if (def?.type !== "Variable" || !isIdentifier(def.node.id)) {
-      return node;
-    }
-    node = unwrapExpr(def.node.init);
-  }
-  return node;
-};
-
-// packages/oxlint-plugin/src/module-reference.ts
-const requiredModule = (source, input) => {
-  const node = unwrapExpr(input);
-  if (!isCallExpression(node) || !isIdentifier(node.callee) || node.callee.name !== "require" || bindingOf(source, node.callee)?.defs[0] !== undefined) {
-    return;
-  }
-  return staticString2(node.arguments?.[0]);
-};
-const isObjectPattern = (node) => node?.type === "ObjectPattern";
-const selectedMember = (pattern, name) => {
-  if (!isObjectPattern(pattern)) {
-    return;
-  }
-  for (const prop of pattern.properties ?? []) {
-    if (isProperty(prop) && isIdentifier(prop.value) && prop.value.name === name) {
-      return propertyName(prop);
-    }
-  }
-  return;
-};
-const moduleReference = (source, node) => {
-  if (!isIdentifier(node)) {
-    const mod = requiredModule(source, node);
-    return mod === undefined ? undefined : { module: mod };
-  }
-  const binding = bindingOf(source, node);
-  const def = binding?.defs[0];
-  if (def?.type === "ImportBinding" && "source" in def.parent) {
-    const mod = staticString2(def.parent.source);
-    if (mod === undefined) {
-      return;
-    }
-    if (def.node.type === "ImportDefaultSpecifier") {
-      return { member: "default", module: mod };
-    }
-    if ("imported" in def.node && def.node.imported !== undefined) {
-      return { member: def.node.imported.name, module: mod };
-    }
-    return { module: mod };
-  }
-  if (def?.type !== "Variable" || binding?.defs.length !== 1 || binding.references.some((r) => r.isWrite() && r.init !== true)) {
-    return;
-  }
-  const mod = requiredModule(source, def.node.init);
-  const member = selectedMember(def.node.id, node.name);
-  return mod === undefined || member === undefined ? undefined : { member, module: mod };
 };
 
 // packages/oxlint-plugin/src/process-callbacks.ts
@@ -1188,7 +1340,7 @@ const loaded = (source, node) => {
   return isIdentifier(callee) && callee.name === "require" && node.arguments?.length === 1 && fromOs(node.arguments[0]) && bindingOf(source, callee)?.defs[0] === undefined ? "os" : undefined;
 };
 const matches = (target, actual) => actual === target || target === "os" && actual === "namespace";
-const receiver = (target, key) => {
+const receiver2 = (target, key) => {
   if (target === "tmpdir" && key === "tmpdir") {
     return "os";
   }
@@ -1201,7 +1353,7 @@ const callsTmpdir = (source, callee) => {
   let node = unwrapExpr(callee);
   while (node !== undefined && target !== undefined) {
     if (isMemberExpression(node)) {
-      target = receiver(target, memberKey(node));
+      target = receiver2(target, memberKey(node));
       node = unwrapExpr(node.object);
       continue;
     }
@@ -1218,7 +1370,7 @@ const callsTmpdir = (source, callee) => {
     seen.add(binding);
     const { id, init } = binding.node;
     if (!isIdentifier(id)) {
-      target = receiver(target, destructuredKey(id, node.name));
+      target = receiver2(target, destructuredKey(id, node.name));
     }
     node = unwrapExpr(init);
   }
