@@ -1,6 +1,7 @@
-import { devNull } from "node:os";
-
-import { REPO_TARGETING_GIT_ENV_VARS } from "../src/commands/git-env.ts";
+import {
+  GIT_NULL_DEVICE,
+  REPO_TARGETING_GIT_ENV_VARS,
+} from "../src/commands/git-env.ts";
 
 /**
  * Repository-targeting Git variables exported by Git hooks such as `lefthook`
@@ -35,7 +36,7 @@ export const testGitEnv = (
   ...Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_"))
   ),
-  GIT_CONFIG_GLOBAL: devNull,
+  GIT_CONFIG_GLOBAL: GIT_NULL_DEVICE,
   GIT_CONFIG_NOSYSTEM: "1",
   ...overrides,
 });

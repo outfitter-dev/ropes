@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { symlink } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { parseResult } from "@ropes/core";
 
@@ -70,7 +71,7 @@ test("an unreadable fragment target is incomplete even with inherited logging di
     );
     await Bun.write(path.join(main.root, "bad.md"), new Uint8Array([255, 254]));
     const child = Bun.spawn(
-      [process.execPath, ROPE.pathname, "check", "index.md", "--json"],
+      [process.execPath, fileURLToPath(ROPE), "check", "index.md", "--json"],
       {
         cwd: main.root,
         env: { ...process.env, RUST_LOG: "off" },

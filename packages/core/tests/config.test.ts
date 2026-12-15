@@ -2,11 +2,12 @@ import { expect, test } from "bun:test";
 import { chmod, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { loadConfig } from "../src/config/load.ts";
 import { DEFAULT_CONFIG } from "../src/contracts/config.ts";
 
-const REPO_ROOT = new URL("../../../", import.meta.url).pathname;
+const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
 const withFiles = async <T>(
   files: Readonly<Record<string, string>>,

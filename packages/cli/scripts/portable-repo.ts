@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { mkdir, realpath, symlink } from "node:fs/promises";
-import { devNull } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -11,6 +10,7 @@ import cli from "../package.json" with { type: "json" };
 import { run } from "./packed-run.ts";
 import { portableSnapshot } from "./portable-snapshot.ts";
 
+const GIT_NULL_DEVICE = "/dev/null";
 const workspace = fileURLToPath(new URL("../../../", import.meta.url));
 
 const installedTool = async (name: string): Promise<string> => {
@@ -136,7 +136,7 @@ export const portableRepo = async (
     const child = Bun.spawn(command, {
       cwd: root,
       env: {
-        GIT_CONFIG_GLOBAL: devNull,
+        GIT_CONFIG_GLOBAL: GIT_NULL_DEVICE,
         GIT_CONFIG_NOSYSTEM: "1",
         HOME: home,
         PATH: searchPath,

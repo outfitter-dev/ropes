@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import manifest from "../package.json" with { type: "json" };
 import { taploAdapter } from "../src/adapters/taplo/adapter.ts";
@@ -66,7 +67,7 @@ test("strict explain declares bundled recovery beside the native Taplo pin", asy
 });
 
 test("rope explain exposes conditional recovery in JSON and human output", async () => {
-  const cli = new URL("../../cli/src/cli.ts", import.meta.url).pathname;
+  const cli = fileURLToPath(new URL("../../cli/src/cli.ts", import.meta.url));
   const invoke = async (args: readonly string[]) => {
     const child = Bun.spawn(
       [process.execPath, cli, "explain", "sample.toml", "--strict", ...args],

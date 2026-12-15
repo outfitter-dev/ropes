@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { chmod, mkdir } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { runEntry, withFixture } from "../../core/tests/acceptance-repo.ts";
 import { CONFIG } from "./local-links-fixture.ts";
@@ -55,12 +56,15 @@ test("preview snapshots use the plan's accepted newer version and strictness", a
       ["fix", "index.md", "--dry-run", "--json"],
       ["fix", "index.md", "--dry-run", "--strict", "--json"],
     ]) {
-      const child = Bun.spawn([process.execPath, ROPE.pathname, ...args], {
-        cwd: main.root,
-        env: { ...process.env, CI: "false" },
-        stderr: "pipe",
-        stdout: "pipe",
-      });
+      const child = Bun.spawn(
+        [process.execPath, fileURLToPath(ROPE), ...args],
+        {
+          cwd: main.root,
+          env: { ...process.env, CI: "false" },
+          stderr: "pipe",
+          stdout: "pipe",
+        }
+      );
       // The real write precedes its preview; strictness is checked last.
       const [code, stdout] = await Promise.all([
         child.exited,

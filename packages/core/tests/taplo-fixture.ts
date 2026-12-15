@@ -1,6 +1,7 @@
 import { chmod, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { fixtureGit } from "./acceptance-repo.ts";
 
@@ -53,7 +54,7 @@ export const check = async (
   const child = Bun.spawn(
     [
       process.execPath,
-      cli.pathname,
+      fileURLToPath(cli),
       "check",
       "a.toml",
       ...(json ? ["--json"] : []),

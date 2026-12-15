@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdir, symlink } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import {
   recoverTaplo,
@@ -22,7 +23,7 @@ test.skipIf(process.platform !== "darwin")(
       const wasmBin = path.join(root, "wasm-bin");
       await mkdir(wasmBin);
       await symlink(
-        new URL(import.meta.resolve("@taplo/cli/dist/cli.js")).pathname,
+        fileURLToPath(new URL(import.meta.resolve("@taplo/cli/dist/cli.js"))),
         path.join(wasmBin, "taplo")
       );
       // Hoisted package managers can put the fallback tool ahead of native Taplo.

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { adaptersFor } from "../src/adapters/registry.ts";
 import {
@@ -10,8 +11,9 @@ import {
 } from "../src/adapters/taplo/adapter.ts";
 import { checkOne, fixOne } from "./one-file.ts";
 
-const SCHEMA = new URL("../schemas/ropes.schema.json", import.meta.url)
-  .pathname;
+const SCHEMA = fileURLToPath(
+  new URL("../schemas/ropes.schema.json", import.meta.url)
+);
 
 const installed = Bun.which("taplo") !== null;
 /** A real-engine test. It says so when the engine is not there to run it. */
