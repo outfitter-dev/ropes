@@ -8,9 +8,13 @@ import type { FileInput } from "../src/adapters/batch.ts";
 import { runInspect } from "../src/commands/inspect.ts";
 import { loadRunReport, saveRunReport } from "../src/commands/run-store.ts";
 import { DEFAULT_CONFIG } from "../src/contracts/config.ts";
-import { parseResult } from "../src/contracts/parse.ts";
+import { parsePlan, parseResult } from "../src/contracts/parse.ts";
 import type { Result } from "../src/contracts/result.ts";
-import { decodeResult, encodeResult } from "../src/contracts/wire.ts";
+import {
+  decodeResult,
+  encodePlan,
+  encodeResult,
+} from "../src/contracts/wire.ts";
 import { resolvePlan } from "../src/policy/resolve.ts";
 import { renderInspect } from "../src/render/inspect.ts";
 import { runPlan } from "../src/runner/run.ts";
@@ -325,4 +329,55 @@ test("a version 8 project run gives its steps the batch's project", async () => 
       ]);
     }
   });
+});
+
+test("version 8 upgrade preserves malformed entries so schema validation rejects them", async () => {
+  const resolved = coreOnly("/repo");
+  const result = await runPlan(resolved, [coreAdapter(true)], {
+    mode: "check",
+  });
+  const wireResult = encodeResult(result);
+  const wirePlan = encodePlan(resolved);
+
+  const malformedResults: unknown[] = [
+    asVersion8({ ...result, steps: [...result.steps, null] }),
+    asVersion8({ ...wireResult, steps: [...wireResult.steps, null] }),
+    asVersion8({
+      ...result,
+      plan: { ...resolved, paths: [...resolved.paths, null] },
+    }),
+    asVersion8({
+      ...wireResult,
+      plan: { ...wirePlan, paths: [...wirePlan.paths, null] },
+    }),
+  ];
+  for (const doc of malformedResults) {
+    expect(parseResult(doc)).toMatchObject({
+      error: { kind: "invalid" },
+      ok: false,
+    });
+  }
+
+  const malformedPlans: unknown[] = [
+    asVersion8({
+      ...resolved,
+      paths: resolved.paths.map((entry, index) =>
+        index === 0 ? { ...entry, steps: [...entry.steps, null] } : entry
+      ),
+    }),
+    asVersion8({
+      ...wirePlan,
+      stepProfiles: wirePlan.stepProfiles.map((steps, index) =>
+        index === 0 ? [...steps, null] : steps
+      ),
+    }),
+    asVersion8({ ...resolved, paths: "not-an-array" }),
+    asVersion8({ ...wirePlan, paths: "not-an-array" }),
+  ];
+  for (const doc of malformedPlans) {
+    expect(parsePlan(doc)).toMatchObject({
+      error: { kind: "invalid" },
+      ok: false,
+    });
+  }
 });
