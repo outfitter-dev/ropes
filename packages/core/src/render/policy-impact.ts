@@ -1,4 +1,5 @@
 import type { PolicyImpact } from "../contracts/policy-impact.ts";
+import { stepLabel } from "../contracts/step-key.ts";
 
 export const renderPolicyImpact = (report: PolicyImpact): string =>
   [
@@ -12,7 +13,7 @@ export const renderPolicyImpact = (report: PolicyImpact): string =>
         `${group.path} · ${group.rule}\n  Blocking ${group.before.blocking} → ${group.after.blocking}, advisory ${group.before.advisory} → ${group.after.advisory}, baseline held ${group.before.held} → ${group.after.held}`
     ),
     ...report.incomplete.map(
-      (step) => `Incomplete ${step.adapter} · ${step.path}: ${step.reason}`
+      (step) => `Incomplete ${stepLabel(step)} · ${step.path}: ${step.reason}`
     ),
     report.incomplete.length > 0
       ? "Impact incomplete. Some required checks did not run."

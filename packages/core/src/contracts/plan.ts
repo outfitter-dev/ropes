@@ -18,7 +18,15 @@ export type { PlanBatch, PlanStep, Recovery } from "./plan-step.ts";
  * and the finding together until the shapes are ratified. A consumer that
  * meets a version it does not know must stop, never guess.
  */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
+
+/**
+ * Earlier versions this build still reads, because each one is a strict
+ * subset of the current shape. Schema 8 named a project only on its batch,
+ * and a file sat in at most one batch per adapter, so reading it gives each
+ * step its batch's project (`upgradeReadable` in `legacy.ts`).
+ */
+export const READABLE_SCHEMA_VERSIONS: readonly number[] = [8, SCHEMA_VERSION];
 
 /** Where a policy value came from. */
 export const ProvenanceSchema = z.discriminatedUnion("kind", [

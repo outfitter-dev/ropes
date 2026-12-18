@@ -223,7 +223,7 @@ test("refuses unreadable or malformed manifests and invalid invocations", async 
       expect(failed.stdout).toBe("");
       // Bun can append its own package.json parse diagnostic after the CLI exits.
       expect(JSON.parse(failed.stderr.split("\n")[0] ?? "")).toMatchObject({
-        schemaVersion: 8,
+        schemaVersion: 9,
       });
       expect(failed.stderr).toContain("package.json");
     }
@@ -241,7 +241,7 @@ test("refuses unreadable or malformed manifests and invalid invocations", async 
       const failed = await main.rope(["inventory", "--json", ...args]);
       expect(failed.exitCode).toBe(2);
       expect(failed.stdout).toBe("");
-      expect(JSON.parse(failed.stderr)).toMatchObject({ schemaVersion: 8 });
+      expect(JSON.parse(failed.stderr)).toMatchObject({ schemaVersion: 9 });
     }
   });
 });

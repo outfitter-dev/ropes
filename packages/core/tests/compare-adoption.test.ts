@@ -9,7 +9,7 @@ const base: CompareReport = {
   findings: [],
   notCompared: [],
   rules: [],
-  schemaVersion: 8,
+  schemaVersion: 9,
   verdict: "ready",
 };
 const request = { cwd: ".", paths: [], requireAdapters: ["lint"] };

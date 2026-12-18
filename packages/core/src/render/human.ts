@@ -3,6 +3,7 @@ import type { BaselineSummary } from "../contracts/baseline.ts";
 import type { Finding } from "../contracts/finding.ts";
 import { exitCodeOf, outcomeOf } from "../contracts/result.ts";
 import type { Outcome, Result, StepResult } from "../contracts/result.ts";
+import { stepLabel } from "../contracts/step-key.ts";
 import { evaluationLines } from "./evaluation.ts";
 import { selectionLines, selectionNotices } from "./selection.ts";
 
@@ -52,13 +53,13 @@ const baselineLines = (summary: BaselineSummary | undefined): string[] => [
 const noticeLines = (step: StepResult): string[] => {
   if (step.status === "incomplete") {
     return [
-      `  incomplete  ${step.adapter}: ${step.reason ?? "no reason given"}`,
+      `  incomplete  ${stepLabel(step)}: ${step.reason ?? "no reason given"}`,
     ];
   }
   if (step.reason !== undefined) {
-    return [`  ${step.adapter}: ${step.reason}`];
+    return [`  ${stepLabel(step)}: ${step.reason}`];
   }
-  return step.status === "fixed" ? [`  fixed  ${step.adapter}`] : [];
+  return step.status === "fixed" ? [`  fixed  ${stepLabel(step)}`] : [];
 };
 
 const groupedDelegatedLine = (result: Result): string[] => {

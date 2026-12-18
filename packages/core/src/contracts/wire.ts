@@ -1,5 +1,6 @@
 import type { Plan, PlannedPath, PlanStep, PolicyValue } from "./plan.ts";
 import type { Result, StepResult } from "./result.ts";
+import { stepKey } from "./step-key.ts";
 import type {
   PassedBatch,
   PlanProfile,
@@ -39,7 +40,7 @@ const intern = <T>(
   return next;
 };
 
-/** Encodes a resolved plan into normalized wire schema 8. */
+/** Encodes a resolved plan into normalized wire schema 9. */
 export const encodePlan = (plan: Plan): WirePlan => {
   const policies: (readonly PolicyValue[])[] = [];
   const policyIndex = new Map<string, number>();
@@ -70,7 +71,7 @@ export const encodePlan = (plan: Plan): WirePlan => {
   };
 };
 
-/** Decodes a normalized wire schema 8 plan back to its full domain `Plan`. */
+/** Decodes a normalized wire schema 9 plan back to its full domain `Plan`. */
 export const decodePlan = (wire: WirePlan): Plan => {
   const paths: PlannedPath[] = wire.paths.map((entry) => {
     const { profile: profileIdx, ...rest } = entry;
@@ -107,7 +108,7 @@ const isCleanPassed = (step: StepResult): boolean =>
   step.findings.length === 0 &&
   step.reason === undefined;
 
-/** Encodes a result into normalized wire schema 8, summarizing clean passed batch steps. */
+/** Encodes a result into normalized wire schema 9, summarizing clean passed batch steps. */
 export const encodeResult = (result: Result): WireResult => {
   const batchIndexByKey = new Map<string, number>();
   for (let index = 0; index < result.plan.batches.length; index += 1) {
@@ -116,18 +117,18 @@ export const encodeResult = (result: Result): WireResult => {
       continue;
     }
     for (const file of batch.paths) {
-      batchIndexByKey.set(`${batch.adapter}\0${file}`, index);
+      batchIndexByKey.set(stepKey(batch, file), index);
     }
   }
   const keyCounts = new Map<string, number>();
   for (const step of result.steps) {
-    const key = `${step.adapter}\0${step.path}`;
+    const key = stepKey(step, step.path);
     keyCounts.set(key, (keyCounts.get(key) ?? 0) + 1);
   }
   const passedByBatch = new Map<number, string[]>();
   const remainingSteps: StepResult[] = [];
   for (const step of result.steps) {
-    const key = `${step.adapter}\0${step.path}`;
+    const key = stepKey(step, step.path);
     const batchIndex =
       isCleanPassed(step) && keyCounts.get(key) === 1
         ? batchIndexByKey.get(key)
@@ -166,7 +167,7 @@ export const encodeResult = (result: Result): WireResult => {
   };
 };
 
-/** Decodes a normalized wire schema 8 result back to its full domain `Result`. */
+/** Decodes a normalized wire schema 9 result back to its full domain `Result`. */
 export const decodeResult = (wire: WireResult): Result => {
   const plan = decodePlan(wire.plan);
   const pathOrder = new Map(
@@ -179,7 +180,7 @@ export const decodeResult = (wire: WireResult): Result => {
       continue;
     }
     for (const file of batch.paths) {
-      batchOrder.set(`${batch.adapter}\0${file}`, index);
+      batchOrder.set(stepKey(batch, file), index);
     }
   }
   const expandedPassed: StepResult[] = (wire.passed ?? []).flatMap((entry) => {
@@ -192,6 +193,7 @@ export const decodeResult = (wire: WireResult): Result => {
       adapter: batch.adapter,
       findings: [],
       path: file,
+      ...(batch.project === undefined ? {} : { project: batch.project }),
       status: "passed",
     }));
   });
@@ -199,7 +201,7 @@ export const decodeResult = (wire: WireResult): Result => {
   const extraSteps: StepResult[] = [];
   const seenBatchKey = new Set<string>();
   for (const step of [...wire.steps, ...expandedPassed]) {
-    const key = `${step.adapter}\0${step.path}`;
+    const key = stepKey(step, step.path);
     if (
       pathOrder.has(step.path) &&
       batchOrder.has(key) &&
@@ -217,10 +219,8 @@ export const decodeResult = (wire: WireResult): Result => {
     if (pa !== pb) {
       return pa - pb;
     }
-    const ba =
-      batchOrder.get(`${a.adapter}\0${a.path}`) ?? Number.MAX_SAFE_INTEGER;
-    const bb =
-      batchOrder.get(`${b.adapter}\0${b.path}`) ?? Number.MAX_SAFE_INTEGER;
+    const ba = batchOrder.get(stepKey(a, a.path)) ?? Number.MAX_SAFE_INTEGER;
+    const bb = batchOrder.get(stepKey(b, b.path)) ?? Number.MAX_SAFE_INTEGER;
     return ba - bb;
   });
   const { passed: _passed, plan: _plan, steps: _steps, ...rest } = wire;

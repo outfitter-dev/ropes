@@ -72,7 +72,7 @@ const sharedPlan = (fileCount: number): Plan => {
   };
 };
 
-test("wire schema 8 deduplicates plan profiles and summarizes clean passed batches losslessly", () => {
+test("wire schema 9 deduplicates plan profiles and summarizes clean passed batches losslessly", () => {
   const plan = sharedPlan(50);
   const steps: StepResult[] = plan.paths.map((entry) => ({
     adapter: "fake",
@@ -106,7 +106,7 @@ test("wire schema 8 deduplicates plan profiles and summarizes clean passed batch
   expect(exitCodeOf(result)).toBe(0);
 });
 
-test("wire schema 8 preserves partial passed batches and rejects invalid references", () => {
+test("wire schema 9 preserves partial passed batches and rejects invalid references", () => {
   const plan = sharedPlan(3);
   const steps: StepResult[] = [
     { adapter: "fake", findings: [], path: "src/f0.ts", status: "passed" },
