@@ -51,8 +51,16 @@ const tagged = (projects: Projects, file: unknown, step: Doc): Doc => {
   return project === undefined ? step : { ...step, project };
 };
 
-const tagAll = (projects: Projects, file: unknown, steps: unknown): Doc[] =>
-  records(steps).map((step) => tagged(projects, file, step));
+/**
+ * Tags each step that is a record and keeps every other entry where it is,
+ * so the schema still rejects a malformed entry instead of losing it.
+ */
+const tagAll = (projects: Projects, file: unknown, steps: unknown): unknown =>
+  Array.isArray(steps)
+    ? items(steps).map((step) =>
+        isRecord(step) ? tagged(projects, file, step) : step
+      )
+    : steps;
 
 /** Appends `item` unless an equal one exists, and returns its index. */
 const indexIn = (list: unknown[], seen: Map<string, number>, item: unknown) => {
@@ -71,6 +79,9 @@ const indexIn = (list: unknown[], seen: Map<string, number>, item: unknown) => {
  * a project moves to a profile of its own instead of editing a shared one.
  */
 const upgradeWirePlan = (plan: Doc, projects: Projects): Doc => {
+  if (!Array.isArray(plan.paths)) {
+    return plan;
+  }
   const profiles = items(plan.profiles);
   const stepProfiles = items(plan.stepProfiles);
   const profileSeen = new Map<string, number>();
@@ -81,7 +92,10 @@ const upgradeWirePlan = (plan: Doc, projects: Projects): Doc => {
   for (const [index, item] of stepProfiles.entries()) {
     stepsSeen.set(JSON.stringify(item), index);
   }
-  const paths = records(plan.paths).map((entry) => {
+  const paths = items(plan.paths).map((entry) => {
+    if (!isRecord(entry)) {
+      return entry;
+    }
     const profile =
       typeof entry.profile === "number" ? profiles[entry.profile] : undefined;
     if (!isRecord(profile) || typeof profile.steps !== "number") {
@@ -109,17 +123,23 @@ const upgradePlan = (plan: Doc, projects: Projects): Doc => {
   if ("profiles" in plan) {
     return upgradeWirePlan(plan, projects);
   }
-  const paths = records(plan.paths).map((entry) => ({
-    ...entry,
-    steps: tagAll(projects, entry.path, entry.steps),
-  }));
+  if (!Array.isArray(plan.paths)) {
+    return plan;
+  }
+  const paths = items(plan.paths).map((entry) =>
+    isRecord(entry)
+      ? { ...entry, steps: tagAll(projects, entry.path, entry.steps) }
+      : entry
+  );
   return { ...plan, paths };
 };
 
 const upgradeSteps = (steps: unknown, projects: Projects): unknown =>
   projects.size === 0 || !Array.isArray(steps)
     ? steps
-    : records(steps).map((step) => tagged(projects, step.path, step));
+    : items(steps).map((step) =>
+        isRecord(step) ? tagged(projects, step.path, step) : step
+      );
 
 /**
  * Lifts a plan or result written under an earlier readable schema to the

@@ -326,3 +326,55 @@ test("a version 8 project run gives its steps the batch's project", async () => 
     }
   });
 });
+
+const missing = (descriptor: typeof core) =>
+  fakeAdapter({
+    descriptor,
+    probe: () =>
+      Promise.resolve({
+        available: false,
+        reason: `${descriptor.project?.file} engine missing`,
+      }),
+  });
+
+test("each project engine is probed on its own", async () => {
+  for (const [adapters, broken] of [
+    [[missing(core), storeAdapter()], CORE],
+    [[coreAdapter(false), missing(store)], STORE],
+  ] as const) {
+    // eslint-disable-next-line no-await-in-loop -- two independent cases
+    const result = await runPlan(plan("/repo"), adapters, { mode: "check" });
+    expect(stepsOn(result, SHARED)).toEqual([
+      {
+        adapter: "fake-ts",
+        project: CORE,
+        status: broken === CORE ? "incomplete" : "passed",
+      },
+      {
+        adapter: "fake-ts",
+        project: STORE,
+        status: broken === STORE ? "incomplete" : "passed",
+      },
+    ]);
+  }
+});
+
+test("a malformed version 8 step is still rejected", () => {
+  const result = encodeResult(
+    structuredClone({
+      outcome: "clean" as const,
+      plan: coreOnly("/repo"),
+      schemaVersion: 9 as const,
+      steps: [],
+    })
+  );
+  const earlier = asVersion8({ ...result, passed: undefined, steps: [null] });
+  expect(parseResult(earlier).ok).toBe(false);
+  const plain = asVersion8({
+    outcome: "clean",
+    plan: coreOnly("/repo"),
+    schemaVersion: 9,
+    steps: [null],
+  });
+  expect(parseResult(plain).ok).toBe(false);
+});

@@ -45,7 +45,11 @@ export interface RunOptions {
   readonly changeAt?: ChangeAt;
 }
 
-/** Probes each adapter at most once per run, however many steps use it. */
+/**
+ * Probes each engine at most once per run, however many steps use it. A
+ * project engine is its own engine: two projects under one adapter id are
+ * probed apart, so one project's tool cannot stand in for another's.
+ */
 const readiness = (
   adapters: readonly Adapter[],
   platform: string,
@@ -74,10 +78,19 @@ const readiness = (
       project === undefined
         ? (byEngine.get(engineKey({ adapter: id })) ?? byId.get(id))
         : byEngine.get(engineKey({ adapter: id, project }));
-    if (adapter && !probes.has(id)) {
-      probes.set(id, probeAdapter(adapter, platform, root));
+    if (!adapter) {
+      return { adapter, probe: undefined };
     }
-    return { adapter, probe: probes.get(id) };
+    const key = engineKey({
+      adapter: adapter.descriptor.id,
+      project: adapter.descriptor.project?.file,
+    });
+    let probe = probes.get(key);
+    if (probe === undefined) {
+      probe = probeAdapter(adapter, platform, root);
+      probes.set(key, probe);
+    }
+    return { adapter, probe };
   };
 };
 
@@ -159,19 +172,16 @@ const runCheckBatches = async (
   options: RunOptions,
   partialScope: boolean
 ): Promise<FileOutcome[][]> => {
-  const probeIds = new Set<string>();
+  // Starts every engine's probe before any batch waits on one.
   for (const batch of plan.batches) {
     if (batch.incomplete === undefined) {
-      probeIds.add(batch.adapter);
+      ready(batch.adapter, batch.project);
     }
   }
   for (const reporter of plan.facts?.reporters ?? []) {
     if (reporter.reports.length > 0) {
-      probeIds.add(reporter.adapter);
+      ready(reporter.adapter);
     }
-  }
-  for (const id of probeIds) {
-    ready(id);
   }
   return await runConcurrent(plan.batches, availableParallelism(), (batch) =>
     runBatch(ready, batch, plan.root, options, partialScope)
