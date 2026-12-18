@@ -248,3 +248,81 @@ test("version 8 results and saved runs read as the current version", async () =>
     }
   });
 });
+
+/**
+ * Writes a current document as a version 8 build would have: the project
+ * stays on batches, which carry `paths`, and leaves every step.
+ */
+const asVersion8 = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(asVersion8);
+  }
+  if (typeof value !== "object" || value === null) {
+    return value;
+  }
+  const isBatch = "paths" in value && "adapter" in value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => isBatch || key !== "project")
+      .map(([key, item]) =>
+        key === "schemaVersion" && item === 9
+          ? [key, 8]
+          : [key, asVersion8(item)]
+      )
+  );
+};
+
+// Version 8 checked one root project, so a file sat in one batch per adapter.
+const coreOnly = (root: string) =>
+  resolvePlan({
+    config: DEFAULT_CONFIG,
+    descriptors: [core],
+    packages: [],
+    paths: [SHARED, "packages/core/src/b.ts"],
+    root,
+    selection: { kind: "workspace" },
+  });
+
+test("a version 8 project run gives its steps the batch's project", async () => {
+  const result = await runPlan(coreOnly("/repo"), [coreAdapter(true)], {
+    mode: "check",
+  });
+  expect(result.outcome).toBe("findings");
+  for (const document of [result, encodeResult(result)]) {
+    const earlier = asVersion8(structuredClone(document));
+    expect(JSON.stringify(earlier)).not.toContain('"schemaVersion":9');
+    const parsed = parseResult(earlier);
+    expect(parsed.ok && parsed.value).toEqual(result);
+  }
+
+  await inScratch(async (base) => {
+    const repo = path.join(base, "repo");
+    await mkdir(path.join(repo, ".git"), { recursive: true });
+    const env = { ROPES_STATE_HOME: path.join(base, "state") };
+    const current = await runPlan(coreOnly(repo), [coreAdapter(true)], {
+      mode: "check",
+    });
+    const saved = await saveRunReport(current, { env });
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) {
+      return;
+    }
+    const stored: unknown = await Bun.file(saved.path).json();
+    await Bun.write(saved.path, JSON.stringify(asVersion8(stored)));
+    const inspected = await runInspect({ cwd: repo }, { env });
+    expect(inspected.ok).toBe(true);
+    if (inspected.ok && inspected.value.kind === "report") {
+      expect(inspected.value.report.steps).toEqual(current.steps);
+      expect(
+        inspected.value.report.steps.map(({ path: file, project, status }) => [
+          file,
+          project,
+          status,
+        ])
+      ).toEqual([
+        ["packages/core/src/b.ts", CORE, "passed"],
+        [SHARED, CORE, "findings"],
+      ]);
+    }
+  });
+});
