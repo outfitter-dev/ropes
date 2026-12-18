@@ -52,7 +52,7 @@ const makeResult = (steps: Result["steps"]): Result => ({
   steps,
 });
 
-test("schema 8 wire JSON round-trips a passed step alongside a shared-settings finding on the same adapter and path", () => {
+test("schema 9 wire JSON round-trips a passed step alongside a shared-settings finding on the same adapter and path", () => {
   const result = makeResult([
     {
       adapter: "bun-fmt",

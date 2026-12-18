@@ -8,6 +8,7 @@ import type {
   PolicyValue,
   Provenance,
 } from "../contracts/plan.ts";
+import { stepLabel } from "../contracts/step-key.ts";
 import type { TargetDecision } from "../contracts/targets.ts";
 import { evaluationLines } from "./evaluation.ts";
 import { factsBlock } from "./facts.ts";
@@ -86,7 +87,7 @@ const stepLine =
   (planned: PlannedPath, batches: readonly PlanBatch[]) =>
   (step: PlanStep): string =>
     [
-      `    ${step.adapter}  ${step.tool} ${step.versionRange}  ${doing(step)}${company(step, planned, batches)}`,
+      `    ${stepLabel(step)}  ${step.tool} ${step.versionRange}  ${doing(step)}${company(step, planned, batches)}`,
       ...(step.recovery === undefined
         ? []
         : [

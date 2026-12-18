@@ -7,6 +7,7 @@ import {
   PolicyValueSchema,
 } from "./plan.ts";
 import { outcomeOf, ResultSchema } from "./result.ts";
+import { stepKey, stepLabel } from "./step-key.ts";
 
 /**
  * Shared profile referenced by `WirePlannedPath.profile`, deduplicating the
@@ -21,7 +22,7 @@ export const PlanProfileSchema = z
   .readonly();
 export type PlanProfile = z.infer<typeof PlanProfileSchema>;
 
-/** Normalized planned path for wire schema 8. */
+/** Normalized planned path for wire schema 9. */
 export const WirePlannedPathSchema = PlannedPathSchema.unwrap()
   .omit({ package: true, policy: true, steps: true })
   .extend({
@@ -31,7 +32,7 @@ export const WirePlannedPathSchema = PlannedPathSchema.unwrap()
   .readonly();
 export type WirePlannedPath = z.infer<typeof WirePlannedPathSchema>;
 
-/** Normalized plan for wire schema 8. Losslessly decodes back to `Plan`. */
+/** Normalized plan for wire schema 9. Losslessly decodes back to `Plan`. */
 export const WirePlanSchema = PlanSchema.unwrap()
   .omit({ paths: true })
   .extend({
@@ -87,7 +88,7 @@ export const PassedBatchSchema = z
   .readonly();
 export type PassedBatch = z.infer<typeof PassedBatchSchema>;
 
-/** Normalized result for wire schema 8. Losslessly decodes back to `Result`. */
+/** Normalized result for wire schema 9. Losslessly decodes back to `Result`. */
 export const WireResultSchema = z
   .object({
     ...ResultSchema.unwrap().shape,
@@ -104,7 +105,7 @@ export const WireResultSchema = z
     }
     const seen = new Set<string>();
     for (const step of result.steps) {
-      seen.add(`${step.adapter}\0${step.path}`);
+      seen.add(stepKey(step, step.path));
     }
     const { batches } = result.plan;
     for (let index = 0; index < (result.passed?.length ?? 0); index += 1) {
@@ -131,11 +132,11 @@ export const WireResultSchema = z
             path: ["passed", index, "paths"],
           });
         }
-        const key = `${batch.adapter}\0${file}`;
+        const key = stepKey(batch, file);
         if (seen.has(key)) {
           ctx.addIssue({
             code: "custom",
-            message: `duplicate step evidence for ${batch.adapter} on ${file}`,
+            message: `duplicate step evidence for ${stepLabel(batch)} on ${file}`,
             path: ["passed", index],
           });
         }

@@ -5,6 +5,7 @@ import type { ChangeAt, Conflict } from "../contracts/conflict.ts";
 import type { Plan, PlanBatch } from "../contracts/plan.ts";
 import { outcomeOf } from "../contracts/result.ts";
 import type { Result, StepResult } from "../contracts/result.ts";
+import { engineKey, stepLabel } from "../contracts/step-key.ts";
 import { answered, incomplete } from "./answers.ts";
 import { hold } from "./baseline.ts";
 import { runConcurrent } from "./concurrent.ts";
@@ -50,12 +51,29 @@ const readiness = (
   platform: string,
   root: string
 ) => {
-  const byId = new Map(
-    adapters.map((adapter) => [adapter.descriptor.id, adapter])
+  const byEngine = new Map(
+    adapters.map((adapter) => [
+      engineKey({
+        adapter: adapter.descriptor.id,
+        project: adapter.descriptor.project?.file,
+      }),
+      adapter,
+    ])
   );
+  const byId = new Map<string, Adapter>();
+  for (const adapter of adapters) {
+    if (!byId.has(adapter.descriptor.id)) {
+      byId.set(adapter.descriptor.id, adapter);
+    }
+  }
   const probes = new Map<string, Promise<Readiness>>();
-  return (id: string) => {
-    const adapter = byId.get(id);
+  // A project engine answers only for its own project. A step with no
+  // project, such as a fact reporter, uses the first adapter with that id.
+  return (id: string, project?: string) => {
+    const adapter =
+      project === undefined
+        ? (byEngine.get(engineKey({ adapter: id })) ?? byId.get(id))
+        : byEngine.get(engineKey({ adapter: id, project }));
     if (adapter && !probes.has(id)) {
       probes.set(id, probeAdapter(adapter, platform, root));
     }
@@ -75,9 +93,9 @@ const runBatch = async (
   if (batch.incomplete !== undefined) {
     return all(batch.incomplete);
   }
-  const { adapter, probe } = ready(batch.adapter);
+  const { adapter, probe } = ready(batch.adapter, batch.project);
   if (!adapter) {
-    return all(`no adapter registered for "${batch.adapter}"`);
+    return all(`no adapter registered for "${stepLabel(batch)}"`);
   }
   const found = await probe;
   const reason =
@@ -117,11 +135,15 @@ const runBatch = async (
 
 const recordOutcomes = (
   byPath: Map<string, StepResult[]>,
-  adapter: string,
+  { adapter, project }: PlanBatch,
   outcomes: readonly FileOutcome[]
 ): void => {
   for (const outcome of outcomes) {
-    const step = { adapter, ...outcome };
+    const step = {
+      adapter,
+      ...(project === undefined ? {} : { project }),
+      ...outcome,
+    };
     const before = byPath.get(outcome.path);
     if (before === undefined) {
       byPath.set(outcome.path, [step]);
@@ -188,7 +210,7 @@ export const runPlan = async (
       partialScope
     );
     for (const [index, batch] of plan.batches.entries()) {
-      recordOutcomes(byPath, batch.adapter, batchOutcomes[index] ?? []);
+      recordOutcomes(byPath, batch, batchOutcomes[index] ?? []);
     }
   } else {
     for (const batch of plan.batches) {
@@ -217,7 +239,7 @@ export const runPlan = async (
         undone.push(...found.steps);
         settled.push({ batch, outcomes });
       }
-      recordOutcomes(byPath, batch.adapter, outcomes);
+      recordOutcomes(byPath, batch, outcomes);
     }
   }
   // Reported file by file, in the order the plan lists them.

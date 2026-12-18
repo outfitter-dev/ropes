@@ -46,7 +46,7 @@ test("Ropes-owned findings use the v4 namespace", () => {
   ]);
 });
 
-test("the golden fixtures parse and round-trip through wire schema 8 unchanged", () => {
+test("the golden fixtures parse and round-trip through wire schema 9 unchanged", () => {
   const parsedFinding: unknown = parseFinding(finding);
   const parsedPlan = parsePlan(plan);
   const parsedResult = parseResult(result);

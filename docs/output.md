@@ -23,11 +23,13 @@ Reject an unsupported version even if familiar fields are present. When upgradin
 
 ## Report versions
 
-The current shared output version is 8. Ropes-owned finding IDs are `ropes/managed-file`, `ropes/preset-dependency`, `ropes/fix-conflict`, `ropes/unused-disable`, and `ropes/unknown-disable`. Plans identify Ropes’ built-in setup steps with `tool: "ropes"`.
+The current shared output version is 9. Ropes-owned finding IDs are `ropes/managed-file`, `ropes/preset-dependency`, `ropes/fix-conflict`, `ropes/unused-disable`, and `ropes/unknown-disable`. Plans identify Ropes’ built-in setup steps with `tool: "ropes"`.
 
 `parsePlan` and `parseResult` reject older versions, including version 6, version 5 and version 4 plans and results and version 3 results with `cinch/` finding IDs. Rerun the command to produce current qualification evidence. The offline repair reader preserves version 6, version 5, version 4, version 3 and version 2 observations and their original IDs verbatim. New repair submissions require current results. Repair records and policy snapshots retain their own version 1 envelopes. Cleanup reports use envelope version 1 and require the current output version for nested plans and results. Rerun cleanup to replace an older report before qualification.
 
 Version 8 also rejects version 7 plans and results in `parsePlan` / `parseResult` while preserving version 7 observations verbatim in the offline repair reader. Version 8 normalizes `plan.paths` via `policies`, `stepProfiles`, and `profiles` lookup tables and summarizes clean passed batch steps in `passed` (by `plan.batches` index) while preserving 100% lossless per-file completion evidence and `parseResult` / `parsePlan` compatibility. `rope check --summary --json` adds an opt-in, separately versioned summary contract (`schemaVersion: 1`, `rope schema check summary`, `parseSummary`) for bounded agent and log consumption. Consumers upgrading from output version 7 (including Forge qualification tracked in [FOR-116](https://linear.app/outfitter/issue/FOR-116)) must decode normalized schema 8 reports via `parseResult` / `parsePlan` (or `decodeResult` / `decodePlan`) and rerun commands before qualifying results.
+
+Version 9 adds an optional `project` to plan steps and step results. A project engine, such as the TypeScript check of an explicitly named compiler config, can start once per project, and two projects that read the same file report separate steps for it. The step identity is the adapter, the project when present, and the path, and `passed` batches carry their project. `parsePlan`, `parseResult` and `rope inspect` read version 8 documents and saved runs as version 9, because a version 8 step is the only start of its adapter on its file. The offline repair reader keeps version 8 observations verbatim.
 
 [Inventory](compare.md#trace-a-bun-script-before-choosing-gates) uses its own report version 9. Version 8 readers need to account for workspace-qualified script chains and optional obligation evidence. Run `rope schema inventory` to inspect the current contract.
 
@@ -54,7 +56,7 @@ A command that could not run at all prints nothing on stdout. Its reason goes to
 ```json
 {
   "error": { "message": "no-such-file.md does not exist." },
-  "schemaVersion": 8
+  "schemaVersion": 9
 }
 ```
 

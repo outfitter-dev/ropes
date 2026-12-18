@@ -51,7 +51,7 @@
     }
   ],
   "root": "/repo",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "selection": {
     "kind": "paths",
     "paths": ["docs/guide.md"]

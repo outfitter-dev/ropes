@@ -7,7 +7,7 @@ import { encodePlan, encodeResult } from "../contracts/wire.ts";
 export const renderJson = (result: Result): string =>
   JSON.stringify(encodeResult(result), null, 2);
 
-/** The normalized lossless plan as wire schema 8. */
+/** The normalized lossless plan as wire schema 9. */
 export const renderPlanJson = (plan: Plan): string =>
   JSON.stringify(encodePlan(plan), null, 2);
 
