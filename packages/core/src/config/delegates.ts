@@ -4,7 +4,7 @@ import { DomainSchema } from "../contracts/delegation.ts";
 import { Globs } from "./tables.ts";
 
 /** Exact portable root-relative files, with no globs or parent segments. */
-const CONFIG_PATH =
+export const EXACT_REPO_FILE =
   /^(?![A-Za-z]:)(?!(?:[\s\S]*\/)?\.{1,2}(?:\/|(?![\s\S])))[^\\/*?{}\u005B\u005D\p{Cc}]+(?:\/[^\\/*?{}\u005B\u005D\p{Cc}]+)*$/u;
 
 export const DelegatesSchema = z.record(
@@ -16,7 +16,7 @@ export const DelegatesSchema = z.record(
           .string()
           .min(1)
           .regex(
-            CONFIG_PATH,
+            EXACT_REPO_FILE,
             "must be an exact root-relative file inside the repository"
           )
       )
