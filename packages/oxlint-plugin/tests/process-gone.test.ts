@@ -225,3 +225,51 @@ withOxlint(
     });
   }
 );
+
+withOxlint(
+  "selectors, import-equals, and constructors are resolved for probes",
+  async () => {
+    const invalid = {
+      "class-ctor.ts":
+        "class Probe { constructor() { process.kill(pid, 0); } } expect(() => new Probe()).toThrow();",
+      "class-expr.ts":
+        "expect(() => new (class { constructor(signal = 0) { process.kill(pid, signal); } })()).toThrow();",
+      "class-overload.ts":
+        "class Probe { constructor(); constructor(n: number); constructor(n = 0) { process.kill(pid, n); } } expect(() => new Probe(0)).toThrow();",
+      "default-selector.ts":
+        "const probe = (signal = true ? 0 : 1) => process.kill(pid, signal); expect(probe).toThrow();",
+      "expect-equals.ts":
+        "import check = require('expect'); check(() => process.kill(pid, 0)).toThrow();",
+      "expect-selector.ts":
+        "(false || expect)(() => process.kill(pid, 0)).toThrow();",
+      "fn-ctor.ts":
+        "function Probe() { process.kill(pid, 0); } expect(() => new Probe()).toThrow();",
+      "inline-ctor.ts":
+        "expect(() => new (function () { process.kill(pid, 0); })()).toThrow();",
+      "process-equals.ts":
+        "import proc = require('node:process'); expect(() => proc.kill(pid, 0)).toThrow();",
+      "process-selector.ts":
+        "expect(() => (true ? process : other).kill(pid, 0)).toThrow();",
+      "signal-arg.ts":
+        "const probe = (signal) => process.kill(pid, signal); expect(() => probe(true ? 0 : 1)).toThrow();",
+      "signal-selector.ts":
+        "const sig = false || 0; expect(() => process.kill(pid, sig)).toThrow();",
+      "undefined-selector.ts":
+        "const probe = (value = process.kill(pid, 0)) => value; expect(() => probe(true ? undefined : 1)).toThrow();",
+    };
+    await expectReports(config, invalid, {
+      "arrow-ctor.ts":
+        "expect(() => new (() => process.kill(pid, 0))()).toThrow();",
+      "class-nonzero.ts":
+        "class Probe { constructor(n = 0) { process.kill(pid, n); } } expect(() => new Probe(1)).toThrow();",
+      "class-unused.ts":
+        "expect(() => { class Probe { constructor() { process.kill(pid, 0); } } fail(); }).toThrow();",
+      "foreign-equals.ts":
+        "import proc = require('./mock'); expect(() => proc.kill(pid, 0)).toThrow();",
+      "inactive-process.ts":
+        "expect(() => (false ? process : other).kill(pid, 0)).toThrow();",
+      "inactive-signal.ts":
+        "expect(() => process.kill(pid, false ? 0 : 1)).toThrow();",
+    });
+  }
+);

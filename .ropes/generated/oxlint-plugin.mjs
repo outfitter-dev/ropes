@@ -337,12 +337,14 @@ const isIdentifier = (node) => node?.type === "Identifier";
 const isLiteral2 = (node) => node?.type === "Literal";
 const isTemplateLiteral2 = (node) => node?.type === "TemplateLiteral";
 const isCallExpression = (node) => node?.type === "CallExpression";
+const isNewExpression = (node) => node?.type === "NewExpression";
 const isMemberExpression = (node) => node?.type === "MemberExpression";
 const isArrayExpression = (node) => node?.type === "ArrayExpression";
 const isObjectExpression = (node) => node?.type === "ObjectExpression";
 const isProperty = (node) => node?.type === "Property";
 const isSpreadElement = (node) => node?.type === "SpreadElement";
 const isFunctionLike = (node) => node?.type === "ArrowFunctionExpression" || node?.type === "FunctionExpression" || node?.type === "FunctionDeclaration";
+const isClassLike = (node) => node?.type === "ClassDeclaration" || node?.type === "ClassExpression";
 const hasExpression = (node) => ("expression" in node);
 const hasArgument = (node) => ("argument" in node);
 const unwrapExpr = (node) => {
@@ -724,6 +726,26 @@ const selectedMember = (pattern, name) => {
   }
   return;
 };
+const importReference = (def) => {
+  if ("moduleReference" in def.node) {
+    const mod = staticString2(def.node.moduleReference?.expression);
+    return mod === undefined ? undefined : { module: mod };
+  }
+  if (!("source" in def.parent)) {
+    return;
+  }
+  const mod = staticString2(def.parent.source);
+  if (mod === undefined) {
+    return;
+  }
+  if (def.node.type === "ImportDefaultSpecifier") {
+    return { member: "default", module: mod };
+  }
+  if ("imported" in def.node && def.node.imported !== undefined) {
+    return { member: def.node.imported.name, module: mod };
+  }
+  return { module: mod };
+};
 const moduleReference = (source, node) => {
   if (!isIdentifier(node)) {
     const mod = requiredModule(source, node);
@@ -731,18 +753,8 @@ const moduleReference = (source, node) => {
   }
   const binding = bindingOf(source, node);
   const def = binding?.defs[0];
-  if (def?.type === "ImportBinding" && "source" in def.parent) {
-    const mod = staticString2(def.parent.source);
-    if (mod === undefined) {
-      return;
-    }
-    if (def.node.type === "ImportDefaultSpecifier") {
-      return { member: "default", module: mod };
-    }
-    if ("imported" in def.node && def.node.imported !== undefined) {
-      return { member: def.node.imported.name, module: mod };
-    }
-    return { module: mod };
+  if (def?.type === "ImportBinding") {
+    return importReference(def);
   }
   if (def?.type !== "Variable" || binding?.defs.length !== 1 || binding.references.some((r) => r.isWrite() && r.init !== true)) {
     return;
@@ -752,7 +764,7 @@ const moduleReference = (source, node) => {
   return mod === undefined || member === undefined ? undefined : { member, module: mod };
 };
 
-// packages/oxlint-plugin/src/process-callbacks.ts
+// packages/oxlint-plugin/src/process-conditions.ts
 const isNode = (value) => typeof value === "object" && value !== null && ("type" in value) && typeof value.type === "string";
 const valueAt = (site, input) => {
   let node = unwrapExpr(input);
@@ -777,7 +789,7 @@ const valueAt = (site, input) => {
     if (definition?.type === "ImportBinding") {
       return node;
     }
-    if (definition?.type === "FunctionName") {
+    if (definition?.type === "FunctionName" || definition?.type === "ClassName") {
       return definition.node;
     }
     if (definition?.type !== "Variable") {
@@ -790,75 +802,6 @@ const valueAt = (site, input) => {
   }
   return node;
 };
-const testModules = new Set([
-  "bun:test",
-  "vitest",
-  "@jest/globals",
-  "expect",
-  "@playwright/test"
-]);
-const isRuntimeName = (site, input, name) => {
-  const node = valueAt(site, input);
-  if (!node) {
-    return false;
-  }
-  if (isIdentifier(node) && bindingOf(site.source, node)?.defs[0] === undefined) {
-    return node.name === name;
-  }
-  const ref = moduleReference(site.source, node);
-  if (!ref) {
-    return false;
-  }
-  if (name === "process") {
-    return (ref.module === "node:process" || ref.module === "process") && (ref.member === undefined || ref.member === "default");
-  }
-  return testModules.has(ref.module) && (ref.member === "expect" || ref.module === "expect" && (ref.member === "default" || ref.member === undefined));
-};
-const isUndefined = (site, input) => {
-  const value = valueAt(site, input);
-  return value === null || isIdentifier(value) && value.name === "undefined" && bindingOf(site.source, value)?.defs[0] === undefined || value?.type === "UnaryExpression" && "operator" in value && value.operator === "void";
-};
-const capturedParameters = (site, fn) => {
-  const parameters = new Map;
-  for (const [binding, value] of site.parameters) {
-    const [def] = binding.defs;
-    if (def?.type === "Parameter" && def.node.range[0] < fn.range[0] && def.node.range[1] >= fn.range[1]) {
-      parameters.set(binding, value);
-    }
-  }
-  return parameters;
-};
-const bindCall = (site, fn, args) => {
-  const parameters = capturedParameters(site, fn);
-  const local = { parameters, source: site.source };
-  const defaults = [];
-  for (const [index, param] of (fn.params ?? []).entries()) {
-    const arg = args[index];
-    if (isSpreadElement(arg)) {
-      break;
-    }
-    let name = param;
-    let supplied = arg;
-    if (param.type === "AssignmentPattern" && "left" in param && isNode(param.left) && "right" in param && isNode(param.right)) {
-      name = param.left;
-      if (arg === undefined || isUndefined(site, arg)) {
-        defaults.push(param.right);
-        supplied = param.right;
-      }
-    }
-    if (isIdentifier(name)) {
-      const binding = bindingOf(site.source, name);
-      const value = supplied === undefined ? null : valueAt(supplied === arg ? site : local, supplied);
-      if (binding && value !== undefined) {
-        parameters.set(binding, value);
-      }
-    }
-  }
-  return { defaults, local };
-};
-const isBlock = (node) => node?.type === "BlockStatement";
-
-// packages/oxlint-plugin/src/process-conditions.ts
 const shortCircuits = (operator, value) => {
   const truthy = Boolean(value);
   if (operator === "&&") {
@@ -925,6 +868,75 @@ const conditionalChildren = (site, node) => {
   }
   return;
 };
+
+// packages/oxlint-plugin/src/process-callbacks.ts
+const testModules = new Set([
+  "bun:test",
+  "vitest",
+  "@jest/globals",
+  "expect",
+  "@playwright/test"
+]);
+const isRuntimeName = (site, input, name) => {
+  const node = selectedValue(site, input);
+  if (!node) {
+    return false;
+  }
+  if (isIdentifier(node) && bindingOf(site.source, node)?.defs[0] === undefined) {
+    return node.name === name;
+  }
+  const ref = moduleReference(site.source, node);
+  if (!ref) {
+    return false;
+  }
+  if (name === "process") {
+    return (ref.module === "node:process" || ref.module === "process") && (ref.member === undefined || ref.member === "default");
+  }
+  return testModules.has(ref.module) && (ref.member === "expect" || ref.module === "expect" && (ref.member === "default" || ref.member === undefined));
+};
+const isUndefined = (site, input) => {
+  const value = selectedValue(site, input);
+  return value === null || isIdentifier(value) && value.name === "undefined" && bindingOf(site.source, value)?.defs[0] === undefined || value?.type === "UnaryExpression" && "operator" in value && value.operator === "void";
+};
+const capturedParameters = (site, fn) => {
+  const parameters = new Map;
+  for (const [binding, value] of site.parameters) {
+    const [def] = binding.defs;
+    if (def?.type === "Parameter" && def.node.range[0] < fn.range[0] && def.node.range[1] >= fn.range[1]) {
+      parameters.set(binding, value);
+    }
+  }
+  return parameters;
+};
+const bindCall = (site, fn, args) => {
+  const parameters = capturedParameters(site, fn);
+  const local = { parameters, source: site.source };
+  const defaults = [];
+  for (const [index, param] of (fn.params ?? []).entries()) {
+    const arg = args[index];
+    if (isSpreadElement(arg)) {
+      break;
+    }
+    let name = param;
+    let supplied = arg;
+    if (param.type === "AssignmentPattern" && "left" in param && isNode(param.left) && "right" in param && isNode(param.right)) {
+      name = param.left;
+      if (arg === undefined || isUndefined(site, arg)) {
+        defaults.push(param.right);
+        supplied = param.right;
+      }
+    }
+    if (isIdentifier(name)) {
+      const binding = bindingOf(site.source, name);
+      const value = supplied === undefined ? null : selectedValue(supplied === arg ? site : local, supplied);
+      if (binding && value !== undefined) {
+        parameters.set(binding, value);
+      }
+    }
+  }
+  return { defaults, local };
+};
+const isBlock = (node) => node?.type === "BlockStatement";
 
 // packages/oxlint-plugin/src/process-traversal.ts
 const childrenOf = (node) => {
@@ -1006,22 +1018,46 @@ const returnedValue = (body) => {
   }
   return;
 };
-const invokedFunction = (site, input) => {
+const isMethodDefinition = (node) => node.type === "MethodDefinition";
+const classConstructor = (node) => {
+  for (const member of node.body?.body ?? []) {
+    if (isMethodDefinition(member) && member.kind === "constructor" && isFunctionLike(member.value)) {
+      return member.value;
+    }
+  }
+  return;
+};
+const resolvedCallee = (site, input) => {
   const callee = selectedValue(site, input);
-  if (isFunctionLike(callee)) {
-    return { fn: callee, site };
+  if (callee === null || callee === undefined) {
+    return;
   }
   if (isCallExpression(callee)) {
     const factory = selectedValue(site, callee.callee);
     if (isFunctionLike(factory) && factory.async !== true && factory.generator !== true) {
       const { local } = bindCall(site, factory, callee.arguments ?? []);
       const result = selectedValue(local, returnedValue(factory.body));
-      if (isFunctionLike(result)) {
-        return { fn: result, site: local };
+      if (result !== null && result !== undefined) {
+        return { node: result, site: local };
       }
     }
   }
-  return;
+  return { node: callee, site };
+};
+const invokedFunction = (site, input) => {
+  const target = resolvedCallee(site, input);
+  return target && isFunctionLike(target.node) ? { fn: target.node, site: target.site } : undefined;
+};
+const invokedConstructor = (site, input) => {
+  const target = resolvedCallee(site, input);
+  if (!target) {
+    return;
+  }
+  if (isClassLike(target.node)) {
+    const ctor = classConstructor(target.node);
+    return ctor ? { fn: ctor, site: target.site } : undefined;
+  }
+  return isFunctionLike(target.node) && target.node.type !== "ArrowFunctionExpression" && target.node.async !== true && target.node.generator !== true ? { fn: target.node, site: target.site } : undefined;
 };
 
 // packages/oxlint-plugin/src/no-one-shot-process-gone.ts
@@ -1030,7 +1066,7 @@ const isProcessKillZero = (site, call) => {
   if (!isMemberExpression(callee) || callee.computed === true || !isIdentifier(callee.property) || callee.property.name !== "kill") {
     return false;
   }
-  const signal = valueAt(site, call.arguments?.[1]);
+  const signal = selectedValue(site, call.arguments?.[1]);
   return isLiteral2(signal) && signal.value === 0 && isRuntimeName(site, callee.object, "process");
 };
 const expectedCallback = (site, call) => {
@@ -1076,6 +1112,11 @@ const invokesProbe = (root, assertion) => {
         return true;
       }
       const invoked = invokedFunction(site, node.callee);
+      if (invoked) {
+        enqueue(invoked.site, invoked.fn, node.arguments ?? []);
+      }
+    } else if (isNewExpression(node)) {
+      const invoked = invokedConstructor(site, node.callee);
       if (invoked) {
         enqueue(invoked.site, invoked.fn, node.arguments ?? []);
       }

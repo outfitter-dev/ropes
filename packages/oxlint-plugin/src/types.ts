@@ -82,6 +82,15 @@ export interface FunctionLikeNode extends AstNode {
   readonly params?: readonly AstNode[];
 }
 
+export interface MethodDefinitionNode extends AstNode {
+  readonly kind?: string;
+  readonly value?: AstNode;
+}
+
+export interface ClassLikeNode extends AstNode {
+  readonly body?: AstNode & { readonly body?: readonly AstNode[] };
+}
+
 export interface ExportSpecifierNode extends AstNode {
   readonly local?: IdentifierNode;
 }
@@ -154,8 +163,9 @@ export type Definition =
       readonly node: ImportSpecifierNode | TSImportEqualsDeclarationNode;
       readonly parent: ImportDeclarationNode | TSImportEqualsDeclarationNode;
     }
+  | { readonly type: "ClassName"; readonly node: ClassLikeNode }
   | {
-      readonly type: "CatchClause" | "ClassName" | "ImplicitGlobalVariable";
+      readonly type: "CatchClause" | "ImplicitGlobalVariable";
     };
 
 export interface Binding {

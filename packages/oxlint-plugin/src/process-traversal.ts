@@ -1,12 +1,22 @@
-import { isFunctionLike, isCallExpression } from "./ast-helpers.ts";
-import type { CallSite } from "./process-callbacks.ts";
-import { bindCall, isBlock, isNode } from "./process-callbacks.ts";
+import {
+  isCallExpression,
+  isClassLike,
+  isFunctionLike,
+} from "./ast-helpers.ts";
+import { bindCall, isBlock } from "./process-callbacks.ts";
+import type { CallSite } from "./process-conditions.ts";
 import {
   conditionalChildren,
+  isNode,
   knownCondition,
   selectedValue,
 } from "./process-conditions.ts";
-import type { AstNode, FunctionLikeNode } from "./types.ts";
+import type {
+  AstNode,
+  ClassLikeNode,
+  FunctionLikeNode,
+  MethodDefinitionNode,
+} from "./types.ts";
 
 const childrenOf = (node: AstNode): AstNode[] => {
   const children: AstNode[] = [];
@@ -114,16 +124,34 @@ const returnedValue = (body: AstNode | undefined): AstNode | undefined => {
   return undefined;
 };
 
-export const invokedFunction = (
+const isMethodDefinition = (node: AstNode): node is MethodDefinitionNode =>
+  node.type === "MethodDefinition";
+
+const classConstructor = (
+  node: ClassLikeNode
+): FunctionLikeNode | undefined => {
+  for (const member of node.body?.body ?? []) {
+    if (
+      isMethodDefinition(member) &&
+      member.kind === "constructor" &&
+      isFunctionLike(member.value)
+    ) {
+      return member.value;
+    }
+  }
+  return undefined;
+};
+
+const resolvedCallee = (
   site: CallSite,
   input: AstNode | undefined
-): { fn: FunctionLikeNode; site: CallSite } | undefined => {
+): { node: AstNode; site: CallSite } | undefined => {
   const callee = selectedValue(site, input);
-  if (isFunctionLike(callee)) {
-    return { fn: callee, site };
+  if (callee === null || callee === undefined) {
+    return undefined;
   }
-  // A direct factory call can return a callback. Only enter that callback
-  // if this result is itself called or passed to a throw assertion.
+  // A direct factory call can return a callback or constructor. Only enter it
+  // if this result is itself invoked or passed to a throw assertion.
   if (isCallExpression(callee)) {
     const factory = selectedValue(site, callee.callee);
     if (
@@ -133,10 +161,40 @@ export const invokedFunction = (
     ) {
       const { local } = bindCall(site, factory, callee.arguments ?? []);
       const result = selectedValue(local, returnedValue(factory.body));
-      if (isFunctionLike(result)) {
-        return { fn: result, site: local };
+      if (result !== null && result !== undefined) {
+        return { node: result, site: local };
       }
     }
   }
-  return undefined;
+  return { node: callee, site };
+};
+
+export const invokedFunction = (
+  site: CallSite,
+  input: AstNode | undefined
+): { fn: FunctionLikeNode; site: CallSite } | undefined => {
+  const target = resolvedCallee(site, input);
+  return target && isFunctionLike(target.node)
+    ? { fn: target.node, site: target.site }
+    : undefined;
+};
+
+export const invokedConstructor = (
+  site: CallSite,
+  input: AstNode | undefined
+): { fn: FunctionLikeNode; site: CallSite } | undefined => {
+  const target = resolvedCallee(site, input);
+  if (!target) {
+    return undefined;
+  }
+  if (isClassLike(target.node)) {
+    const ctor = classConstructor(target.node);
+    return ctor ? { fn: ctor, site: target.site } : undefined;
+  }
+  return isFunctionLike(target.node) &&
+    target.node.type !== "ArrowFunctionExpression" &&
+    target.node.async !== true &&
+    target.node.generator !== true
+    ? { fn: target.node, site: target.site }
+    : undefined;
 };

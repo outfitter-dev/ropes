@@ -4,13 +4,16 @@ import {
   isIdentifier,
   isLiteral,
   isMemberExpression,
+  isNewExpression,
   unwrapExpr,
 } from "./ast-helpers.ts";
-import type { CallSite } from "./process-callbacks.ts";
-import { bindCall, isRuntimeName, valueAt } from "./process-callbacks.ts";
+import { bindCall, isRuntimeName } from "./process-callbacks.ts";
+import type { CallSite } from "./process-conditions.ts";
+import { selectedValue } from "./process-conditions.ts";
 import {
   callHistory,
   evaluatedChildren,
+  invokedConstructor,
   invokedFunction,
 } from "./process-traversal.ts";
 import type {
@@ -33,7 +36,7 @@ const isProcessKillZero = (
   ) {
     return false;
   }
-  const signal = valueAt(site, call.arguments?.[1]);
+  const signal = selectedValue(site, call.arguments?.[1]);
   return (
     isLiteral(signal) &&
     signal.value === 0 &&
@@ -107,6 +110,11 @@ const invokesProbe = (root: CallSite, assertion: FunctionLikeNode): boolean => {
         return true;
       }
       const invoked = invokedFunction(site, node.callee);
+      if (invoked) {
+        enqueue(invoked.site, invoked.fn, node.arguments ?? []);
+      }
+    } else if (isNewExpression(node)) {
+      const invoked = invokedConstructor(site, node.callee);
       if (invoked) {
         enqueue(invoked.site, invoked.fn, node.arguments ?? []);
       }

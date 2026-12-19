@@ -1,7 +1,68 @@
-import { isLiteral } from "./ast-helpers.ts";
-import type { CallSite } from "./process-callbacks.ts";
-import { isNode, valueAt } from "./process-callbacks.ts";
-import type { AstNode } from "./types.ts";
+import { isIdentifier, isLiteral, unwrapExpr } from "./ast-helpers.ts";
+import { bindingOf } from "./bindings.ts";
+import type { AstNode, Binding, RuleContext } from "./types.ts";
+
+export interface CallSite {
+  readonly source: RuleContext["sourceCode"];
+  // A missing entry means unknown. Null means definitely omitted.
+  readonly parameters: ReadonlyMap<Binding, AstNode | null>;
+}
+
+export const isNode = (value: unknown): value is AstNode =>
+  typeof value === "object" &&
+  value !== null &&
+  "type" in value &&
+  typeof value.type === "string";
+
+// Only follow a stable local value. Overload signatures share one binding
+// with their implementation but have no executable body of their own.
+const valueAt = (
+  site: CallSite,
+  input: AstNode | undefined
+): AstNode | null | undefined => {
+  let node = unwrapExpr(input);
+  const seen = new Set<Binding>();
+  while (isIdentifier(node)) {
+    const binding = bindingOf(site.source, node);
+    if (!binding || binding.defs.length === 0) {
+      return node;
+    }
+    if (
+      seen.has(binding) ||
+      binding.references.some((r) => r.isWrite() && r.init !== true)
+    ) {
+      return undefined;
+    }
+    seen.add(binding);
+    const definitions = binding.defs.filter(
+      (d) => d.type !== "FunctionName" || d.node.type !== "TSDeclareFunction"
+    );
+    const [definition] = definitions;
+    if (definitions.length !== 1) {
+      return undefined;
+    }
+    if (definition?.type === "Parameter") {
+      return site.parameters.get(binding);
+    }
+    if (definition?.type === "ImportBinding") {
+      return node;
+    }
+    if (
+      definition?.type === "FunctionName" ||
+      definition?.type === "ClassName"
+    ) {
+      return definition.node;
+    }
+    if (definition?.type !== "Variable") {
+      return undefined;
+    }
+    if (!isIdentifier(definition.node.id)) {
+      return node;
+    }
+    node = unwrapExpr(definition.node.init);
+  }
+  return node;
+};
 
 const shortCircuits = (operator: unknown, value: unknown): boolean => {
   const truthy = Boolean(value);
