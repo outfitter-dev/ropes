@@ -38,7 +38,7 @@ const requiredModule = (
 const isObjectPattern = (
   node: AstNode | undefined
 ): node is ObjectExpressionNode => node?.type === "ObjectPattern";
-const selectedMember = (
+export const selectedMember = (
   pattern: AstNode | undefined,
   name: string
 ): string | undefined => {

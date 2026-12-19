@@ -1,319 +1,159 @@
 import {
-  calleeName,
-  isArrayExpression,
   isCallExpression,
   isIdentifier,
   isMemberExpression,
   isObjectExpression,
   isProperty,
   isSpreadElement,
-  isTemplateLiteral,
   propertyName,
   staticString,
-  unwrapExpr,
 } from "./ast-helpers.ts";
-import type {
-  AstNode,
-  CallExpressionNode,
-  FunctionLikeNode,
-  ObjectExpressionNode,
-} from "./types.ts";
+import type { Source } from "./bindings.ts";
+import { bindingOf, stableValue } from "./bindings.ts";
+import { moduleReference } from "./module-reference.ts";
+import type { AstNode, PropertyNode } from "./types.ts";
 
-export const SPAWN_CALLEES = new Set([
-  "exec",
-  "execFile",
-  "execFileAsync",
-  "execFileSync",
-  "execSync",
-  "spawn",
-  "spawnSync",
-]);
-
-const SHELL_CALLEES = new Set(["exec", "execAsync", "execSync"]);
-
-export interface Binding {
-  readonly init: AstNode | null;
-  readonly scopes: readonly Scope[];
-}
-
-export type Scope = Map<string, Binding>;
-
-export interface ScopedObject {
-  readonly node: ObjectExpressionNode;
-  readonly scopes: readonly Scope[];
-}
-
-export type PropertyOutcome =
-  | { readonly kind: "absent" }
-  | {
-      readonly kind: "found";
-      readonly scopes: readonly Scope[];
-      readonly value: AstNode;
-    }
-  | { readonly kind: "unknown" };
-
-const lookupScope = (
-  scopes: readonly Scope[],
-  name: string
-): Binding | undefined => {
-  for (let index = scopes.length - 1; index >= 0; index -= 1) {
-    const scope = scopes[index];
-    if (scope !== undefined && scope.has(name)) {
-      return scope.get(name);
-    }
-  }
-  return undefined;
-};
-
-const resolveObject = (
-  node: AstNode | null | undefined,
-  scopes: readonly Scope[],
-  seenBindings = new Set<Binding>()
-): ScopedObject | undefined => {
-  const expr = unwrapExpr(node);
-  if (isObjectExpression(expr)) {
-    return { node: expr, scopes };
-  }
-  if (isIdentifier(expr)) {
-    const binding = lookupScope(scopes, expr.name);
-    if (
-      binding !== undefined &&
-      binding.init !== null &&
-      !seenBindings.has(binding)
-    ) {
-      seenBindings.add(binding);
-      return resolveObject(binding.init, binding.scopes, seenBindings);
-    }
-  }
-  return undefined;
-};
-
-/**
- * Resolves the last effective value of `name` in an object expression,
- * distinguishing absent vs unknown overrides across nested spreads and
- * guarding against cyclic or shadowed bindings.
- */
-export const findPropertyOutcome = (
-  obj: ObjectExpressionNode,
-  name: string,
-  scopes: readonly Scope[] = [],
-  seenObjects = new Set<ObjectExpressionNode>(),
-  seenBindings = new Set<Binding>()
-): PropertyOutcome => {
-  if (seenObjects.has(obj)) {
-    return { kind: "unknown" };
-  }
-  const nextSeenObjects = new Set([...seenObjects, obj]);
-  let state: PropertyOutcome = { kind: "absent" };
-  for (const prop of obj.properties ?? []) {
-    if (isProperty(prop) && propertyName(prop) === name) {
-      state =
-        prop.value === undefined
-          ? { kind: "unknown" }
-          : { kind: "found", scopes, value: prop.value };
+// Visit properties from the right. A later assignment may replace an unknown
+// spread. A later unknown spread or key defeats an earlier known value.
+// Reusing a completed spread is harmless, but a cycle is ambiguous.
+const spreadParts = function* spreadParts(
+  source: Source,
+  input: AstNode | undefined
+): Generator<AstNode | undefined> {
+  const pending: (AstNode | undefined | { leave: AstNode })[] = [input];
+  const active = new Set<AstNode>();
+  const complete = new Set<AstNode>();
+  while (pending.length > 0) {
+    const step = pending.pop();
+    if (step && "leave" in step) {
+      active.delete(step.leave);
+      complete.add(step.leave);
       continue;
     }
-    if (isSpreadElement(prop)) {
-      const spreadSeen = new Set(seenBindings);
-      const spreadObj = resolveObject(prop.argument, scopes, spreadSeen);
-      if (spreadObj === undefined) {
-        state = { kind: "unknown" };
-      } else {
-        const nested = findPropertyOutcome(
-          spreadObj.node,
-          name,
-          spreadObj.scopes,
-          nextSeenObjects,
-          spreadSeen
-        );
-        if (nested.kind !== "absent") {
-          state = nested;
-        }
-      }
+    if (isProperty(step)) {
+      yield step;
+      continue;
+    }
+    const node = stableValue(
+      source,
+      isSpreadElement(step) ? step.argument : step
+    );
+    if (!isObjectExpression(node)) {
+      yield node;
+      continue;
+    }
+    if (active.has(node)) {
+      yield;
+      return;
+    }
+    if (complete.has(node)) {
+      continue;
+    }
+    active.add(node);
+    pending.push({ leave: node });
+    for (const prop of node.properties ?? []) {
+      pending.push(prop);
     }
   }
-  return state;
 };
 
-export const findProperty = (
-  obj: ObjectExpressionNode,
-  name: string,
-  scopes: readonly Scope[] = []
-):
-  | { readonly scopes: readonly Scope[]; readonly value: AstNode }
-  | undefined => {
-  const outcome = findPropertyOutcome(obj, name, scopes);
-  return outcome.kind === "found"
-    ? { scopes: outcome.scopes, value: outcome.value }
-    : undefined;
+export const lastProperty = (
+  source: Source,
+  input: AstNode | undefined,
+  name: string
+): AstNode | undefined => {
+  for (const part of spreadParts(source, input)) {
+    if (!isProperty(part)) {
+      return undefined;
+    }
+    const key = propertyName(part);
+    if (key === undefined) {
+      return undefined;
+    }
+    if (key === name) {
+      return part.value;
+    }
+  }
+  return undefined;
 };
 
-export const isShellSpawn = (apiName: string): boolean =>
-  SHELL_CALLEES.has(apiName);
-
-export const startsWithGit = (
-  node: AstNode | null | undefined,
-  scopes: readonly Scope[],
-  shellApi = false,
-  seenBindings = new Set<Binding>()
+const sanitizerCall = (
+  source: Source,
+  callee: AstNode | undefined,
+  names: ReadonlySet<string>
 ): boolean => {
-  const expr = unwrapExpr(node);
-  if (expr === undefined) {
-    return false;
-  }
-  const literal = staticString(expr);
-  if (literal !== undefined) {
-    return literal === "git" || /^git(?:\s|$)/u.test(literal.trim());
-  }
-  if (shellApi && isTemplateLiteral(expr)) {
-    const head = expr.quasis[0]?.value.cooked ?? "";
-    return /^git(?:\s|$)/u.test(head.trimStart());
-  }
-  if (isArrayExpression(expr)) {
-    return staticString(expr.elements?.[0]) === "git";
-  }
-  if (isObjectExpression(expr)) {
-    const cmd = findProperty(expr, "cmd", scopes);
+  const node = stableValue(source, callee);
+  if (isIdentifier(node)) {
+    const def = bindingOf(source, node)?.defs[0];
+    if (
+      !def ||
+      (def.type === "FunctionName" && def.node.type === "TSDeclareFunction")
+    ) {
+      return names.has(node.name);
+    }
+    const member = moduleReference(source, node)?.member;
     return (
-      cmd !== undefined &&
-      startsWithGit(cmd.value, cmd.scopes, shellApi, seenBindings)
+      member !== undefined &&
+      names.has(member === "default" ? node.name : member)
     );
   }
-  if (isIdentifier(expr)) {
-    const binding = lookupScope(scopes, expr.name);
-    if (
-      binding !== undefined &&
-      binding.init !== null &&
-      !seenBindings.has(binding)
-    ) {
-      seenBindings.add(binding);
-      return startsWithGit(
-        binding.init,
-        binding.scopes,
-        shellApi,
-        seenBindings
-      );
+  if (
+    isMemberExpression(node) &&
+    node.computed !== true &&
+    isIdentifier(node.property) &&
+    names.has(node.property.name)
+  ) {
+    const receiver = stableValue(source, node.object);
+    if (!receiver) {
+      return false;
     }
+    const ref = moduleReference(source, receiver);
+    return (
+      ref !== undefined &&
+      (ref.member === undefined || ref.member === "default")
+    );
   }
   return false;
+};
+
+// These cannot redirect Git's repository or index. Keep other GIT_* keys
+// and non-literal pager commands outside the allowed set, including on Windows.
+const safeOverride = (property: PropertyNode): boolean => {
+  const name = propertyName(property)?.toUpperCase();
+  if (name === undefined) {
+    return false;
+  }
+  if (
+    !name.startsWith("GIT_") ||
+    /^GIT_(?:AUTHOR|COMMITTER)_(?:NAME|EMAIL)$/u.test(name)
+  ) {
+    return true;
+  }
+  const value = staticString(property.value);
+  if (name === "GIT_PAGER") {
+    return value === "cat";
+  }
+  return (
+    (name === "GIT_NO_LAZY_FETCH" || name === "GIT_OPTIONAL_LOCKS") &&
+    (value === "0" || value === "1")
+  );
 };
 
 export const isSanitizedEnv = (
-  node: AstNode | null | undefined,
-  sanitizers: ReadonlySet<string>,
-  scopes: readonly Scope[],
-  seenBindings = new Set<Binding>()
+  source: Source,
+  input: AstNode | undefined,
+  names: ReadonlySet<string>
 ): boolean => {
-  const expr = unwrapExpr(node);
-  if (expr === undefined) {
-    return false;
-  }
-  if (isCallExpression(expr)) {
-    const name = calleeName(expr);
-    return name !== undefined && sanitizers.has(name);
-  }
-  if (isIdentifier(expr)) {
-    if (sanitizers.has(expr.name)) {
-      return true;
-    }
-    const binding = lookupScope(scopes, expr.name);
-    if (
-      binding !== undefined &&
-      binding.init !== null &&
-      !seenBindings.has(binding)
-    ) {
-      seenBindings.add(binding);
-      return isSanitizedEnv(
-        binding.init,
-        sanitizers,
-        binding.scopes,
-        seenBindings
-      );
-    }
-    return false;
-  }
-  if (isObjectExpression(expr)) {
-    let hasSanitizerSpread = false;
-    for (const prop of expr.properties ?? []) {
-      if (isSpreadElement(prop)) {
-        if (
-          !isSanitizedEnv(
-            prop.argument,
-            sanitizers,
-            scopes,
-            new Set(seenBindings)
-          )
-        ) {
-          return false;
-        }
-        hasSanitizerSpread = true;
-      } else if (isProperty(prop)) {
-        const key = propertyName(prop);
-        if (key === undefined || key.startsWith("GIT_")) {
-          return false;
-        }
+  let found = false;
+  for (const part of spreadParts(source, input)) {
+    if (isCallExpression(part)) {
+      if (!sanitizerCall(source, part.callee, names)) {
+        return false;
       }
-    }
-    return hasSanitizerSpread;
-  }
-  return false;
-};
-
-export const optionsFor = (
-  node: CallExpressionNode,
-  scopes: readonly Scope[]
-): ScopedObject | undefined => {
-  const args = node.arguments ?? [];
-  for (let index = args.length - 1; index >= 0; index -= 1) {
-    const resolved = resolveObject(args[index], scopes);
-    if (resolved !== undefined) {
-      return resolved;
+      found = true;
+    } else if (!isProperty(part) || !safeOverride(part)) {
+      return false;
     }
   }
-  return undefined;
-};
-
-/** Returns the canonical spawn API name when `node` invokes a known subprocess API. */
-export const spawnApiOf = (
-  node: CallExpressionNode,
-  childProcessNamespaces: ReadonlySet<string>,
-  spawnAliases: ReadonlyMap<string, string>
-): string | undefined => {
-  const callee = unwrapExpr(node.callee);
-  if (isIdentifier(callee)) {
-    const aliased = spawnAliases.get(callee.name);
-    if (aliased !== undefined) {
-      return aliased;
-    }
-    return SPAWN_CALLEES.has(callee.name) ? callee.name : undefined;
-  }
-  if (
-    isMemberExpression(callee) &&
-    callee.computed !== true &&
-    isIdentifier(callee.property) &&
-    SPAWN_CALLEES.has(callee.property.name)
-  ) {
-    const receiver = unwrapExpr(callee.object);
-    if (
-      isIdentifier(receiver) &&
-      (receiver.name === "Bun" || childProcessNamespaces.has(receiver.name))
-    ) {
-      return callee.property.name;
-    }
-  }
-  return undefined;
-};
-
-export const pushFunctionScope = (
-  scopes: Scope[],
-  node: FunctionLikeNode
-): void => {
-  const scope: Scope = new Map();
-  const snapshot = [...scopes, scope];
-  for (const param of node.params ?? []) {
-    if (isIdentifier(param)) {
-      scope.set(param.name, { init: null, scopes: snapshot });
-    }
-  }
-  scopes.push(scope);
+  return found;
 };
