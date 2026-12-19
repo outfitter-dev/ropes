@@ -7,7 +7,12 @@ import {
   unwrapExpr,
 } from "./ast-helpers.ts";
 import { bindingOf } from "./bindings.ts";
-import type { AstNode, ObjectExpressionNode, RuleContext } from "./types.ts";
+import type {
+  AstNode,
+  Definition,
+  ObjectExpressionNode,
+  RuleContext,
+} from "./types.ts";
 
 interface ModuleReference {
   readonly module: string;
@@ -52,6 +57,29 @@ export const selectedMember = (
   return undefined;
 };
 
+const importReference = (
+  def: Extract<Definition, { type: "ImportBinding" }>
+): ModuleReference | undefined => {
+  if ("moduleReference" in def.node) {
+    const mod = staticString(def.node.moduleReference?.expression);
+    return mod === undefined ? undefined : { module: mod };
+  }
+  if (!("source" in def.parent)) {
+    return undefined;
+  }
+  const mod = staticString(def.parent.source);
+  if (mod === undefined) {
+    return undefined;
+  }
+  if (def.node.type === "ImportDefaultSpecifier") {
+    return { member: "default", module: mod };
+  }
+  if ("imported" in def.node && def.node.imported !== undefined) {
+    return { member: def.node.imported.name, module: mod };
+  }
+  return { module: mod };
+};
+
 // Import and require sites establish origin. Only simple object bindings
 // select a single export, never a rest, a default initializer or a nested key.
 export const moduleReference = (
@@ -64,18 +92,8 @@ export const moduleReference = (
   }
   const binding = bindingOf(source, node);
   const def = binding?.defs[0];
-  if (def?.type === "ImportBinding" && "source" in def.parent) {
-    const mod = staticString(def.parent.source);
-    if (mod === undefined) {
-      return undefined;
-    }
-    if (def.node.type === "ImportDefaultSpecifier") {
-      return { member: "default", module: mod };
-    }
-    if ("imported" in def.node && def.node.imported !== undefined) {
-      return { member: def.node.imported.name, module: mod };
-    }
-    return { module: mod };
+  if (def?.type === "ImportBinding") {
+    return importReference(def);
   }
   if (
     def?.type !== "Variable" ||

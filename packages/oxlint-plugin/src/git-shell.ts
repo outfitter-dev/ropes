@@ -75,6 +75,7 @@ const conditional = new Set([
   "ForStatement",
   "ForOfStatement",
   "ForInStatement",
+  "TryStatement",
   "CatchClause",
 ]);
 const scopeOf = (node: AstNode): Scope => {
@@ -82,7 +83,7 @@ const scopeOf = (node: AstNode): Scope => {
   let arm: AstNode | undefined;
   while (owner.parent && !isFunctionLike(owner)) {
     if (conditional.has(owner.parent.type)) {
-      arm ??= owner;
+      arm ??= owner.parent.type === "SwitchCase" ? owner.parent : owner;
     }
     owner = owner.parent;
   }
@@ -138,11 +139,19 @@ export const gitShell = (
       ) {
         return;
       }
+      const scope = scopeOf(node);
       const receiver = shellReceiver(source, callee.object);
       if (receiver === undefined) {
+        if (method === "env") {
+          defaults.delete(scope.owner);
+          for (const [key, command] of commands) {
+            if (command.scope.owner === scope.owner) {
+              commands.set(key, { env: undefined, scope: command.scope });
+            }
+          }
+        }
         return;
       }
-      const scope = scopeOf(node);
       const setting = { env: node.arguments?.[0], scope };
       if (receiver === "tag") {
         if (method === "env") {

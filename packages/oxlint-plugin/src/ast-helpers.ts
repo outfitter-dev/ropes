@@ -2,6 +2,7 @@ import type {
   ArrayExpressionNode,
   AstNode,
   CallExpressionNode,
+  ClassLikeNode,
   FunctionLikeNode,
   IdentifierNode,
   LiteralNode,
@@ -27,6 +28,10 @@ export const isTemplateLiteral = (
 export const isCallExpression = (
   node: AstNode | null | undefined
 ): node is CallExpressionNode => node?.type === "CallExpression";
+
+export const isNewExpression = (
+  node: AstNode | null | undefined
+): node is CallExpressionNode => node?.type === "NewExpression";
 
 export const isMemberExpression = (
   node: AstNode | null | undefined
@@ -54,6 +59,11 @@ export const isFunctionLike = (
   node?.type === "ArrowFunctionExpression" ||
   node?.type === "FunctionExpression" ||
   node?.type === "FunctionDeclaration";
+
+export const isClassLike = (
+  node: AstNode | null | undefined
+): node is ClassLikeNode =>
+  node?.type === "ClassDeclaration" || node?.type === "ClassExpression";
 
 const hasExpression = (
   node: AstNode
