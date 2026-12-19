@@ -3,7 +3,7 @@ import type { FileOutcome, StepInput } from "../adapter.ts";
 import { allIncomplete } from "../batch.ts";
 import { exec } from "../exec.ts";
 import { whichLocal } from "../local.ts";
-import { parseKnipOutput } from "./output.ts";
+import { parseKnipReports } from "./reports.ts";
 
 const ID = "knip";
 
@@ -30,7 +30,7 @@ const formatUnplannedNote = (unplanned: readonly Finding[]): string => {
   return `knip also reported ${unplanned.length} finding${unplanned.length === 1 ? "" : "s"} in files outside Ropes' include: ${summary}${extra}.`;
 };
 
-/** Runs `knip --reporter json --no-progress` once at workspace scope. */
+/** Collect issues and configuration hints in one workspace analysis. */
 export const runKnip = async (
   command: string,
   input: StepInput
@@ -43,16 +43,23 @@ export const runKnip = async (
     );
   }
   const { exitCode, stderr, stdout } = await exec(
-    [binary, "--reporter", "json", "--no-progress"],
+    [
+      binary,
+      "--reporter",
+      "json",
+      "--reporter",
+      "github-actions",
+      "--no-progress",
+    ],
     input.root
   );
   if (exitCode !== 0 && exitCode !== 1) {
     const detail = firstLine(stderr) || firstLine(stdout) || "no message";
     return allIncomplete(input, `${ID} exited ${exitCode}: ${detail}`);
   }
-  const parsed = parseKnipOutput(stdout, ID);
+  const parsed = parseKnipReports(stdout, ID);
   if (!parsed.ok) {
-    const detail = firstLine(stderr) || firstLine(stdout);
+    const detail = firstLine(stderr);
     return allIncomplete(
       input,
       `${parsed.message}${detail === "" ? "" : `: ${detail}`}`
