@@ -1,5 +1,5 @@
-import { BASELINE_FILE } from "../contracts/baseline.ts";
-import type { Recorded } from "../contracts/baseline.ts";
+import { BASELINE_FILE, ceilingSupersedes } from "../contracts/baseline.ts";
+import type { CeilingsRecord, Recorded } from "../contracts/baseline.ts";
 import { toolOwned } from "../contracts/enforcement.ts";
 import type { Finding } from "../contracts/finding.ts";
 import type { Plan } from "../contracts/plan.ts";
@@ -13,7 +13,7 @@ export interface NextRecord {
   readonly entries: Record<string, Recorded>;
   /** Recorded findings a completed check no longer reports. */
   readonly lowered: number;
-  /** Findings beyond the record that were not asked for. */
+  /** Findings the effective record cannot cover. */
   readonly pending: PendingRecord[];
   /** Lowerings left alone because only confirmed ones were asked for. */
   readonly skipped: number;
@@ -159,6 +159,7 @@ export const nextRecord = (
   current: ReadonlyMap<string, Recorded> | undefined,
   options: {
     readonly acceptNew: boolean;
+    readonly ceilings?: CeilingsRecord | undefined;
     readonly gone: ReadonlySet<string>;
     /** Files absent on purpose. Their entries stay exactly as recorded. */
     readonly held?: ReadonlySet<string>;
@@ -201,9 +202,10 @@ export const nextRecord = (
     for (const rule of new Set([...Object.keys(before), ...now.keys()])) {
       const recorded = before[rule] ?? 0;
       const count = now.get(rule) ?? 0;
+      const limited = ceilingSupersedes(options.ceilings, file, rule);
       const tool = rule.slice(0, rule.indexOf("/"));
       const free = settle(recorded, count, there.get(rule) ?? 0, {
-        accepting,
+        accepting: accepting && !limited,
         ran: () =>
           entry.steps.some((step) => step.adapter === tool) &&
           checked(tool, file, rule.slice(tool.length + 1)),
@@ -212,8 +214,10 @@ export const nextRecord = (
       accepted += Math.max(kept - recorded, 0);
       lowered += Math.max(recorded - kept, 0);
       watched.note(rule, { count, recorded }, kept);
-      if (count > recorded && !accepting) {
-        pending.push({ found: count, path: file, recorded, rule });
+      // The stored count still follows normal upkeep, even when the plan ignores it.
+      const allowed = limited ? 0 : kept;
+      if (count > allowed) {
+        pending.push({ found: count, path: file, recorded: allowed, rule });
       }
       if (kept > 0) {
         next.push([rule, kept]);
