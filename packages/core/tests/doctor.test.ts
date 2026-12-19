@@ -127,6 +127,38 @@ test("dry-run checks the record with repaired setup and preserves the checkout",
   expect(await text(baseline)).toBe(before);
 });
 
+test("a different checker on the same file cannot lower a size limit", async () => {
+  const baseline = ".ropes/baseline.json";
+  const ceilings = { "max-lines": { "a.md": 3 }, version: 1 };
+  const before = JSON.stringify({ ceilings, entries: {}, version: 0 });
+  await Bun.write(path.join(root, baseline), before);
+  const maxLines = {
+    max: 1,
+    skipBlankLines: false,
+    skipComments: false,
+  };
+  const unknown = { ...kept, descriptor: { ...kept.descriptor, maxLines } };
+  const owner = {
+    ...kept,
+    descriptor: {
+      ...kept.descriptor,
+      maxLines: { ...maxLines, checker: "fake" },
+    },
+  };
+  const other = fakeAdapter({ descriptor: { id: "formatter" } });
+  for (const dryRun of [true, false]) {
+    const ran = await run("doctor", { dryRun, fix: true }, [owner, other]);
+    const report = DoctorReportSchema.parse(JSON.parse(ran.output ?? ""));
+    expect(report.baseline?.lowered).toBe(0);
+    expect(await text(baseline)).toBe(before);
+  }
+  expect(other.calls).toContain("check");
+  expect(await exit("doctor", { fix: true }, [unknown, engine()])).toBe(0);
+  expect(await text(baseline)).toBe(before);
+  expect(await exit("doctor", { fix: true }, [owner, other, engine()])).toBe(0);
+  expect(await text(baseline)).not.toContain("a.md");
+});
+
 test("doctor --fix writes the setup and nothing of the repository's own", async () => {
   const preview = await run("doctor", { dryRun: true, fix: true });
   const previewed = DoctorReportSchema.parse(JSON.parse(preview.output ?? ""));

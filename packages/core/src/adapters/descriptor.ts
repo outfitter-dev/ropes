@@ -103,6 +103,8 @@ export interface AdapterDescriptor {
   readonly table?: string;
   /** Active flat `max-lines` threshold configured through this preset's tool table. */
   readonly maxLines?: {
+    /** The adapter that checks source files. Without one, doctor keeps their limits. */
+    readonly checker?: string;
     readonly max: number;
     readonly skipBlankLines: boolean;
     readonly skipComments: boolean;
