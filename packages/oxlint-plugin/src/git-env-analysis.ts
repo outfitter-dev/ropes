@@ -50,7 +50,6 @@ const spreadParts = function* spreadParts(
       continue;
     }
     active.add(node);
-    yield node;
     pending.push({ leave: node });
     for (const prop of node.properties ?? []) {
       pending.push(prop);
@@ -64,9 +63,6 @@ export const lastProperty = (
   name: string
 ): AstNode | undefined => {
   for (const part of spreadParts(source, input)) {
-    if (isObjectExpression(part)) {
-      continue;
-    }
     if (!isProperty(part)) {
       return undefined;
     }
@@ -155,10 +151,6 @@ export const isSanitizedEnv = (
         return false;
       }
       found = true;
-    } else if (isObjectExpression(part)) {
-      if (part.properties?.some(isSpreadElement) !== true) {
-        return false;
-      }
     } else if (!isProperty(part) || !safeOverride(part)) {
       return false;
     }

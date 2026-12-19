@@ -1336,7 +1336,6 @@ const spreadParts = function* spreadParts(source, input) {
       continue;
     }
     active.add(node);
-    yield node;
     pending.push({ leave: node });
     for (const prop of node.properties ?? []) {
       pending.push(prop);
@@ -1345,9 +1344,6 @@ const spreadParts = function* spreadParts(source, input) {
 };
 const lastProperty = (source, input, name) => {
   for (const part of spreadParts(source, input)) {
-    if (isObjectExpression(part)) {
-      continue;
-    }
     if (!isProperty(part)) {
       return;
     }
@@ -1403,10 +1399,6 @@ const isSanitizedEnv = (source, input, names) => {
         return false;
       }
       found = true;
-    } else if (isObjectExpression(part)) {
-      if (part.properties?.some(isSpreadElement) !== true) {
-        return false;
-      }
     } else if (!isProperty(part) || !safeOverride(part)) {
       return false;
     }
@@ -1519,8 +1511,21 @@ const optionsFor = (source, first, second, third, exec) => {
   return exec || isObjectExpression(stableValue(source, second)) ? second : third;
 };
 const usesShell = (source, options) => {
-  const shell = stableValue(source, lastProperty(source, options, "shell"));
-  return isLiteral2(shell) && shell.value === true || (staticString2(shell) ?? "") !== "";
+  const prop = lastProperty(source, options, "shell");
+  if (prop === undefined) {
+    return false;
+  }
+  const shell = stableValue(source, prop);
+  if (shell === undefined) {
+    return true;
+  }
+  if (isLiteral2(shell)) {
+    return Boolean(shell.value);
+  }
+  if (isIdentifier(shell) && shell.name === "undefined" && bindingOf(source, shell)?.defs[0] === undefined) {
+    return false;
+  }
+  return staticString2(shell) !== "";
 };
 const gitInvocation = (source, call) => {
   const launch = launcher(source, call.callee);
@@ -1583,6 +1588,7 @@ const conditional = new Set([
   "ForStatement",
   "ForOfStatement",
   "ForInStatement",
+  "TryStatement",
   "CatchClause"
 ]);
 const scopeOf = (node) => {
@@ -1590,7 +1596,7 @@ const scopeOf = (node) => {
   let arm;
   while (owner.parent && !isFunctionLike(owner)) {
     if (conditional.has(owner.parent.type)) {
-      arm ??= owner;
+      arm ??= owner.parent.type === "SwitchCase" ? owner.parent : owner;
     }
     owner = owner.parent;
   }
@@ -1620,11 +1626,19 @@ const gitShell = (source, check) => {
       if (!isMemberExpression(callee) || method === undefined || method !== "env" && !terminals.has(method)) {
         return;
       }
+      const scope = scopeOf(node);
       const receiver = shellReceiver(source, callee.object);
       if (receiver === undefined) {
+        if (method === "env") {
+          defaults.delete(scope.owner);
+          for (const [key, command] of commands) {
+            if (command.scope.owner === scope.owner) {
+              commands.set(key, { env: undefined, scope: command.scope });
+            }
+          }
+        }
         return;
       }
-      const scope = scopeOf(node);
       const setting = { env: node.arguments?.[0], scope };
       if (receiver === "tag") {
         if (method === "env") {

@@ -166,11 +166,25 @@ const optionsFor = (
 };
 
 const usesShell = (source: Source, options: AstNode | undefined): boolean => {
-  const shell = stableValue(source, lastProperty(source, options, "shell"));
-  return (
-    (isLiteral(shell) && shell.value === true) ||
-    (staticString(shell) ?? "") !== ""
-  );
+  const prop = lastProperty(source, options, "shell");
+  if (prop === undefined) {
+    return false;
+  }
+  const shell = stableValue(source, prop);
+  if (shell === undefined) {
+    return true;
+  }
+  if (isLiteral(shell)) {
+    return Boolean(shell.value);
+  }
+  if (
+    isIdentifier(shell) &&
+    shell.name === "undefined" &&
+    bindingOf(source, shell)?.defs[0] === undefined
+  ) {
+    return false;
+  }
+  return staticString(shell) !== "";
 };
 
 export interface GitCall {

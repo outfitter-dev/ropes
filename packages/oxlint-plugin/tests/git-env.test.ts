@@ -68,6 +68,8 @@ withOxlint(
         'Bun.spawn(["git"], {env: {...gitSafeEnv(), GIT_WORK_TREE:root}});',
       "unknown.ts":
         'Bun.spawn(["git"], {env: {...gitSafeEnv(), GIT_UNKNOWN:root}});',
+      "unsafe-spread.ts":
+        'const extra = { GIT_DIR: root }; exec("git status", { env: { ...gitSafeEnv(), ...extra } });',
     };
     await expectReports(config, invalid, {
       "alias.ts":
@@ -77,6 +79,8 @@ withOxlint(
       "later.ts": 'Bun.spawn(["git"], {...opts,env:gitSafeEnv()});',
       "pager.ts":
         'Bun.spawn(["git"], {env:{...gitSafeEnv(),GIT_PAGER:"cat", GIT_OPTIONAL_LOCKS:"0", GIT_NO_LAZY_FETCH:"1"}});',
+      "safe-spread.ts":
+        'const extra = { FOO: "1", GIT_PAGER: "cat" }; exec("git status", { env: { ...gitSafeEnv(), ...extra } });',
     });
   }
 );
@@ -150,8 +154,11 @@ withOxlint(
   async () => {
     const invalid = {
       "bun.ts": 'const {spawn:run}=Bun; run(["git","status"]);',
+      "cond-shell.ts":
+        'execFile("git status", [], { shell: isWin ? true : "/bin/sh" });',
       "cp.ts":
         'import * as cp from "node:child_process"; const {spawn}=cp; spawn("git",["status"]);',
+      "dynamic-shell.ts": 'spawnSync("git status", { shell: useShell });',
       "file.ts": 'execFileSync("git log",[],{shell:"/bin/sh"});',
       "options.ts":
         'const enabled=true;const opts={shell:enabled}; spawnSync("git status",opts);',
@@ -165,6 +172,7 @@ withOxlint(
       "fake.ts": 'const {spawn}=notChildProcess; spawn("git",[]);',
       "safe.ts": 'execFile("git status",[],{env:gitSafeEnv(),shell:true});',
       "shadow.ts": 'function f(Bun){const {spawn}=Bun;spawn(["git"]);}',
+      "undef-shell.ts": 'spawn("git status", { shell: undefined });',
     });
   }
 );
@@ -174,6 +182,10 @@ withOxlint(
     const invalid = {
       "after.ts": "const cmd=Bun.$`git log`;await cmd;cmd.env(gitSafeEnv());",
       "alias.ts": "const sh=Bun.$.env(gitSafeEnv());Bun.$.env();sh`git log`;",
+      "boxed.ts":
+        "const cmd=Bun.$`git log`.env(gitSafeEnv());const box={cmd};box.cmd.env(process.env);await cmd;",
+      "branch-alias.ts":
+        "const cmd=Bun.$`git log`.env(gitSafeEnv());(ready?cmd:cmd).env(process.env);await cmd;",
       "conditional.ts":
         "if(enabled) Bun.$.env(gitSafeEnv());await Bun.$`git log`;",
       "nested.ts": "function other(){Bun.$.env(gitSafeEnv());}Bun.$`git log`;",
@@ -181,6 +193,14 @@ withOxlint(
         "const cmd=Bun.$`git log`.env(gitSafeEnv()); const alias=cmd; alias.env(Bun.env); await cmd;",
       "snapshot.ts":
         "const cmd=Bun.$`git log`; Bun.$.env(gitSafeEnv()); await cmd;",
+      "switch-other.ts":
+        'switch(mode){case "a":Bun.$.env(gitSafeEnv());break;case "b":await Bun.$`git log`;break;}',
+      "try-after.ts":
+        "try{mayThrow();Bun.$.env(gitSafeEnv());}catch{}await Bun.$`git log`;",
+      "try-catch.ts":
+        "try{mayThrow();Bun.$.env(gitSafeEnv());}catch{await Bun.$`git log`;}",
+      "try-cmd.ts":
+        "const cmd=Bun.$`git log`;try{mayThrow();cmd.env(gitSafeEnv());}catch{}await cmd;",
     };
     await expectReports(config, invalid, {
       "alias-default.ts":
@@ -192,6 +212,10 @@ withOxlint(
       "saved.ts": "const cmd=Bun.$`git log`;cmd.env(gitSafeEnv());await cmd;",
       "snapshot.tsx":
         "Bun.$.env(testGitEnv());const cmd=Bun.$`git log`;Bun.$.env();await cmd;",
+      "switch-same.ts":
+        'switch(mode){case "a":Bun.$.env(gitSafeEnv());await Bun.$`git log`;break;}',
+      "try-same.ts":
+        "try{Bun.$.env(gitSafeEnv());await Bun.$`git log`;}catch{}",
     });
   }
 );
