@@ -116,3 +116,22 @@ test("delegated config paths reject control characters and parent traversal in b
     expect(checked.code).toBe(valid ? 0 : 1);
   }
 });
+
+test("Taplo and the loader require exact entry files for named comparison grants", async () => {
+  if (Bun.which("taplo") === null) {
+    console.warn("skipped: taplo is not on PATH, so the schema was not tried");
+    return;
+  }
+  for (const file of [
+    "rules/reviewed.cjs",
+    "../outside.cjs",
+    "rules/*.cjs",
+    "rules/name:stream",
+  ]) {
+    const text = `pilot = 0\n[compare.allow-code.docs.markdownlint]\nextensions = [${JSON.stringify(file)}]\n`;
+    const valid = file === "rules/reviewed.cjs";
+    expect(parseConfigTable(Bun.TOML.parse(text), ORIGIN).ok).toBe(valid);
+    const checked = await lint(text);
+    expect(checked.code).toBe(valid ? 0 : 1);
+  }
+});

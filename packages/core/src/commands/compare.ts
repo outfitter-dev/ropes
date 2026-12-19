@@ -161,7 +161,7 @@ export const runCompare = async (
     return prepared;
   }
   const { adapters, config, plan, present } = prepared.value;
-  const allow = allowing(request.allowCode, adapters);
+  const allow = allowing(request.allowCode, adapters, config.compare);
   if (!allow.ok) {
     return allow;
   }

@@ -1,5 +1,7 @@
 import path from "node:path";
 
+import type { AllowedCode } from "../../../replaced.ts";
+import { authorizeEntries, isScoped, localRuleEntry } from "./authorization.ts";
 import { CONFIG_FILES, isScript, present } from "./names.ts";
 import type { Rules } from "./source.ts";
 
@@ -15,6 +17,59 @@ const LOADS = ["customRules", "markdownItPlugins", "modulePaths"];
 /** The settings of a runner's table that name code for it to load. */
 export const loadedBy = (table: Rules): string[] =>
   LOADS.filter((key) => table[key] !== undefined);
+
+type ExtensionEntries =
+  | { readonly ok: true; readonly files: readonly string[] }
+  | { readonly ok: false; readonly reason: string };
+
+/** Exact local custom-rule entries admitted by a scoped grant. */
+export const scopedExtensions = async (
+  root: string,
+  file: string,
+  table: Rules,
+  allowed: AllowedCode
+): Promise<ExtensionEntries> => {
+  if (!isScoped(allowed, "extensions") || loadedBy(table).length === 0) {
+    return { files: [], ok: true };
+  }
+  if (isScript(file)) {
+    return {
+      ok: false,
+      reason: `scoped extensions cannot use the script-derived settings in ${file}`,
+    };
+  }
+  const dynamic = ["markdownItPlugins", "modulePaths"].find(
+    (key) => table[key] !== undefined
+  );
+  if (dynamic !== undefined) {
+    return {
+      ok: false,
+      reason: `scoped extensions do not allow \`${dynamic}\` in ${file}`,
+    };
+  }
+  const custom = table.customRules;
+  if (!Array.isArray(custom)) {
+    return {
+      ok: false,
+      reason: `scoped extensions require \`customRules\` in ${file} to be a list of local ./files`,
+    };
+  }
+  const files: string[] = [];
+  for (const value of custom) {
+    const entry = localRuleEntry(value);
+    if (entry === undefined) {
+      return {
+        ok: false,
+        reason: `scoped extensions require every \`customRules\` entry in ${file} to be a local ./file`,
+      };
+    }
+    files.push(entry);
+  }
+  const refused = await authorizeEntries(root, files, "extensions", allowed);
+  return refused === undefined
+    ? { files, ok: true }
+    : { ok: false, reason: refused };
+};
 
 /**
  * Why a runner's settings keep it from being started as a check Ropes can
@@ -95,4 +150,20 @@ export const nestedRefusal = (
   return script === undefined
     ? undefined
     : `${script} is a script ${COMMAND} would run for one folder, and a comparison does not run it. ${allowWith("config")}`;
+};
+
+/** Nested rules scripts that markdownlint would actually load. */
+export const activeNestedScripts = (nested: readonly string[]): string[] => {
+  const selected = new Set(
+    nested.filter((file) => !isScript(file)).map(path.posix.dirname)
+  );
+  // CONFIG_FILES lists .cjs before .mjs, as the runner does.
+  return nested.filter((file) => {
+    const folder = path.posix.dirname(file);
+    if (selected.has(folder)) {
+      return false;
+    }
+    selected.add(folder);
+    return true;
+  });
 };

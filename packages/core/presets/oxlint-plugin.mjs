@@ -337,12 +337,14 @@ const isIdentifier = (node) => node?.type === "Identifier";
 const isLiteral2 = (node) => node?.type === "Literal";
 const isTemplateLiteral2 = (node) => node?.type === "TemplateLiteral";
 const isCallExpression = (node) => node?.type === "CallExpression";
+const isNewExpression = (node) => node?.type === "NewExpression";
 const isMemberExpression = (node) => node?.type === "MemberExpression";
 const isArrayExpression = (node) => node?.type === "ArrayExpression";
 const isObjectExpression = (node) => node?.type === "ObjectExpression";
 const isProperty = (node) => node?.type === "Property";
 const isSpreadElement = (node) => node?.type === "SpreadElement";
 const isFunctionLike = (node) => node?.type === "ArrowFunctionExpression" || node?.type === "FunctionExpression" || node?.type === "FunctionDeclaration";
+const isClassLike = (node) => node?.type === "ClassDeclaration" || node?.type === "ClassExpression";
 const hasExpression = (node) => ("expression" in node);
 const hasArgument = (node) => ("argument" in node);
 const unwrapExpr = (node) => {
@@ -352,7 +354,7 @@ const unwrapExpr = (node) => {
       current = current.argument;
       continue;
     }
-    if ((current.type === "TSAsExpression" || current.type === "TSSatisfiesExpression" || current.type === "TSNonNullExpression" || current.type === "ChainExpression" || current.type === "ParenthesizedExpression") && hasExpression(current) && current.expression !== undefined) {
+    if ((current.type === "TSAsExpression" || current.type === "TSSatisfiesExpression" || current.type === "TSTypeAssertion" || current.type === "TSNonNullExpression" || current.type === "ChainExpression" || current.type === "ParenthesizedExpression") && hasExpression(current) && current.expression !== undefined) {
       current = current.expression;
       continue;
     }
@@ -691,142 +693,485 @@ const noNestedBarrelRule = {
   }
 };
 
-// packages/oxlint-plugin/src/no-one-shot-process-gone.ts
-const isProcessKillZero = (node) => {
-  const expr = unwrapExpr(node);
-  if (!isCallExpression(expr)) {
-    return false;
+// packages/oxlint-plugin/src/bindings.ts
+const bindingOf = (source, node) => {
+  let scope = source.getScope(node);
+  while (scope !== null) {
+    const binding = scope.set.get(node.name);
+    if (binding !== undefined) {
+      return binding;
+    }
+    scope = scope.upper;
   }
-  const callee = unwrapExpr(expr.callee);
-  if (!isMemberExpression(callee) || callee.computed === true || !isIdentifier(callee.object) || callee.object.name !== "process" || !isIdentifier(callee.property) || callee.property.name !== "kill") {
-    return false;
-  }
-  const signalArg = unwrapExpr(expr.arguments?.[1]);
-  return isLiteral2(signalArg) && signalArg.value === 0;
+  return;
 };
-const isAstNode = (value) => typeof value === "object" && value !== null && ("type" in value) && typeof value.type === "string";
-const containsProcessKillZero = (node, depth = 0) => {
-  if (node === null || node === undefined || depth > 12) {
+const stableValue = (source, input) => {
+  let node = unwrapExpr(input);
+  const seen = new Set;
+  while (isIdentifier(node)) {
+    const binding = bindingOf(source, node);
+    if (!binding || binding.defs.length === 0) {
+      return node;
+    }
+    if (seen.has(binding) || binding.defs.length !== 1 || binding.references.some((ref) => ref.isWrite() && ref.init !== true)) {
+      return;
+    }
+    seen.add(binding);
+    const [def] = binding.defs;
+    if (def?.type !== "Variable" || !isIdentifier(def.node.id)) {
+      return node;
+    }
+    node = unwrapExpr(def.node.init);
+  }
+  return node;
+};
+
+// packages/oxlint-plugin/src/module-reference.ts
+const requiredModule = (source, input) => {
+  const node = unwrapExpr(input);
+  if (!isCallExpression(node) || !isIdentifier(node.callee) || node.callee.name !== "require" || bindingOf(source, node.callee)?.defs[0] !== undefined) {
+    return;
+  }
+  return staticString2(node.arguments?.[0]);
+};
+const isObjectPattern = (node) => node?.type === "ObjectPattern";
+const selectedMember = (pattern, name) => {
+  if (!isObjectPattern(pattern)) {
+    return;
+  }
+  for (const prop of pattern.properties ?? []) {
+    if (isProperty(prop) && isIdentifier(prop.value) && prop.value.name === name) {
+      return propertyName(prop);
+    }
+  }
+  return;
+};
+const importReference = (def) => {
+  if ("moduleReference" in def.node) {
+    const mod = staticString2(def.node.moduleReference?.expression);
+    return mod === undefined ? undefined : { module: mod };
+  }
+  if (!("source" in def.parent)) {
+    return;
+  }
+  const mod = staticString2(def.parent.source);
+  if (mod === undefined) {
+    return;
+  }
+  if (def.node.type === "ImportDefaultSpecifier") {
+    return { member: "default", module: mod };
+  }
+  if ("imported" in def.node && def.node.imported !== undefined) {
+    return { member: def.node.imported.name, module: mod };
+  }
+  return { module: mod };
+};
+const moduleReference = (source, node) => {
+  if (!isIdentifier(node)) {
+    const mod = requiredModule(source, node);
+    return mod === undefined ? undefined : { module: mod };
+  }
+  const binding = bindingOf(source, node);
+  const def = binding?.defs[0];
+  if (def?.type === "ImportBinding") {
+    return importReference(def);
+  }
+  if (def?.type !== "Variable" || binding?.defs.length !== 1 || binding.references.some((r) => r.isWrite() && r.init !== true)) {
+    return;
+  }
+  const mod = requiredModule(source, def.node.init);
+  const member = selectedMember(def.node.id, node.name);
+  return mod === undefined || member === undefined ? undefined : { member, module: mod };
+};
+
+// packages/oxlint-plugin/src/process-conditions.ts
+const isNode = (value) => typeof value === "object" && value !== null && ("type" in value) && typeof value.type === "string";
+const valueAt = (site, input) => {
+  let node = unwrapExpr(input);
+  const seen = new Set;
+  while (isIdentifier(node)) {
+    const binding = bindingOf(site.source, node);
+    if (!binding || binding.defs.length === 0) {
+      return node;
+    }
+    if (seen.has(binding) || binding.references.some((r) => r.isWrite() && r.init !== true)) {
+      return;
+    }
+    seen.add(binding);
+    const definitions = binding.defs.filter((d) => d.type !== "FunctionName" || d.node.type !== "TSDeclareFunction");
+    const [definition] = definitions;
+    if (definitions.length !== 1) {
+      return;
+    }
+    if (definition?.type === "Parameter") {
+      return site.parameters.get(binding);
+    }
+    if (definition?.type === "ImportBinding") {
+      return node;
+    }
+    if (definition?.type === "FunctionName" || definition?.type === "ClassName") {
+      return definition.node;
+    }
+    if (definition?.type !== "Variable") {
+      return;
+    }
+    if (!isIdentifier(definition.node.id)) {
+      return node;
+    }
+    node = unwrapExpr(definition.node.init);
+  }
+  return node;
+};
+const shortCircuits = (operator, value) => {
+  const truthy = Boolean(value);
+  if (operator === "&&") {
+    return !truthy;
+  }
+  if (operator === "||") {
+    return truthy;
+  }
+  return value !== undefined && value !== null;
+};
+const isSelector = (value) => value?.type === "ConditionalExpression" || value?.type === "LogicalExpression";
+const selectedValue = (site, input) => {
+  let value = valueAt(site, input);
+  const results = new Map;
+  const stack = [];
+  while (true) {
+    if (isSelector(value)) {
+      if (!results.has(value)) {
+        results.set(value, undefined);
+        stack.push({ selected: false, selector: value });
+        value = valueAt(site, value.type === "ConditionalExpression" ? value.test : value.left);
+        continue;
+      }
+      value = results.get(value);
+    }
+    const frame = stack.pop();
+    if (!frame) {
+      return value;
+    }
+    const { selector } = frame;
+    if (frame.selected) {
+      results.set(selector, value);
+      continue;
+    }
+    if (value !== null && !isLiteral2(value)) {
+      return;
+    }
+    stack.push({ selected: true, selector });
+    if (selector.type === "ConditionalExpression") {
+      const truthy = Boolean(value?.value);
+      value = valueAt(site, truthy ? selector.consequent : selector.alternate);
+    } else if (!shortCircuits(selector.operator, value?.value)) {
+      value = valueAt(site, selector.right);
+    }
+  }
+};
+const knownCondition = (site, node) => {
+  const value = selectedValue(site, node);
+  return value === null || isLiteral2(value) ? Boolean(value?.value) : undefined;
+};
+const conditionalChildren = (site, node) => {
+  if ((node.type === "IfStatement" || node.type === "ConditionalExpression") && "test" in node && isNode(node.test) && "consequent" in node && "alternate" in node) {
+    const truthy = knownCondition(site, node.test);
+    if (truthy !== undefined) {
+      const branch = truthy ? node.consequent : node.alternate;
+      return isNode(branch) ? [node.test, branch] : [node.test];
+    }
+  }
+  if (node.type === "LogicalExpression" && "left" in node && isNode(node.left) && "operator" in node) {
+    const left = selectedValue(site, node.left);
+    if ((left === null || isLiteral2(left)) && "right" in node && isNode(node.right)) {
+      return shortCircuits(node.operator, left?.value) ? [node.left] : [node.left, node.right];
+    }
+  }
+  return;
+};
+
+// packages/oxlint-plugin/src/process-callbacks.ts
+const testModules = new Set([
+  "bun:test",
+  "vitest",
+  "@jest/globals",
+  "expect",
+  "@playwright/test"
+]);
+const isRuntimeName = (site, input, name) => {
+  const node = selectedValue(site, input);
+  if (!node) {
     return false;
   }
-  if (isProcessKillZero(node)) {
-    return true;
+  if (isIdentifier(node) && bindingOf(site.source, node)?.defs[0] === undefined) {
+    return node.name === name;
   }
+  const ref = moduleReference(site.source, node);
+  if (!ref) {
+    return false;
+  }
+  if (name === "process") {
+    return (ref.module === "node:process" || ref.module === "process") && (ref.member === undefined || ref.member === "default");
+  }
+  return testModules.has(ref.module) && (ref.member === "expect" || ref.module === "expect" && (ref.member === "default" || ref.member === undefined));
+};
+const isUndefined = (site, input) => {
+  const value = selectedValue(site, input);
+  return value === null || isIdentifier(value) && value.name === "undefined" && bindingOf(site.source, value)?.defs[0] === undefined || value?.type === "UnaryExpression" && "operator" in value && value.operator === "void";
+};
+const capturedParameters = (site, fn) => {
+  const parameters = new Map;
+  for (const [binding, value] of site.parameters) {
+    const [def] = binding.defs;
+    if (def?.type === "Parameter" && def.node.range[0] < fn.range[0] && def.node.range[1] >= fn.range[1]) {
+      parameters.set(binding, value);
+    }
+  }
+  return parameters;
+};
+const bindCall = (site, fn, args) => {
+  const parameters = capturedParameters(site, fn);
+  const local = { parameters, source: site.source };
+  const defaults = [];
+  for (const [index, param] of (fn.params ?? []).entries()) {
+    const arg = args[index];
+    if (isSpreadElement(arg)) {
+      break;
+    }
+    let name = param;
+    let supplied = arg;
+    if (param.type === "AssignmentPattern" && "left" in param && isNode(param.left) && "right" in param && isNode(param.right)) {
+      name = param.left;
+      if (arg === undefined || isUndefined(site, arg)) {
+        defaults.push(param.right);
+        supplied = param.right;
+      }
+    }
+    if (isIdentifier(name)) {
+      const binding = bindingOf(site.source, name);
+      const value = supplied === undefined ? null : selectedValue(supplied === arg ? site : local, supplied);
+      if (binding && value !== undefined) {
+        parameters.set(binding, value);
+      }
+    }
+  }
+  return { defaults, local };
+};
+const isBlock = (node) => node?.type === "BlockStatement";
+
+// packages/oxlint-plugin/src/process-traversal.ts
+const childrenOf = (node) => {
+  const children = [];
   for (const [key, value] of Object.entries(node)) {
     if (key === "parent" || key === "loc" || key === "range") {
       continue;
     }
     if (Array.isArray(value)) {
-      for (const item of value) {
-        if (isAstNode(item) && containsProcessKillZero(item, depth + 1)) {
-          return true;
+      for (const child of value) {
+        if (isNode(child)) {
+          children.push(child);
         }
       }
-    } else if (isAstNode(value) && containsProcessKillZero(value, depth + 1)) {
+    } else if (isNode(value)) {
+      children.push(value);
+    }
+  }
+  return children;
+};
+const terminators = new Set([
+  "BreakStatement",
+  "ContinueStatement",
+  "ReturnStatement",
+  "ThrowStatement"
+]);
+const evaluatedChildren = (site, node) => {
+  if (isBlock(node)) {
+    const last = node.body.findIndex((step) => terminators.has(step.type));
+    return node.body.slice(0, last === -1 ? undefined : last + 1);
+  }
+  if ((node.type === "WhileStatement" || node.type === "ForStatement") && "test" in node && isNode(node.test) && knownCondition(site, node.test) === false) {
+    return "init" in node && isNode(node.init) ? [node.init, node.test] : [node.test];
+  }
+  return conditionalChildren(site, node) ?? childrenOf(node);
+};
+const callHistory = () => {
+  const visited = new Map;
+  const active = new Map;
+  return {
+    enter(fn, site, defaults) {
+      const inputs = defaults.map((node) => `default:${node.range[0]}`);
+      for (const [binding, value] of site.parameters) {
+        const [def] = binding.defs;
+        if (def?.type === "Parameter") {
+          inputs.push(`${def.name.range[0]}=${value?.range[0] ?? "omitted"}`);
+        }
+      }
+      const tuple = `call:${inputs.join(",")}`;
+      const known = visited.get(fn) ?? new Set;
+      const depth = active.get(fn) ?? 0;
+      if (known.has(tuple) || depth > 0 && inputs.every((input) => known.has(input))) {
+        return false;
+      }
+      known.add(tuple);
+      for (const input of inputs) {
+        known.add(input);
+      }
+      visited.set(fn, known);
+      active.set(fn, depth + 1);
       return true;
+    },
+    leave(fn) {
+      active.set(fn, (active.get(fn) ?? 1) - 1);
+    }
+  };
+};
+const returnedValue = (body) => {
+  if (!isBlock(body)) {
+    return body;
+  }
+  for (const step of body.body) {
+    if (step.type === "ReturnStatement" && "argument" in step && isNode(step.argument)) {
+      return step.argument;
+    }
+    if (step.type !== "VariableDeclaration" && step.type !== "FunctionDeclaration") {
+      return;
+    }
+  }
+  return;
+};
+const isMethodDefinition = (node) => node.type === "MethodDefinition";
+const classConstructor = (node) => {
+  for (const member of node.body?.body ?? []) {
+    if (isMethodDefinition(member) && member.kind === "constructor" && isFunctionLike(member.value)) {
+      return member.value;
+    }
+  }
+  return;
+};
+const resolvedCallee = (site, input) => {
+  const callee = selectedValue(site, input);
+  if (callee === null || callee === undefined) {
+    return;
+  }
+  if (isCallExpression(callee)) {
+    const factory = selectedValue(site, callee.callee);
+    if (isFunctionLike(factory) && factory.async !== true && factory.generator !== true) {
+      const { local } = bindCall(site, factory, callee.arguments ?? []);
+      const result = selectedValue(local, returnedValue(factory.body));
+      if (result !== null && result !== undefined) {
+        return { node: result, site: local };
+      }
+    }
+  }
+  return { node: callee, site };
+};
+const invokedFunction = (site, input) => {
+  const target = resolvedCallee(site, input);
+  return target && isFunctionLike(target.node) ? { fn: target.node, site: target.site } : undefined;
+};
+const invokedConstructor = (site, input) => {
+  const target = resolvedCallee(site, input);
+  if (!target) {
+    return;
+  }
+  if (isClassLike(target.node)) {
+    const ctor = classConstructor(target.node);
+    return ctor ? { fn: ctor, site: target.site } : undefined;
+  }
+  return isFunctionLike(target.node) && target.node.type !== "ArrowFunctionExpression" && target.node.async !== true && target.node.generator !== true ? { fn: target.node, site: target.site } : undefined;
+};
+
+// packages/oxlint-plugin/src/no-one-shot-process-gone.ts
+const isProcessKillZero = (site, call) => {
+  const callee = unwrapExpr(call.callee);
+  if (!isMemberExpression(callee) || callee.computed === true || !isIdentifier(callee.property) || callee.property.name !== "kill") {
+    return false;
+  }
+  const signal = selectedValue(site, call.arguments?.[1]);
+  return isLiteral2(signal) && signal.value === 0 && isRuntimeName(site, callee.object, "process");
+};
+const expectedCallback = (site, call) => {
+  const callee = unwrapExpr(call.callee);
+  if (!isMemberExpression(callee) || callee.computed === true || !isIdentifier(callee.property) || callee.property.name !== "toThrow" && callee.property.name !== "toThrowError") {
+    return;
+  }
+  const receiver = unwrapExpr(callee.object);
+  return isCallExpression(receiver) && isRuntimeName(site, receiver.callee, "expect") ? receiver.arguments?.[0] : undefined;
+};
+const invokesProbe = (root, assertion) => {
+  const pending = [];
+  const history = callHistory();
+  const enqueue = (site, fn, args) => {
+    const { defaults, local } = bindCall(site, fn, args);
+    if (!history.enter(fn, local, defaults)) {
+      return;
+    }
+    pending.push({ leave: fn });
+    for (const node of defaults) {
+      pending.push({ node, site: local });
+    }
+    if (fn.generator !== true && fn.body !== undefined) {
+      pending.push({ node: fn.body, site: local });
+    }
+  };
+  enqueue(root, assertion, []);
+  while (pending.length > 0) {
+    const next = pending.pop();
+    if (!next) {
+      break;
+    }
+    if ("leave" in next) {
+      history.leave(next.leave);
+      continue;
+    }
+    if (isFunctionLike(next.node)) {
+      continue;
+    }
+    const { node, site } = next;
+    if (isCallExpression(node)) {
+      if (isProcessKillZero(site, node)) {
+        return true;
+      }
+      const invoked = invokedFunction(site, node.callee);
+      if (invoked) {
+        enqueue(invoked.site, invoked.fn, node.arguments ?? []);
+      }
+    } else if (isNewExpression(node)) {
+      const invoked = invokedConstructor(site, node.callee);
+      if (invoked) {
+        enqueue(invoked.site, invoked.fn, node.arguments ?? []);
+      }
+    }
+    for (const child of evaluatedChildren(site, node)) {
+      pending.push({ node: child, site });
     }
   }
   return false;
 };
-const isExpectToThrow = (node) => {
-  const callee = unwrapExpr(node.callee);
-  if (!isMemberExpression(callee) || callee.computed === true || !isIdentifier(callee.property) || callee.property.name !== "toThrow") {
-    return;
-  }
-  const receiver = unwrapExpr(callee.object);
-  if (!isCallExpression(receiver)) {
-    return;
-  }
-  const expectCallee = unwrapExpr(receiver.callee);
-  if (!isIdentifier(expectCallee) || expectCallee.name !== "expect") {
-    return;
-  }
-  return receiver.arguments?.[0];
-};
 const noOneShotProcessGoneRule = {
   create(context) {
-    const scopes = [
-      new Map
-    ];
-    const lookupFn = (name) => {
-      for (let index = scopes.length - 1;index >= 0; index -= 1) {
-        const scope = scopes[index];
-        if (scope !== undefined && scope.has(name)) {
-          return scope.get(name);
-        }
-      }
-      return;
-    };
-    const pushBlock = () => {
-      scopes.push(new Map);
-    };
-    const pushFnScope = (node) => {
-      const scope = new Map;
-      for (const param of node.params ?? []) {
-        if (isIdentifier(param)) {
-          scope.set(param.name, null);
-        }
-      }
-      scopes.push(scope);
-    };
-    const popScope = () => {
-      if (scopes.length > 1) {
-        scopes.pop();
-      }
-    };
-    const resolvesToKillZero = (arg) => {
-      const expr = unwrapExpr(arg);
-      if (expr === undefined) {
-        return false;
-      }
-      if (isFunctionLike(expr)) {
-        return containsProcessKillZero(expr.body);
-      }
-      if (isIdentifier(expr)) {
-        const decl = lookupFn(expr.name);
-        return decl !== undefined && decl !== null && containsProcessKillZero(decl);
-      }
-      return false;
+    const site = {
+      parameters: new Map,
+      source: context.sourceCode
     };
     return {
-      ArrowFunctionExpression: pushFnScope,
-      "ArrowFunctionExpression:exit": popScope,
-      BlockStatement: pushBlock,
-      "BlockStatement:exit": popScope,
       CallExpression(node) {
-        const expectArg = isExpectToThrow(node);
-        if (expectArg !== undefined && resolvesToKillZero(expectArg)) {
-          context.report({ messageId: "oneShotProcessGone", node });
-        }
-      },
-      FunctionDeclaration(node) {
-        if (node.id !== null && node.id !== undefined && node.body !== undefined) {
-          scopes.at(-1)?.set(node.id.name, node.body);
-        }
-        pushFnScope(node);
-      },
-      "FunctionDeclaration:exit": popScope,
-      FunctionExpression: pushFnScope,
-      "FunctionExpression:exit": popScope,
-      VariableDeclarator(node) {
-        if (!isIdentifier(node.id)) {
+        const arg = expectedCallback(site, node);
+        if (arg === undefined) {
           return;
         }
-        const init = unwrapExpr(node.init);
-        if (isFunctionLike(init) && init.body !== undefined) {
-          scopes.at(-1)?.set(node.id.name, init.body);
-        } else {
-          scopes.at(-1)?.set(node.id.name, null);
+        const assertion = invokedFunction(site, arg);
+        if (assertion && invokesProbe(assertion.site, assertion.fn)) {
+          context.report({ messageId: "oneShotProcessGone", node });
         }
       }
     };
   },
   meta: {
     docs: {
-      description: "Disallow one-shot `expect(() => process.kill(pid, 0)).toThrow()` assertions in favor of polling helpers."
+      description: "Disallow one-shot process-exit assertions in favor of polling helpers."
     },
     messages: {
-      oneShotProcessGone: "Avoid one-shot `process.kill(pid, 0)` inside `expect(...).toThrow()`; poll until ESRCH (e.g. `expectProcessGone`) to avoid teardown races."
+      oneShotProcessGone: "Avoid a one-shot `process.kill(pid, 0)` in a throw assertion. Poll until ESRCH or a deadline to avoid teardown races."
     },
     schema: [],
     type: "problem"
@@ -834,6 +1179,92 @@ const noOneShotProcessGoneRule = {
 };
 
 // packages/oxlint-plugin/src/no-shared-tmpdir-in-tests.ts
+const fromOs = (source) => {
+  const name = staticString2(source);
+  return name === "os" || name === "node:os";
+};
+const isImport = (node) => node.type === "ImportExpression";
+const isPattern = (node) => node?.type === "ObjectPattern";
+const hasDefault = (node) => node?.type === "AssignmentPattern";
+const destructuredKey = (pattern, name) => {
+  if (!isPattern(pattern)) {
+    return;
+  }
+  for (const prop of pattern.properties ?? []) {
+    if (!isProperty(prop)) {
+      continue;
+    }
+    const value = hasDefault(prop.value) ? prop.value.left : prop.value;
+    if (isIdentifier(value) && value.name === name) {
+      return propertyName(prop);
+    }
+  }
+  return;
+};
+const imported = (binding) => {
+  const { node, parent } = binding;
+  if ("moduleReference" in node) {
+    return fromOs(node.moduleReference?.expression) ? "os" : undefined;
+  }
+  if (!("source" in parent) || !fromOs(parent.source)) {
+    return;
+  }
+  if (node.type === "ImportNamespaceSpecifier") {
+    return "namespace";
+  }
+  const name = "imported" in node ? node.imported?.name : undefined;
+  if (node.type === "ImportDefaultSpecifier" || name === "default") {
+    return "os";
+  }
+  return name === "tmpdir" ? "tmpdir" : undefined;
+};
+const loaded = (source, node) => {
+  if (isImport(node)) {
+    return fromOs(node.source) ? "namespace" : undefined;
+  }
+  if (!isCallExpression(node)) {
+    return;
+  }
+  const callee = unwrapExpr(node.callee);
+  return isIdentifier(callee) && callee.name === "require" && node.arguments?.length === 1 && fromOs(node.arguments[0]) && bindingOf(source, callee)?.defs[0] === undefined ? "os" : undefined;
+};
+const matches = (target, actual) => actual === target || target === "os" && actual === "namespace";
+const receiver = (target, key) => {
+  if (target === "tmpdir" && key === "tmpdir") {
+    return "os";
+  }
+  return target === "os" && key === "default" ? "namespace" : undefined;
+};
+const memberKey = (node) => node.computed !== true && isIdentifier(node.property) ? node.property.name : staticString2(node.property);
+const callsTmpdir = (source, callee) => {
+  const seen = new Set;
+  let target = "tmpdir";
+  let node = unwrapExpr(callee);
+  while (node !== undefined && target !== undefined) {
+    if (isMemberExpression(node)) {
+      target = receiver(target, memberKey(node));
+      node = unwrapExpr(node.object);
+      continue;
+    }
+    if (!isIdentifier(node)) {
+      return matches(target, loaded(source, node));
+    }
+    const binding = bindingOf(source, node)?.defs[0];
+    if (binding?.type === "ImportBinding") {
+      return matches(target, imported(binding));
+    }
+    if (binding?.type !== "Variable" || seen.has(binding)) {
+      return false;
+    }
+    seen.add(binding);
+    const { id, init } = binding.node;
+    if (!isIdentifier(id)) {
+      target = receiver(target, destructuredKey(id, node.name));
+    }
+    node = unwrapExpr(init);
+  }
+  return false;
+};
 const TEST_FILE = /(?:^|\/)__tests__\/|\.test\.[cm]?[jt]sx?$/u;
 const parseAllowFiles2 = (options) => {
   const [first] = options;
@@ -848,97 +1279,17 @@ const noSharedTmpdirInTestsRule = {
     if (!TEST_FILE.test(file) || parseAllowFiles2(context.options).has(file)) {
       return {};
     }
-    const tmpdirAliases = new Set;
-    const osAliases = new Set;
-    const shadowed = [new Set];
-    const isShadowed = (name) => {
-      for (let index = shadowed.length - 1;index >= 0; index -= 1) {
-        if (shadowed[index]?.has(name) === true) {
-          return true;
-        }
-      }
-      return false;
-    };
-    const pushBlock = () => {
-      shadowed.push(new Set);
-    };
-    const pushFn = (node) => {
-      const names = new Set;
-      for (const param of node.params ?? []) {
-        if (isIdentifier(param)) {
-          names.add(param.name);
-        }
-      }
-      shadowed.push(names);
-    };
-    const popScope = () => {
-      if (shadowed.length > 1) {
-        shadowed.pop();
-      }
-    };
     return {
-      ArrowFunctionExpression: pushFn,
-      "ArrowFunctionExpression:exit": popScope,
-      BlockStatement: pushBlock,
-      "BlockStatement:exit": popScope,
       CallExpression(node) {
-        const callee = unwrapExpr(node.callee);
-        if (isIdentifier(callee) && tmpdirAliases.has(callee.name) && !isShadowed(callee.name)) {
+        if (callsTmpdir(context.sourceCode, node.callee)) {
           context.report({ messageId: "sharedTmpdir", node });
-          return;
-        }
-        if (isMemberExpression(callee) && isIdentifier(unwrapExpr(callee.object))) {
-          const obj = unwrapExpr(callee.object);
-          if (!isIdentifier(obj) || !osAliases.has(obj.name) || isShadowed(obj.name)) {
-            return;
-          }
-          let prop;
-          if (callee.computed === true) {
-            prop = staticString2(callee.property);
-          } else if (isIdentifier(callee.property)) {
-            prop = callee.property.name;
-          }
-          if (prop === "tmpdir") {
-            context.report({ messageId: "sharedTmpdir", node });
-          }
-        }
-      },
-      FunctionDeclaration(node) {
-        if (node.id !== null && node.id !== undefined) {
-          shadowed.at(-1)?.add(node.id.name);
-        }
-        pushFn(node);
-      },
-      "FunctionDeclaration:exit": popScope,
-      FunctionExpression: pushFn,
-      "FunctionExpression:exit": popScope,
-      ImportDeclaration(node) {
-        const mod = node.source.value;
-        if (mod !== "node:os" && mod !== "os") {
-          return;
-        }
-        for (const spec of node.specifiers ?? []) {
-          const localName = spec.local?.name;
-          if (localName === undefined) {
-            continue;
-          }
-          if (spec.type === "ImportDefaultSpecifier" || spec.type === "ImportNamespaceSpecifier") {
-            osAliases.add(localName);
-          } else if (spec.imported?.name === "tmpdir") {
-            tmpdirAliases.add(localName);
-          }
-        }
-      },
-      VariableDeclarator(node) {
-        if (isIdentifier(node.id)) {
-          shadowed.at(-1)?.add(node.id.name);
         }
       }
     };
   },
   meta: {
     docs: {
-      description: "Disallow direct `os.tmpdir()` calls in tests in favor of an owned per-test fixture root helper."
+      description: "Disallow `os.tmpdir()` calls and aliases in tests in favor of an owned per-test fixture root helper."
     },
     messages: {
       sharedTmpdir: "Avoid calling OS `tmpdir()` directly in tests; allocate an owned per-test fixture root so concurrent test runs cannot race."
@@ -957,7 +1308,106 @@ const noSharedTmpdirInTestsRule = {
 };
 
 // packages/oxlint-plugin/src/git-env-analysis.ts
-const SPAWN_CALLEES = new Set([
+const spreadParts = function* spreadParts(source, input) {
+  const pending = [input];
+  const active = new Set;
+  const complete = new Set;
+  while (pending.length > 0) {
+    const step = pending.pop();
+    if (step && "leave" in step) {
+      active.delete(step.leave);
+      complete.add(step.leave);
+      continue;
+    }
+    if (isProperty(step)) {
+      yield step;
+      continue;
+    }
+    const node = stableValue(source, isSpreadElement(step) ? step.argument : step);
+    if (!isObjectExpression(node)) {
+      yield node;
+      continue;
+    }
+    if (active.has(node)) {
+      yield;
+      return;
+    }
+    if (complete.has(node)) {
+      continue;
+    }
+    active.add(node);
+    pending.push({ leave: node });
+    for (const prop of node.properties ?? []) {
+      pending.push(prop);
+    }
+  }
+};
+const lastProperty = (source, input, name) => {
+  for (const part of spreadParts(source, input)) {
+    if (!isProperty(part)) {
+      return;
+    }
+    const key = propertyName(part);
+    if (key === undefined) {
+      return;
+    }
+    if (key === name) {
+      return part.value;
+    }
+  }
+  return;
+};
+const sanitizerCall = (source, callee, names) => {
+  const node = stableValue(source, callee);
+  if (isIdentifier(node)) {
+    const def = bindingOf(source, node)?.defs[0];
+    if (!def || def.type === "FunctionName" && def.node.type === "TSDeclareFunction") {
+      return names.has(node.name);
+    }
+    const member = moduleReference(source, node)?.member;
+    return member !== undefined && names.has(member === "default" ? node.name : member);
+  }
+  if (isMemberExpression(node) && node.computed !== true && isIdentifier(node.property) && names.has(node.property.name)) {
+    const receiver = stableValue(source, node.object);
+    if (!receiver) {
+      return false;
+    }
+    const ref = moduleReference(source, receiver);
+    return ref !== undefined && (ref.member === undefined || ref.member === "default");
+  }
+  return false;
+};
+const safeOverride = (property) => {
+  const name = propertyName(property)?.toUpperCase();
+  if (name === undefined) {
+    return false;
+  }
+  if (!name.startsWith("GIT_") || /^GIT_(?:AUTHOR|COMMITTER)_(?:NAME|EMAIL)$/u.test(name)) {
+    return true;
+  }
+  const value = staticString2(property.value);
+  if (name === "GIT_PAGER") {
+    return value === "cat";
+  }
+  return (name === "GIT_NO_LAZY_FETCH" || name === "GIT_OPTIONAL_LOCKS") && (value === "0" || value === "1");
+};
+const isSanitizedEnv = (source, input, names) => {
+  let found = false;
+  for (const part of spreadParts(source, input)) {
+    if (isCallExpression(part)) {
+      if (!sanitizerCall(source, part.callee, names)) {
+        return false;
+      }
+      found = true;
+    } else if (!isProperty(part) || !safeOverride(part)) {
+      return false;
+    }
+  }
+  return found;
+};
+
+// packages/oxlint-plugin/src/git-launcher.ts
+const launchers = new Set([
   "exec",
   "execFile",
   "execFileAsync",
@@ -966,169 +1416,268 @@ const SPAWN_CALLEES = new Set([
   "spawn",
   "spawnSync"
 ]);
-const SHELL_CALLEES = new Set(["exec", "execAsync", "execSync"]);
-const lookupScope = (scopes, name) => {
-  for (let index = scopes.length - 1;index >= 0; index -= 1) {
-    const scope = scopes[index];
-    if (scope !== undefined && scope.has(name)) {
-      return scope.get(name);
-    }
+const childNames = new Set(["child", "child_process", "childProcess", "cp"]);
+const globalReceiver = (module, name) => {
+  if (module === "child_process") {
+    return childNames.has(name);
   }
-  return;
+  return name === (module === "bun" ? "Bun" : module);
 };
-const resolveObject = (node, scopes, seenBindings = new Set) => {
-  const expr = unwrapExpr(node);
-  if (isObjectExpression(expr)) {
-    return { node: expr, scopes };
+const fromModule = (mod, expected) => mod === expected || mod === `node:${expected}`;
+const memberOn = (source, receiver, mod, name) => {
+  const object = stableValue(source, receiver);
+  if (!object) {
+    return;
   }
-  if (isIdentifier(expr)) {
-    const binding = lookupScope(scopes, expr.name);
-    if (binding !== undefined && binding.init !== null && !seenBindings.has(binding)) {
-      seenBindings.add(binding);
-      return resolveObject(binding.init, binding.scopes, seenBindings);
-    }
+  if (isIdentifier(object) && bindingOf(source, object)?.defs[0] === undefined) {
+    return globalReceiver(mod, object.name) ? name : undefined;
   }
-  return;
+  const ref = moduleReference(source, object);
+  return ref && fromModule(ref.module, mod) && (ref.member === undefined || ref.member === "default") ? name : undefined;
 };
-const findPropertyOutcome = (obj, name, scopes = [], seenObjects = new Set, seenBindings = new Set) => {
-  if (seenObjects.has(obj)) {
-    return { kind: "unknown" };
+const apiMember = (source, input, mod) => {
+  const node = stableValue(source, input);
+  if (!node) {
+    return;
   }
-  const nextSeenObjects = new Set([...seenObjects, obj]);
-  let state = { kind: "absent" };
-  for (const prop of obj.properties ?? []) {
-    if (isProperty(prop) && propertyName(prop) === name) {
-      state = prop.value === undefined ? { kind: "unknown" } : { kind: "found", scopes, value: prop.value };
-      continue;
+  if (isIdentifier(node)) {
+    if (bindingOf(source, node)?.defs[0] === undefined) {
+      return mod === "bun" ? undefined : node.name;
     }
-    if (isSpreadElement(prop)) {
-      const spreadSeen = new Set(seenBindings);
-      const spreadObj = resolveObject(prop.argument, scopes, spreadSeen);
-      if (spreadObj === undefined) {
-        state = { kind: "unknown" };
+    const def = bindingOf(source, node)?.defs[0];
+    if (def?.type === "Variable") {
+      const member = selectedMember(def.node.id, node.name);
+      return memberOn(source, def.node.init, mod, member);
+    }
+    const ref = moduleReference(source, node);
+    return ref && fromModule(ref.module, mod) ? ref.member : undefined;
+  }
+  if (!isMemberExpression(node)) {
+    return;
+  }
+  const name = node.computed !== true && isIdentifier(node.property) ? node.property.name : staticString2(node.property);
+  return memberOn(source, node.object, mod, name);
+};
+const launcher = (source, input) => {
+  let node = stableValue(source, input);
+  const seen = new Set;
+  while (isCallExpression(node)) {
+    if (seen.has(node) || apiMember(source, node.callee, "util") !== "promisify") {
+      return;
+    }
+    seen.add(node);
+    node = stableValue(source, node.arguments?.[0]);
+  }
+  const child = apiMember(source, node, "child_process");
+  if (child !== undefined && launchers.has(child)) {
+    return { api: child, node: true };
+  }
+  const bun = apiMember(source, node, "bun");
+  return bun === "spawn" || bun === "spawnSync" ? { api: bun, node: false } : undefined;
+};
+const executable = /^git(?:\.exe)?$/iu;
+const shellCommand = /^\s*(?:git(?:\.exe)?|"git(?:\.exe)?"|'git(?:\.exe)?')(?=\s|$)/iu;
+const isGitShellText = (node) => {
+  if (isTemplateLiteral2(node) && node.expressions.length > 0) {
+    const prefix = node.quasis[0]?.value.cooked;
+    return typeof prefix === "string" && shellCommand.test(`${prefix}?`);
+  }
+  const text = staticString2(node);
+  return text !== undefined && shellCommand.test(text);
+};
+const gitArgv = (source, input) => {
+  let node = stableValue(source, input);
+  const seen = new Set;
+  if (isObjectExpression(node)) {
+    node = stableValue(source, lastProperty(source, node, "cmd"));
+  }
+  while (isArrayExpression(node)) {
+    if (seen.has(node)) {
+      return false;
+    }
+    seen.add(node);
+    const first = unwrapExpr(node.elements?.[0]);
+    if (!isSpreadElement(first)) {
+      return executable.test(staticString2(stableValue(source, first)) ?? "");
+    }
+    node = stableValue(source, first.argument);
+  }
+  return executable.test(staticString2(node) ?? "");
+};
+const optionsFor = (source, first, second, third, exec) => {
+  if (isObjectExpression(first)) {
+    return first;
+  }
+  return exec || isObjectExpression(stableValue(source, second)) ? second : third;
+};
+const usesShell = (source, options) => {
+  const prop = lastProperty(source, options, "shell");
+  if (prop === undefined) {
+    return false;
+  }
+  const shell = stableValue(source, prop);
+  if (shell === undefined) {
+    return true;
+  }
+  if (isLiteral2(shell)) {
+    return Boolean(shell.value);
+  }
+  if (isIdentifier(shell) && shell.name === "undefined" && bindingOf(source, shell)?.defs[0] === undefined) {
+    return false;
+  }
+  return staticString2(shell) !== "";
+};
+const gitInvocation = (source, call) => {
+  const launch = launcher(source, call.callee);
+  if (!launch) {
+    return;
+  }
+  const [command, second, third] = call.arguments ?? [];
+  const first = stableValue(source, command);
+  const exec = launch.api === "exec" || launch.api === "execSync";
+  const options = optionsFor(source, first, second, third, exec);
+  const shell = exec || launch.node && usesShell(source, options);
+  if (!(shell ? isGitShellText(first) : gitArgv(source, first))) {
+    return;
+  }
+  return { env: lastProperty(source, options, "env") };
+};
+
+// packages/oxlint-plugin/src/git-shell.ts
+const setters = new Set(["env", "cwd", "quiet", "nothrow", "throws"]);
+const terminals = new Set([
+  "text",
+  "json",
+  "bytes",
+  "blob",
+  "arrayBuffer",
+  "lines",
+  "then",
+  "catch",
+  "finally",
+  "run"
+]);
+const methodName = (node) => {
+  if (!isMemberExpression(node)) {
+    return;
+  }
+  return node.computed !== true && isIdentifier(node.property) ? node.property.name : staticString2(node.property);
+};
+const shellReceiver = (source, input) => {
+  let node = stableValue(source, input);
+  const seen = new Set;
+  while (isCallExpression(node)) {
+    const callee = unwrapExpr(node.callee);
+    if (!isMemberExpression(callee) || !setters.has(methodName(callee) ?? "") || seen.has(node)) {
+      return;
+    }
+    seen.add(node);
+    node = stableValue(source, callee.object);
+  }
+  if (node?.type === "TaggedTemplateExpression") {
+    return node;
+  }
+  return apiMember(source, node, "bun") === "$" ? "tag" : undefined;
+};
+const conditional = new Set([
+  "IfStatement",
+  "ConditionalExpression",
+  "LogicalExpression",
+  "SwitchCase",
+  "WhileStatement",
+  "ForStatement",
+  "ForOfStatement",
+  "ForInStatement",
+  "TryStatement",
+  "CatchClause"
+]);
+const scopeOf = (node) => {
+  let owner = node;
+  let arm;
+  while (owner.parent && !isFunctionLike(owner)) {
+    if (conditional.has(owner.parent.type)) {
+      arm ??= owner.parent.type === "SwitchCase" ? owner.parent : owner;
+    }
+    owner = owner.parent;
+  }
+  return { arm, owner };
+};
+const effective = (setting, scope) => !setting?.scope.arm || setting.scope.arm === scope.arm ? setting?.env : undefined;
+const gitShell = (source, check) => {
+  const defaults = new WeakMap;
+  const commands = new Map;
+  const finish = (node) => {
+    const command = commands.get(node);
+    if (command) {
+      check(node, command);
+      commands.delete(node);
+    }
+  };
+  return {
+    "AwaitExpression:exit"(node) {
+      const command = shellReceiver(source, node.argument);
+      if (command !== undefined && command !== "tag" && commands.get(command)?.scope.owner === scopeOf(node).owner) {
+        finish(command);
+      }
+    },
+    "CallExpression:exit"(node) {
+      const callee = unwrapExpr(node.callee);
+      const method = methodName(callee);
+      if (!isMemberExpression(callee) || method === undefined || method !== "env" && !terminals.has(method)) {
+        return;
+      }
+      const scope = scopeOf(node);
+      const receiver = shellReceiver(source, callee.object);
+      if (receiver === undefined) {
+        if (method === "env") {
+          defaults.delete(scope.owner);
+          for (const [key, command] of commands) {
+            if (command.scope.owner === scope.owner) {
+              commands.set(key, { env: undefined, scope: command.scope });
+            }
+          }
+        }
+        return;
+      }
+      const setting = { env: node.arguments?.[0], scope };
+      if (receiver === "tag") {
+        if (method === "env") {
+          defaults.set(scope.owner, setting);
+        }
+        return;
+      }
+      const command = commands.get(receiver);
+      if (command?.scope.owner !== scope.owner) {
+        return;
+      }
+      if (method === "env") {
+        commands.set(receiver, {
+          env: effective(setting, command.scope),
+          scope: command.scope
+        });
       } else {
-        const nested = findPropertyOutcome(spreadObj.node, name, spreadObj.scopes, nextSeenObjects, spreadSeen);
-        if (nested.kind !== "absent") {
-          state = nested;
-        }
+        finish(receiver);
       }
-    }
-  }
-  return state;
-};
-const findProperty = (obj, name, scopes = []) => {
-  const outcome = findPropertyOutcome(obj, name, scopes);
-  return outcome.kind === "found" ? { scopes: outcome.scopes, value: outcome.value } : undefined;
-};
-const isShellSpawn = (apiName) => SHELL_CALLEES.has(apiName);
-const startsWithGit = (node, scopes, shellApi = false, seenBindings = new Set) => {
-  const expr = unwrapExpr(node);
-  if (expr === undefined) {
-    return false;
-  }
-  const literal = staticString2(expr);
-  if (literal !== undefined) {
-    return literal === "git" || /^git(?:\s|$)/u.test(literal.trim());
-  }
-  if (shellApi && isTemplateLiteral2(expr)) {
-    const head = expr.quasis[0]?.value.cooked ?? "";
-    return /^git(?:\s|$)/u.test(head.trimStart());
-  }
-  if (isArrayExpression(expr)) {
-    return staticString2(expr.elements?.[0]) === "git";
-  }
-  if (isObjectExpression(expr)) {
-    const cmd = findProperty(expr, "cmd", scopes);
-    return cmd !== undefined && startsWithGit(cmd.value, cmd.scopes, shellApi, seenBindings);
-  }
-  if (isIdentifier(expr)) {
-    const binding = lookupScope(scopes, expr.name);
-    if (binding !== undefined && binding.init !== null && !seenBindings.has(binding)) {
-      seenBindings.add(binding);
-      return startsWithGit(binding.init, binding.scopes, shellApi, seenBindings);
-    }
-  }
-  return false;
-};
-const isSanitizedEnv = (node, sanitizers, scopes, seenBindings = new Set) => {
-  const expr = unwrapExpr(node);
-  if (expr === undefined) {
-    return false;
-  }
-  if (isCallExpression(expr)) {
-    const name = calleeName(expr);
-    return name !== undefined && sanitizers.has(name);
-  }
-  if (isIdentifier(expr)) {
-    if (sanitizers.has(expr.name)) {
-      return true;
-    }
-    const binding = lookupScope(scopes, expr.name);
-    if (binding !== undefined && binding.init !== null && !seenBindings.has(binding)) {
-      seenBindings.add(binding);
-      return isSanitizedEnv(binding.init, sanitizers, binding.scopes, seenBindings);
-    }
-    return false;
-  }
-  if (isObjectExpression(expr)) {
-    let hasSanitizerSpread = false;
-    for (const prop of expr.properties ?? []) {
-      if (isSpreadElement(prop)) {
-        if (!isSanitizedEnv(prop.argument, sanitizers, scopes, new Set(seenBindings))) {
-          return false;
-        }
-        hasSanitizerSpread = true;
-      } else if (isProperty(prop)) {
-        const key = propertyName(prop);
-        if (key === undefined || key.startsWith("GIT_")) {
-          return false;
-        }
+    },
+    "Program:exit"() {
+      for (const [node, command] of commands) {
+        check(node, command);
       }
+    },
+    "TaggedTemplateExpression:exit"(node) {
+      if (!isGitShellText(node.quasi) || shellReceiver(source, node.tag) !== "tag") {
+        return;
+      }
+      const scope = scopeOf(node);
+      commands.set(node, {
+        env: effective(defaults.get(scope.owner), scope),
+        scope
+      });
     }
-    return hasSanitizerSpread;
-  }
-  return false;
-};
-const optionsFor = (node, scopes) => {
-  const args = node.arguments ?? [];
-  for (let index = args.length - 1;index >= 0; index -= 1) {
-    const resolved = resolveObject(args[index], scopes);
-    if (resolved !== undefined) {
-      return resolved;
-    }
-  }
-  return;
-};
-const spawnApiOf = (node, childProcessNamespaces, spawnAliases) => {
-  const callee = unwrapExpr(node.callee);
-  if (isIdentifier(callee)) {
-    const aliased = spawnAliases.get(callee.name);
-    if (aliased !== undefined) {
-      return aliased;
-    }
-    return SPAWN_CALLEES.has(callee.name) ? callee.name : undefined;
-  }
-  if (isMemberExpression(callee) && callee.computed !== true && isIdentifier(callee.property) && SPAWN_CALLEES.has(callee.property.name)) {
-    const receiver = unwrapExpr(callee.object);
-    if (isIdentifier(receiver) && (receiver.name === "Bun" || childProcessNamespaces.has(receiver.name))) {
-      return callee.property.name;
-    }
-  }
-  return;
-};
-const pushFunctionScope = (scopes, node) => {
-  const scope = new Map;
-  const snapshot = [...scopes, scope];
-  for (const param of node.params ?? []) {
-    if (isIdentifier(param)) {
-      scope.set(param.name, { init: null, scopes: snapshot });
-    }
-  }
-  scopes.push(scope);
+  };
 };
 
 // packages/oxlint-plugin/src/no-unsanitized-git-env.ts
-const CHILD_PROCESS_MODULES = new Set(["child_process", "node:child_process"]);
 const DEFAULT_SANITIZERS = ["gitReadOnlyEnv", "gitSafeEnv", "testGitEnv"];
 const parseSanitizers = (options) => {
   const [first] = options;
@@ -1143,76 +1692,20 @@ const parseSanitizers = (options) => {
 const noUnsanitizedGitEnvRule = {
   create(context) {
     const sanitizers = parseSanitizers(context.options);
-    const scopes = [new Map];
-    const childProcessNamespaces = new Set;
-    const spawnAliases = new Map;
-    const pushBlock = () => {
-      scopes.push(new Map);
-    };
-    const popScope = () => {
-      if (scopes.length > 1) {
-        scopes.pop();
-      }
-    };
-    return {
-      ArrowFunctionExpression(node) {
-        pushFunctionScope(scopes, node);
-      },
-      "ArrowFunctionExpression:exit": popScope,
-      BlockStatement: pushBlock,
-      "BlockStatement:exit": popScope,
-      CallExpression(node) {
-        const api = spawnApiOf(node, childProcessNamespaces, spawnAliases);
-        if (api === undefined) {
-          return;
-        }
-        if (!startsWithGit(node.arguments?.[0], scopes, isShellSpawn(api))) {
-          return;
-        }
-        const options = optionsFor(node, scopes);
-        const envFound = options === undefined ? undefined : findProperty(options.node, "env", options.scopes);
-        if (envFound !== undefined && isSanitizedEnv(envFound.value, sanitizers, envFound.scopes)) {
-          return;
-        }
+    const check = (node, call) => {
+      if (call && !isSanitizedEnv(context.sourceCode, call.env, sanitizers)) {
         context.report({
           data: { sanitizers: [...sanitizers].join(", ") },
           messageId: "unsanitizedGitEnv",
           node
         });
-      },
-      FunctionDeclaration(node) {
-        pushFunctionScope(scopes, node);
-      },
-      "FunctionDeclaration:exit": popScope,
-      FunctionExpression(node) {
-        pushFunctionScope(scopes, node);
-      },
-      "FunctionExpression:exit": popScope,
-      ImportDeclaration(node) {
-        const mod = staticString2(node.source);
-        if (mod === undefined || !CHILD_PROCESS_MODULES.has(mod)) {
-          return;
-        }
-        for (const spec of node.specifiers ?? []) {
-          if (spec.local === undefined) {
-            continue;
-          }
-          if (spec.type === "ImportNamespaceSpecifier" || spec.type === "ImportDefaultSpecifier") {
-            childProcessNamespaces.add(spec.local.name);
-          } else if (spec.imported !== undefined && SPAWN_CALLEES.has(spec.imported.name)) {
-            spawnAliases.set(spec.local.name, spec.imported.name);
-          }
-        }
-      },
-      VariableDeclarator(node) {
-        if (isIdentifier(node.id)) {
-          const snapshot = [...scopes];
-          scopes.at(-1)?.set(node.id.name, {
-            init: node.init ?? null,
-            scopes: snapshot
-          });
-        }
       }
+    };
+    return {
+      CallExpression(node) {
+        check(node, gitInvocation(context.sourceCode, node));
+      },
+      ...gitShell(context.sourceCode, check)
     };
   },
   meta: {

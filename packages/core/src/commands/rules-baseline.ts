@@ -4,6 +4,7 @@ import { BASELINE_FILE } from "../contracts/baseline.ts";
 import type { CeilingsRecord } from "../contracts/baseline.ts";
 import { SCHEMA_VERSION } from "../contracts/plan.ts";
 import type { RulesBaselineReport } from "../contracts/rules-report.ts";
+import { activeMaxLinesOwner } from "../policy/resolve.ts";
 import { nextRecord } from "../runner/baseline-record.ts";
 import type { NextRecord } from "../runner/baseline-record.ts";
 import { runPlan } from "../runner/run.ts";
@@ -52,6 +53,7 @@ const EMPTY: NextRecord = {
 
 export interface Settled {
   readonly report: RulesBaselineReport;
+  readonly reproject: boolean;
   /** Lowerings left alone because nothing confirms them. */
   readonly skipped: number;
 }
@@ -96,7 +98,8 @@ export const prepareBaseline = (
 export const settleBaseline = async (
   request: RulesBaselineRequest,
   { adapters, config, plan, root }: Prepared,
-  mode: "upkeep" | "record"
+  mode: "upkeep" | "record",
+  previewRoot?: string
 ): Promise<Operation<Settled>> => {
   const upkeep = mode === "upkeep";
   const target = path.join(root.root, BASELINE_FILE);
@@ -126,16 +129,17 @@ export const settleBaseline = async (
       ? EMPTY
       : nextRecord(plan, result.steps, record?.entries, {
           acceptNew: !upkeep && request.acceptNew === true,
+          ceilings: record?.ceilings,
           confirmedOnly: upkeep,
           gone: new Set(dropped),
           held,
           names: (file) => pathProblem(file) === undefined,
         });
-  const setupAdapters = new Set(
-    adapters
-      .filter(({ descriptor }) => descriptor.setup === true)
-      .map(({ descriptor }) => descriptor.id)
-  );
+  // A formatter can run on a file the size checker deliberately skipped.
+  const checker = activeMaxLinesOwner(
+    adapters.map(({ descriptor }) => descriptor),
+    plan.batches
+  )?.maxLines?.checker;
   const syntaxBroken = new Set(
     result.steps
       .filter((step) =>
@@ -149,7 +153,7 @@ export const settleBaseline = async (
     result.steps
       .filter(
         (step) =>
-          !setupAdapters.has(step.adapter) &&
+          step.adapter === checker &&
           step.status !== "incomplete" &&
           !syntaxBroken.has(step.path)
       )
@@ -173,7 +177,9 @@ export const settleBaseline = async (
     totalLowered,
     allDropped.length
   );
-  const wrote = await emitted(target, next.entries, settledCeilings.ceilings, {
+  const wrote = await emitted(target, next.entries, settledCeilings, {
+    config,
+    previewRoot,
     same,
     write: request.yes === true,
   });
@@ -192,7 +198,10 @@ export const settleBaseline = async (
         file: BASELINE_FILE,
         incomplete,
         lowered: totalLowered,
-        notes: [...notesOf(result.steps, first), ...looseNotes(next)],
+        notes: [
+          ...notesOf(result.steps, first),
+          ...looseNotes(next, record?.ceilings),
+        ],
         pending: next.pending,
         recorded: totalOf(next.entries),
         schemaVersion: SCHEMA_VERSION,
@@ -200,6 +209,7 @@ export const settleBaseline = async (
         unconfirmed: next.unconfirmed,
         written,
       },
+      reproject: wrote.value.reproject,
       skipped: next.skipped,
     },
   };

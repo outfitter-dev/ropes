@@ -2,6 +2,80 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
+    "compare": {
+      "type": "object",
+      "properties": {
+        "allow-code": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^(?!(?:config|extensions)$)[a-z0-9][a-z0-9-]*$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^(?!(?:config|extensions)$)[a-z0-9][a-z0-9-]*$"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "config": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "allOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?![A-Za-z]:)(?!(?:[\\s\\S]*\\/)?\\.{1,2}(?:\\/|(?![\\s\\S])))[^\\\\/*?{}\\u005B\\u005D\\p{Cc}]+(?:\\/[^\\\\/*?{}\\u005B\\u005D\\p{Cc}]+)*$"
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^[^:]+$"
+                      }
+                    ]
+                  }
+                },
+                "extensions": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "allOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(?![A-Za-z]:)(?!(?:[\\s\\S]*\\/)?\\.{1,2}(?:\\/|(?![\\s\\S])))[^\\\\/*?{}\\u005B\\u005D\\p{Cc}]+(?:\\/[^\\\\/*?{}\\u005B\\u005D\\p{Cc}]+)*$"
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^[^:]+$"
+                      }
+                    ]
+                  }
+                }
+              },
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": ["config"]
+                },
+                {
+                  "required": ["extensions"]
+                }
+              ]
+            },
+            "minProperties": 1
+          },
+          "minProperties": 1,
+          "description": "Named, inert grants of exact authored code entry files for one comparison."
+        }
+      },
+      "required": ["allow-code"],
+      "additionalProperties": false
+    },
     "css": {
       "type": "object",
       "properties": {

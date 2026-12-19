@@ -10,6 +10,7 @@ import type {
 import { ENFORCEMENT_PREFIX } from "../contracts/enforcement.ts";
 import type { EnforcementSetting } from "../contracts/enforcement.ts";
 import type { PolicyValue, Provenance } from "../contracts/plan.ts";
+import type { CompareSchema } from "./compare-code.ts";
 import { ConfigFileSchema } from "./schema.ts";
 
 const VersionedSchema = z.looseObject({ pilot: z.unknown().optional() });
@@ -93,6 +94,10 @@ const enforcementSettings = (
     value,
   }));
 
+const compareOf = (
+  compare: z.infer<typeof CompareSchema> | undefined
+): Pick<RopesConfig, "compare"> => (compare === undefined ? {} : { compare });
+
 const baseSettings = (
   table: z.infer<typeof ConfigFileSchema>,
   origin: TableOrigin
@@ -170,6 +175,7 @@ const build = (
     }
   );
   return {
+    ...compareOf(table.compare),
     ...(table.delegates === undefined
       ? {}
       : {

@@ -101,7 +101,7 @@ const CATEGORIES: readonly CategorySpec[] = [
   },
 ];
 
-const normalizePath = (file: string): string =>
+export const normalizePath = (file: string): string =>
   file.replaceAll("\\", "/").replace(/^\.\//u, "");
 
 const itemToFinding = (

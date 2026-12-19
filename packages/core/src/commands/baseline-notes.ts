@@ -1,4 +1,5 @@
-import type { Recorded } from "../contracts/baseline.ts";
+import { ceilingSupersedes } from "../contracts/baseline.ts";
+import type { CeilingsRecord, Recorded } from "../contracts/baseline.ts";
 import { toolOwned } from "../contracts/enforcement.ts";
 import type { StepResult } from "../contracts/result.ts";
 import type { RulesBaselineReport } from "../contracts/rules-report.ts";
@@ -8,7 +9,17 @@ import { pathProblem } from "./baseline.ts";
 const plural = (count: number, one: string, many: string): string =>
   `${count} ${count === 1 ? one : many}`;
 
-export const looseNotes = (next: NextRecord): string[] => [
+export const looseNotes = (
+  next: NextRecord,
+  ceilings?: CeilingsRecord
+): string[] => [
+  ...(next.pending.some(({ path, rule }) =>
+    ceilingSupersedes(ceilings, path, rule)
+  )
+    ? [
+        "A numeric ceiling takes precedence over any stored max-lines count for that file. `--accept-new` cannot raise the limit.",
+      ]
+    : []),
   ...(next.unconfirmed === 0
     ? []
     : [

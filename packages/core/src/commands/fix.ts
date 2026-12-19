@@ -16,7 +16,7 @@ import type {
 } from "./command.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps, Prepared, PrepareResult } from "./prepare.ts";
-import { collectPreviewInputs } from "./preview-inputs.ts";
+import { collectPreviewInputs, previewPaths } from "./preview-inputs.ts";
 import { previewProjects } from "./project-inputs.ts";
 import { CopyError, withCopy } from "./scratch.ts";
 import { setupLinkProblem } from "./setup-links.ts";
@@ -54,27 +54,45 @@ const snapshot = (
 const apply = async (
   { adapters, plan }: Prepared,
   root: string,
-  run: { readonly dryRun: boolean; readonly mode: WriteMode }
-): Promise<FixReport> => {
+  run: WriteOptions
+): Promise<FixRun> => {
   const before = await snapshot(root, plan, run.mode);
-  const ran = await runPlan({ ...plan, root }, adapters, {
-    changeAt,
-    mode: run.mode,
-    ...(run.dryRun ? { sourceRoot: plan.root } : {}),
-  });
-  const after = await snapshot(root, plan, run.mode);
+  const execute = () =>
+    runPlan({ ...plan, root }, adapters, {
+      changeAt,
+      mode: run.mode,
+      ...(run.dryRun ? { sourceRoot: plan.root } : {}),
+    });
+  let ran = await execute();
+  let after = await snapshot(root, plan, run.mode);
+  const reproject = await run.afterSetup?.inspect(
+    run.dryRun ? root : undefined,
+    before.some((value, i) => value !== after[i])
+  );
+  if (reproject === true) {
+    const problem = await setupLinkProblem({ ...plan, root });
+    if (problem !== null) {
+      return { error: problem, ok: false };
+    }
+    ran = await execute();
+    after = await snapshot(root, plan, run.mode);
+  }
   const diffs = plan.paths.map((entry, index) =>
     unifiedDiff(entry.path, before[index] ?? "", after[index] ?? "")
   );
   const notices = [...(ran.notices ?? []), ...selectionNotices(plan.selection)];
   return {
-    changed: plan.paths
-      .filter((_, index) => before[index] !== after[index])
-      .map((entry) => entry.path),
-    diff: diffs.join(""),
-    dryRun: run.dryRun,
-    result: notices.length === 0 ? { ...ran, plan } : { ...ran, notices, plan },
-    schemaVersion: plan.schemaVersion,
+    ok: true,
+    value: {
+      changed: plan.paths
+        .filter((_, index) => before[index] !== after[index])
+        .map((entry) => entry.path),
+      diff: diffs.join(""),
+      dryRun: run.dryRun,
+      result:
+        notices.length === 0 ? { ...ran, plan } : { ...ran, notices, plan },
+      schemaVersion: plan.schemaVersion,
+    },
   };
 };
 
@@ -93,10 +111,14 @@ export interface WriteOptions {
   readonly mode: WriteMode;
   /** Files a dry run's copy must hold even when git ignores them. */
   readonly also?: readonly string[];
-  /** Checks on a repaired setup need their own inputs in the copy. */
-  readonly afterPreview?: {
+  /** Run upkeep on the repaired setup before measuring its final diff. */
+  readonly afterSetup?: {
     readonly prepare: () => Promise<PrepareResult>;
-    readonly inspect: (copy: string) => Promise<void>;
+    /** True if the inspection changed an input to the setup plan. */
+    readonly inspect: (
+      copy: string | undefined,
+      changed: boolean
+    ) => Promise<boolean>;
   };
 }
 
@@ -110,55 +132,33 @@ export const writePlan = async (
   options: WriteOptions
 ): Promise<FixRun> => {
   const { plan, root } = prepared;
-  const { also = [], dryRun, mode } = options;
+  const { also = [], dryRun } = options;
   const linked = await setupLinkProblem(plan);
   if (linked !== null) {
     return { error: linked, ok: false };
   }
   if (!dryRun) {
-    return {
-      ok: true,
-      value: await apply(prepared, root.root, { dryRun, mode }),
-    };
+    return await apply(prepared, root.root, options);
   }
   try {
-    // A file an adapter reads beside its own decides what it writes, so the
-    // copy holds it even where git ignores it. A missing one is left out.
-    const beside = prepared.adapters.flatMap(
-      ({ descriptor }) => descriptor.beside ?? []
-    );
-    const paths = [
-      ...plan.paths.map((entry) => entry.path),
-      ...also,
-      ...beside,
-      ...(prepared.protectedPaths?.keys() ?? []),
-    ];
-    const checks = await options.afterPreview?.prepare();
+    const checks = await options.afterSetup?.prepare();
     if (checks?.ok === false) {
       return checks;
     }
     const projects =
       checks === undefined ? undefined : await previewProjects(checks.value);
-    paths.push(...(projects?.files ?? []));
     const inputs = await collectPreviewInputs(checks?.value ?? prepared);
     const uniqueInputs = [
       ...new Map(inputs.map((input) => [input.path, input])).values(),
     ];
-    const report = await withCopy(
+    return await withCopy<FixRun>(
       root,
-      paths,
-      async (copy) => {
-        const preview = await apply(prepared, copy, { dryRun, mode });
-        if (preview.changed.length > 0) {
-          await options.afterPreview?.inspect(copy);
-        }
-        return preview;
-      },
+      [...previewPaths(prepared, also), ...(projects?.files ?? [])],
+      (copy) => apply(prepared, copy, options),
       uniqueInputs,
       projects?.active === true ||
         plan.batches.some((batch) => batch.project !== undefined)
     );
-    return { ok: true, value: report };
   } catch (error) {
     if (error instanceof CopyError) {
       return { error: error.message, ok: false };

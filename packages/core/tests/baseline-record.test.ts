@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { BASELINE_FILE } from "../src/contracts/baseline.ts";
-import type { Recorded } from "../src/contracts/baseline.ts";
+import type { CeilingsRecord, Recorded } from "../src/contracts/baseline.ts";
 import type { Finding } from "../src/contracts/finding.ts";
 import { SCHEMA_VERSION } from "../src/contracts/plan.ts";
 import type { Plan } from "../src/contracts/plan.ts";
@@ -43,6 +43,46 @@ const record = (entries: Record<string, Recorded>) =>
   new Map(Object.entries(entries));
 
 const NONE = { acceptNew: false, gone: new Set<string>() };
+
+const LIMIT: CeilingsRecord = { "max-lines": { "a.md": 800 }, version: 1 };
+
+test("a numeric ceiling keeps growth pending even when asked to accept counts", () => {
+  const rules = ["eslint(max-lines)", "lint/max-lines", "max-lines"];
+  const steps = ran([
+    ...rules.map((rule) => finding(rule)),
+    finding("other"),
+    finding("max-lines", { path: "b.md" }),
+  ]);
+  const next = nextRecord(PLAN, steps, record({}), {
+    ...NONE,
+    acceptNew: true,
+    ceilings: LIMIT,
+  });
+  expect(next.entries).toEqual({
+    "a.md": { "fake/other": 1 },
+    "b.md": { "fake/max-lines": 1 },
+  });
+  expect(next.accepted).toBe(2);
+  expect(next.pending.map(({ rule }) => rule)).toEqual(
+    rules.map((id) => `fake/${id}`)
+  );
+});
+
+test("a superseded count cannot cover growth or increase", () => {
+  const current = record({ "a.md": { "fake/max-lines": 1 } });
+  const growth = finding("max-lines");
+  for (const findings of [[growth], [growth, growth]]) {
+    const next = nextRecord(PLAN, ran(findings), current, {
+      ...NONE,
+      acceptNew: true,
+      ceilings: LIMIT,
+    });
+    expect(next.pending).toHaveLength(1);
+    expect(next.pending[0]?.found).toBe(findings.length);
+    expect(next.pending[0]?.recorded).toBe(0);
+    expect(next.entries).toEqual(Object.fromEntries(current));
+  }
+});
 
 test("a first record takes every blocking finding, sorted", () => {
   const next = nextRecord(
