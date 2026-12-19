@@ -7,13 +7,12 @@ import {
   staticString,
   unwrapExpr,
 } from "./ast-helpers.ts";
+import { bindingOf } from "./bindings.ts";
 import { normalizeOptionPath, relativeToCwd } from "./specifiers.ts";
 import type {
   AstNode,
   Definition,
-  IdentifierNode,
   ImportExpressionNode,
-  LexicalScope,
   MemberExpressionNode,
   ObjectExpressionNode,
   Rule,
@@ -25,23 +24,6 @@ type SourceCode = RuleContext["sourceCode"];
 const fromOs = (source: AstNode | undefined): boolean => {
   const name = staticString(source);
   return name === "os" || name === "node:os";
-};
-
-// Resolve each reference at its own site. An alias can be used in a function
-// whose parameters shadow the module binding at the alias declaration.
-const definition = (
-  source: SourceCode,
-  node: IdentifierNode
-): Definition | undefined => {
-  let scope: LexicalScope | null = source.getScope(node);
-  while (scope !== null) {
-    const binding = scope.set.get(node.name);
-    if (binding !== undefined) {
-      return binding.defs[0];
-    }
-    scope = scope.upper;
-  }
-  return undefined;
 };
 
 const isImport = (node: AstNode): node is ImportExpressionNode =>
@@ -108,7 +90,7 @@ const loaded = (source: SourceCode, node: AstNode): Origin | undefined => {
     callee.name === "require" &&
     node.arguments?.length === 1 &&
     fromOs(node.arguments[0]) &&
-    definition(source, callee) === undefined
+    bindingOf(source, callee)?.defs[0] === undefined
     ? "os"
     : undefined;
 };
@@ -153,7 +135,7 @@ const callsTmpdir = (
     if (!isIdentifier(node)) {
       return matches(target, loaded(source, node));
     }
-    const binding = definition(source, node);
+    const binding = bindingOf(source, node)?.defs[0];
     if (binding?.type === "ImportBinding") {
       return matches(target, imported(binding));
     }
