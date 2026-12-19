@@ -137,10 +137,33 @@ export interface VisitorObject {
   readonly VariableDeclarator?: (node: VariableDeclaratorNode) => void;
 }
 
+/** The subset of Oxlint's lexical scope API used to follow local bindings. */
+export type Definition =
+  | { readonly type: "Variable"; readonly node: VariableDeclaratorNode }
+  | {
+      readonly type: "ImportBinding";
+      readonly node: ImportSpecifierNode | TSImportEqualsDeclarationNode;
+      readonly parent: ImportDeclarationNode | TSImportEqualsDeclarationNode;
+    }
+  | {
+      readonly type:
+        | "CatchClause"
+        | "ClassName"
+        | "FunctionName"
+        | "ImplicitGlobalVariable"
+        | "Parameter";
+    };
+
+export interface LexicalScope {
+  readonly set: ReadonlyMap<string, { readonly defs: readonly Definition[] }>;
+  readonly upper: LexicalScope | null;
+}
+
 export interface RuleContext {
   readonly cwd: string;
   readonly filename: string;
   readonly options: readonly unknown[];
+  readonly sourceCode: { readonly getScope: (node: AstNode) => LexicalScope };
   readonly report: (descriptor: {
     readonly data?: Readonly<Record<string, string>>;
     readonly messageId: string;
