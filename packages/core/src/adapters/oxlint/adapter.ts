@@ -9,6 +9,7 @@ import { markFixed } from "../changed.ts";
 import { exec } from "../exec.ts";
 import { heldTo } from "../pins.ts";
 import { covers } from "./covers.ts";
+import { previewInputs } from "./preview.ts";
 import { fixBatch, locate, runBatch } from "./run.ts";
 
 const ID = "oxlint";
@@ -75,6 +76,7 @@ export const oxlintAdapter = (options: OxlintOptions = {}): Adapter => {
     covers: (root, paths) => covers(command, root, paths),
     descriptor,
     fix,
+    previewInputs,
     probe,
   };
 };

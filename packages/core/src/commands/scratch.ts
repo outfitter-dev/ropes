@@ -143,6 +143,15 @@ export const withCopy = async <T>(
         // A fresh destination prevents copies through descendant links left
         // by the generic repository snapshot.
         await rm(target, { force: true, recursive: true });
+        if (input.link === true) {
+          // Relative imports must resolve beside the module's real file.
+          const link = await innerLink(root.root, input.path);
+          if (link === null) {
+            throw new CopyError(input.path);
+          }
+          await symlink(link, target);
+          continue;
+        }
         // Dereferencing makes the snapshot independent of source symlinks.
         await cp(input.source, target, { dereference: true, recursive: true });
       } catch {

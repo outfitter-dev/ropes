@@ -1,35 +1,12 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
-import os from "node:os";
+import { rm } from "node:fs/promises";
 import path from "node:path";
 
 import { countEffectiveLines } from "../src/commands/line-count.ts";
 import { check, doctor, explain, parsePlan } from "../src/index.ts";
 import { renderPlanJson } from "../src/render/json.ts";
 import { runTestGit } from "./git-env.ts";
-
-const WORKSPACE_ROOT = path.resolve(import.meta.dir, "../../..");
-const WORKSPACE_NODE_MODULES = path.join(WORKSPACE_ROOT, "node_modules");
-
-const linesOf = (count: number): string =>
-  `${Array.from({ length: count }, (_, idx) => `export const v${idx} = ${idx};`).join("\n")}\n`;
-
-const makeRepo = async (files: Record<string, string>): Promise<string> => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "ropes-max-lines-"));
-  await symlink(WORKSPACE_NODE_MODULES, path.join(root, "node_modules"), "dir");
-  await Bun.write(path.join(root, ".gitignore"), "node_modules/\n");
-  await Promise.all(
-    Object.entries(files).map(async ([rel, content]) => {
-      const full = path.join(root, rel);
-      await mkdir(path.dirname(full), { recursive: true });
-      await Bun.write(full, content);
-    })
-  );
-  await runTestGit(root, "init", "-b", "main");
-  await runTestGit(root, "add", ".");
-  await runTestGit(root, "commit", "-m", "initial");
-  return root;
-};
+import { linesOf, maxLinesRepo } from "./max-lines-fixture.ts";
 
 test("countEffectiveLines respects skipBlankLines and skipComments accurately", () => {
   const sample = [
@@ -55,49 +32,9 @@ test("countEffectiveLines respects skipBlankLines and skipComments accurately", 
 });
 
 test("ratchets per-file max-lines ceilings 800 -> 700 -> 750, flags new/copied files, and explains provenance", async () => {
-  const root = await makeRepo({
-    ".ropes/baseline.json": `${JSON.stringify(
-      {
-        ceilings: {
-          "max-lines": {
-            "src/big.ts": 800,
-          },
-          version: 1,
-        },
-        entries: {},
-        version: 0,
-      },
-      null,
-      2
-    )}\n`,
-    "oxlint.config.ts": `import { defineConfig } from "oxlint";\n\nimport preset from "./.ropes/generated/oxlint.ts";\n\nexport default defineConfig({ extends: [preset], options: { typeAware: false } });\n`,
-    "package.json": JSON.stringify(
-      {
-        devDependencies: { oxlint: "1.93.0", ultracite: "8.1.1" },
-        name: "max-lines-fixture",
-        private: true,
-      },
-      null,
-      2
-    ),
-    "ropes.toml": `pilot = 0
-include = ["src/**/*.ts"]
-
-[lint]
-enabled = true
-preset = true
-
-[format]
-enabled = false
-
-[markdown]
-enabled = false
-
-[tools.oxlint.rules]
-"max-lines" = ["error", { max = 200 }]
-`,
-    "src/big.ts": linesOf(800),
-    "src/small.ts": linesOf(20),
+  const root = await maxLinesRepo({
+    ceilings: { "src/big.ts": 800 },
+    sources: { "src/big.ts": linesOf(800), "src/small.ts": linesOf(20) },
   });
   try {
     // 1. doctor --fix projects per-file 800 ceiling into .ropes/generated/oxlint.ts
@@ -211,49 +148,13 @@ test("sparse-checkout held files keep their ceilings and blank/comment options w
     ),
     "",
   ].join("\n");
-  const root = await makeRepo({
-    ".ropes/baseline.json": `${JSON.stringify(
-      {
-        ceilings: {
-          "max-lines": {
-            "src/sparse.ts": 450,
-          },
-          version: 1,
-        },
-        entries: {},
-        version: 0,
-      },
-      null,
-      2
-    )}\n`,
-    "oxlint.config.ts": `import { defineConfig } from "oxlint";\n\nimport preset from "./.ropes/generated/oxlint.ts";\n\nexport default defineConfig({ extends: [preset], options: { typeAware: false } });\n`,
-    "package.json": JSON.stringify(
-      {
-        devDependencies: { oxlint: "1.93.0", ultracite: "8.1.1" },
-        name: "sparse-max-lines-fixture",
-        private: true,
-      },
-      null,
-      2
-    ),
-    "ropes.toml": `pilot = 0
-include = ["src/**/*.ts"]
-
-[lint]
-enabled = true
-preset = true
-
-[format]
-enabled = false
-
-[markdown]
-enabled = false
-
-[tools.oxlint.rules]
-"max-lines" = ["error", { max = 200, skipBlankLines = true, skipComments = true }]
-`,
-    "src/commented.ts": withBlanksAndComments,
-    "src/sparse.ts": linesOf(450),
+  const root = await maxLinesRepo({
+    ceilings: { "src/sparse.ts": 450 },
+    skipTrivia: true,
+    sources: {
+      "src/commented.ts": withBlanksAndComments,
+      "src/sparse.ts": linesOf(450),
+    },
   });
   try {
     // Mark src/sparse.ts as skip-worktree (sparse checkout) and remove from worktree

@@ -18,6 +18,11 @@ import {
   readBaselineMaxLines,
 } from "./max-lines.ts";
 import { expandOxlintProfiles } from "./profiles.ts";
+import {
+  isTypeAwareOff,
+  relativeJsPlugins,
+  usesRopesPlugin,
+} from "./settings.ts";
 
 /** The copy of the preset as this Ropes ships it. */
 export const PRESET_PATH = `${ROPES_MANAGED_DIR}/presets/oxlint.ts`;
@@ -40,62 +45,7 @@ const PLUGIN_SOURCE = new URL(
   import.meta.url
 );
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const hasRopesRule = (rules: unknown): boolean =>
-  isRecord(rules) && Object.keys(rules).some((key) => key.startsWith("ropes/"));
-
-/** True when `[tools.oxlint]` configures any `ropes/*` rule (top-level or override). */
-export const usesRopesPlugin = (table: ToolTable | undefined): boolean => {
-  if (table === undefined) {
-    return false;
-  }
-  if (hasRopesRule(table.rules)) {
-    return true;
-  }
-  return (
-    Array.isArray(table.overrides) &&
-    table.overrides.some(
-      (entry) => isRecord(entry) && hasRopesRule(entry.rules)
-    )
-  );
-};
-
 const FRESH_ROOT = `import { defineConfig } from "oxlint";\n\nimport preset from "./${GENERATED_PATH}";\n\nexport default defineConfig({ ...preset });\n`;
-
-const isRelativePluginSpecifier = (entry: unknown): boolean => {
-  let specifier: string | undefined;
-  if (typeof entry === "string") {
-    specifier = entry;
-  } else if (isRecord(entry) && typeof entry.specifier === "string") {
-    ({ specifier } = entry);
-  }
-  return specifier !== undefined && /^\.{1,2}(?:\/|\\)/u.test(specifier);
-};
-
-const hasRelativeJsPlugin = (table: ToolTable): boolean => {
-  if (
-    Array.isArray(table.jsPlugins) &&
-    table.jsPlugins.some(isRelativePluginSpecifier)
-  ) {
-    return true;
-  }
-  return (
-    Array.isArray(table.overrides) &&
-    table.overrides.some(
-      (entry) =>
-        isRecord(entry) &&
-        Array.isArray(entry.jsPlugins) &&
-        entry.jsPlugins.some(isRelativePluginSpecifier)
-    )
-  );
-};
-
-const isTypeAwareOff = (table: ToolTable | undefined): boolean =>
-  table !== undefined &&
-  isRecord(table.options) &&
-  table.options.typeAware === false;
 
 const renderOxlintGenerated = async (
   root: string,
@@ -244,7 +194,7 @@ export const oxlintPreset = (
       table,
       tableName: OXLINT_TABLE,
       validateAdopt: (settings) =>
-        hasRelativeJsPlugin(settings)
+        relativeJsPlugins(settings).length > 0
           ? `${ROOT_PATH} declares relative \`jsPlugins\` paths that cannot be relocated into \`[tools.${OXLINT_TABLE}]\` without breaking plugin resolution. Keep relative plugins in ${ROOT_PATH}.`
           : undefined,
       validateEject: (existing) => {

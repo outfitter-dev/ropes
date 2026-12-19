@@ -4,6 +4,14 @@ import type { Readiness } from "../runner/ready.ts";
 import type { Prepared } from "./prepare.ts";
 import { CopyError } from "./scratch.ts";
 
+/** Include adapter inputs such as the numeric baseline even when Git ignores them. */
+export const previewPaths = (prepared: Prepared, also: readonly string[]) => [
+  ...prepared.plan.paths.map((entry) => entry.path),
+  ...also,
+  ...prepared.adapters.flatMap(({ descriptor }) => descriptor.beside ?? []),
+  ...(prepared.protectedPaths?.keys() ?? []),
+];
+
 /** Preview only the batches that execution's platform/version policy accepts. */
 export const collectPreviewInputs = async ({
   adapters,
