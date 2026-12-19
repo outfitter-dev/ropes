@@ -147,6 +147,17 @@ withOxlint(
   }
 );
 
+withOxlint("parentheses do not split a logical chain", async () => {
+  const result = await lintFiles(config, {
+    "nested.ts": 'const r=relative(x,y);(r===".." || ".."===r) || r==="..";',
+    "wrapped.ts": 'const r=relative(x,y);(r==="..") || ((".."===r));',
+  });
+  expect(result.exitCode).toBe(1);
+  expect(
+    result.diagnostics.map((d) => path.basename(d.filename)).toSorted()
+  ).toEqual(["nested.ts", "wrapped.ts"]);
+});
+
 withOxlint(
   "destructured Node namespaces and static awaited imports retain provenance",
   async () => {
