@@ -5,6 +5,7 @@ import { heldTo } from "../pins.ts";
 import { missingCodegenReason } from "./codegen.ts";
 import { withoutKeptImports } from "./kept-imports.ts";
 import type { KeptImport } from "./kept-imports.ts";
+import { compilerCoverage } from "./migrate/typescript-compiler/coverage.ts";
 import {
   replacedTscRules,
   replacesTsc,
@@ -27,6 +28,8 @@ export interface BunCheckOptions {
   readonly command?: string;
   /** Root-relative compiler config filename (for codegen and compare checks). */
   readonly configFile?: string;
+  /** The verified options-only config extended by the root project, if any. */
+  readonly inheritedPreset?: (root: string) => Promise<string | undefined>;
   /** Root configs that must import a file Ropes keeps by its full name. */
   readonly keptImports?: readonly KeptImport[];
   /** Project config filenames that invalidate whole-workspace type checking. */
@@ -83,6 +86,11 @@ export const bunCheckAdapter = (options: BunCheckOptions = {}): Adapter => {
     ...(options.configFile === undefined
       ? {}
       : {
+          projectCoverage: compilerCoverage(
+            command,
+            options.configFile,
+            options.inheritedPreset
+          ),
           replacedRules: replacedTscRules(options.configFile),
           replaces: replacesTsc(options.configFile),
         }),

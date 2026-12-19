@@ -212,6 +212,14 @@ export interface Adapter {
     paths: readonly string[]
   ) => Promise<Covered>;
   /**
+   * Independent evidence for an explicitly required workspace gate. Project
+   * membership cannot be used to filter the files handed to a normal check.
+   */
+  readonly projectCoverage?: (
+    root: string,
+    present: readonly string[]
+  ) => Promise<Covered>;
+  /**
    * The findings of the tool this adapter took over from, for a comparison
    * with its own. Only an adapter that replaces another engine has one.
    */
