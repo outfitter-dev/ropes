@@ -1,6 +1,14 @@
-import type { Adapter } from "../adapters/adapter.ts";
+import type { Adapter, AdapterDescriptor } from "../adapters/adapter.ts";
+import { readPins } from "../adapters/pins.ts";
+import type { PinsResult } from "../adapters/pins.ts";
+import { loadConfig } from "../config/load.ts";
 import type { RopesConfig } from "../contracts/config.ts";
+import type { RepoRoot } from "../contracts/root.ts";
 import { isWanted } from "../policy/packs.ts";
+import type { Operation } from "./command.ts";
+import { unknownName } from "./config-names.ts";
+import { describeConfigError } from "./errors.ts";
+import type { CommandDeps } from "./prepare.ts";
 
 /**
  * Each adapter once it has read what the repository says to its engine in
@@ -34,3 +42,86 @@ export const settle = async (
   }
   return { adapters: settled, ok: true };
 };
+
+/** The pins nearest the root: its own `mise.toml`, else the repository's. */
+const pinsFor = async (root: RepoRoot): Promise<PinsResult> => {
+  const near = await readPins(root.root);
+  const settled =
+    !near.ok || Object.keys(near.pins).length > 0 || root.vcsRoot === root.root;
+  return settled ? near : await readPins(root.vcsRoot);
+};
+
+export const configuredAdapters = async (
+  deps: CommandDeps,
+  root: RepoRoot,
+  toolRoot: string,
+  rigging: boolean,
+  starter?: RopesConfig
+): Promise<
+  Operation<{
+    readonly adapters: readonly Adapter[];
+    readonly descriptors: readonly AdapterDescriptor[];
+    readonly effectiveConfig: RopesConfig;
+    readonly owned: readonly string[];
+  }>
+> => {
+  const [config, pins] = await Promise.all([
+    loadConfig(root.root, starter),
+    pinsFor(root),
+  ]);
+  if (!config.ok) {
+    return { error: describeConfigError(config.error), ok: false };
+  }
+  if (!pins.ok) {
+    return { error: pins.message, ok: false };
+  }
+  const effectiveConfig: RopesConfig = rigging
+    ? {
+        ...config.value,
+        settings: [
+          ...config.value.settings.filter(
+            (entry) => entry.key !== "rigging.enabled"
+          ),
+          {
+            key: "rigging.enabled",
+            source: { kind: "default" },
+            value: true,
+          },
+        ],
+      }
+    : config.value;
+  const settled = await settle(
+    deps.adapters(
+      pins.pins,
+      effectiveConfig.tools,
+      effectiveConfig.editor,
+      effectiveConfig.rulesLocal?.value,
+      effectiveConfig.install,
+      effectiveConfig.terminology,
+      effectiveConfig.rigging
+    ),
+    toolRoot,
+    effectiveConfig
+  );
+  if (!settled.ok) {
+    return settled;
+  }
+  const owned = settled.adapters.flatMap(
+    (adapter) => adapter.descriptor.owns ?? []
+  );
+  const descriptors = settled.adapters.map(({ descriptor }) => descriptor);
+  const unknown = unknownName(effectiveConfig, descriptors);
+  if (unknown !== undefined) {
+    return { error: unknown, ok: false };
+  }
+  return {
+    ok: true,
+    value: { adapters: settled.adapters, descriptors, effectiveConfig, owned },
+  };
+};
+
+/** The descriptor held to its pin alone, as a strict run reads it. */
+export const exactly = ({
+  tested: _tested,
+  ...descriptor
+}: AdapterDescriptor): AdapterDescriptor => descriptor;

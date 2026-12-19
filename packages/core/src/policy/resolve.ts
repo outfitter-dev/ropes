@@ -16,6 +16,7 @@ import { sharedFacts } from "./facts.ts";
 import { compileGlobs } from "./glob.ts";
 import type { Matcher } from "./glob.ts";
 import { localRules, packStates, rulesOn } from "./packs.ts";
+import { projectScope } from "./path-steps.ts";
 import { planPath } from "./plan-path.ts";
 import type { PathPlanInput, Scope } from "./plan-path.ts";
 import { readScope, rewriteScope } from "./rule-scope.ts";
@@ -26,8 +27,8 @@ export interface ResolveInput extends PathPlanInput {
   readonly root: string;
   readonly evaluation?: Evaluation;
   /**
-   * The files version control marks as generated output. Nothing runs on
-   * one, unless an adapter keeps the file.
+   * Generated files are reserved for their keepers and explicit read-only
+   * projects whose compiler listed them.
    */
   readonly generated?: ReadonlySet<string>;
   /** What the caller asked for. */
@@ -140,14 +141,34 @@ export const resolvePlan = (given: ResolveInput): Plan => {
     input.descriptors.flatMap((descriptor) => descriptor.owns ?? [])
   );
   const paths = [...new Set(input.paths)].toSorted();
+  const scopeFor = projectScope(input.descriptors);
   const planned = [
     ...paths.filter((path) => kept.has(path)),
     ...paths.filter((path) => !kept.has(path)),
-  ].map((path) =>
-    given.generated?.has(path) === true && !kept.has(path)
-      ? generatedPath(path, packageOf(path, input.packages))
-      : recordedFor(planPath(path, input, scope), given.baseline)
-  );
+  ].map((path) => {
+    const generated = given.generated?.has(path) === true && !kept.has(path);
+    const hidden =
+      generated || (input.presentFiles?.has(path) === false && !kept.has(path));
+    const { descriptors, defaultDescriptors, member } = scopeFor(path, hidden);
+    if (generated && member === undefined) {
+      return generatedPath(path, packageOf(path, input.packages));
+    }
+    return recordedFor(
+      planPath(
+        path,
+        {
+          ...input,
+          defaultDescriptors,
+          descriptors,
+          ...(hidden && member !== undefined
+            ? { presentFiles: member.inputs }
+            : {}),
+        },
+        scope
+      ),
+      given.baseline
+    );
+  });
   const batches = batchesFor(planned, input.descriptors).map((batch) =>
     withPacks.has(batch.adapter)
       ? { ...batch, rules: rulesOn(rules, batch.adapter) }

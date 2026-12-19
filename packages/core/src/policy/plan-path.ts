@@ -1,17 +1,20 @@
 import type { AdapterDescriptor } from "../adapters/adapter.ts";
 import type { RopesConfig } from "../contracts/config.ts";
 import type { Delegated, Protected } from "../contracts/delegation.ts";
-import type { PlannedPath, PlanStep, PolicyValue } from "../contracts/plan.ts";
+import type { PlannedPath, PolicyValue } from "../contracts/plan.ts";
 import type { PackageTarget } from "../contracts/targets.ts";
-import { inRunOrder, packageOf, toStep } from "./batches.ts";
+import { packageOf } from "./batches.ts";
 import { delegatedAdapter, protectedAt } from "./delegates.ts";
 import type { Matcher } from "./glob.ts";
 import { withoutIgnored } from "./ignored.ts";
+import { guarded, stepsFor } from "./path-steps.ts";
 import { targetSteps } from "./targets.ts";
 
 export interface PathPlanInput {
   readonly protectedPaths?: ReadonlyMap<string, readonly Protected[]>;
   readonly config: RopesConfig;
+  /** File-mode readers determine default scope independently of project membership. */
+  readonly defaultDescriptors?: readonly AdapterDescriptor[];
   /** In execution order. */
   readonly descriptors: readonly AdapterDescriptor[];
   /**
@@ -46,12 +49,6 @@ export interface Scope {
   readonly overrides: readonly Matcher[];
 }
 
-const extensionOf = (path: string): string => {
-  const name = path.slice(path.lastIndexOf("/") + 1);
-  const dot = name.lastIndexOf(".");
-  return dot <= 0 ? "" : name.slice(dot);
-};
-
 /**
  * The base settings, then every override whose globs match the path, in file
  * order. A later override replaces an earlier value for the same key, and the
@@ -77,72 +74,6 @@ const policyFor = (
   );
 };
 
-const stepsFor = (
-  path: string,
-  policy: readonly PolicyValue[],
-  descriptors: readonly AdapterDescriptor[]
-): PlanStep[] => {
-  const extension = extensionOf(path);
-  const keysSet = (to: boolean): Set<string> =>
-    new Set(
-      policy
-        .filter((setting) => setting.value === to)
-        .map((setting) => setting.key)
-    );
-  const off = keysSet(false);
-  const on = keysSet(true);
-  const selected = inRunOrder(descriptors).filter(
-    (descriptor) =>
-      (descriptor.extensions.includes("*") ||
-        descriptor.extensions.includes(extension) ||
-        descriptor.owns?.includes(path) === true) &&
-      (descriptor.pathPrefixes === undefined ||
-        descriptor.pathPrefixes.some((prefix) => path.startsWith(prefix))) &&
-      (descriptor.optIn === true
-        ? on.has(descriptor.enabledBy)
-        : !off.has(descriptor.enabledBy))
-  );
-  const formatted = selected.some(
-    (descriptor) => descriptor.formats === true || descriptor.setup === true
-  );
-  return selected
-    .filter((descriptor) => !formatted || descriptor.fallbackFormat !== true)
-    .map(toStep);
-};
-
-/**
- * The steps of one path. A file Ropes writes whole, such as a preset, is
- * part of the setup, and only `doctor --fix` writes the setup. So a step of
- * another adapter may read such a file and never write it. A root config is
- * a person's file, and stays theirs to fix.
- */
-const guarded = (
-  path: string,
-  steps: readonly PlanStep[],
-  descriptors: readonly AdapterDescriptor[]
-): PlanStep[] => {
-  const whole = descriptors.some(
-    (descriptor) =>
-      descriptor.setup === true &&
-      descriptor.owns?.includes(path) === true &&
-      descriptor.layers?.[path] !== "root" &&
-      steps.some((step) => step.adapter === descriptor.id)
-  );
-  if (!whole) {
-    return [...steps];
-  }
-  const formatters = new Set(
-    descriptors
-      .filter((descriptor) => descriptor.formats === true)
-      .map((descriptor) => descriptor.id)
-  );
-  return steps
-    .filter((step) => step.setup === true || !formatters.has(step.adapter))
-    .map((step) =>
-      step.setup !== true && step.writes ? { ...step, writes: false } : step
-    );
-};
-
 /**
  * Whether a check that policy leaves on reads this file. An adapter that
  * accepts every path, such as the editor's text check, names no kind, so it
@@ -158,7 +89,7 @@ const isRead = (
   stepsFor(
     path,
     policy,
-    input.descriptors.filter(
+    (input.defaultDescriptors ?? input.descriptors).filter(
       (descriptor) =>
         (!descriptor.extensions.includes("*") ||
           descriptor.contributesDefaultScope === true) &&
@@ -194,6 +125,10 @@ const isNonSourceOwned = (
     )
   ).length > 0;
 
+const projectIncludes = (path: string, input: PathPlanInput): boolean =>
+  input.config.include.source.kind === "default" &&
+  input.descriptors.some(({ project }) => project?.inputs.has(path) === true);
+
 export const planPath = (
   path: string,
   input: PathPlanInput,
@@ -224,7 +159,13 @@ export const planPath = (
     scope.included(path) ||
     (input.config.include.source.kind === "default" &&
       isRead(path, policy, input));
-  if (delegated.length === 0 && protectedBy.length === 0 && !included) {
+  const projectIncluded = projectIncludes(path, input);
+  if (
+    delegated.length === 0 &&
+    protectedBy.length === 0 &&
+    !included &&
+    !projectIncluded
+  ) {
     return {
       package: inPackage,
       path,
@@ -241,7 +182,7 @@ export const planPath = (
       policy,
       input.descriptors.filter(
         (descriptor) =>
-          included &&
+          (included || (projectIncluded && descriptor.project !== undefined)) &&
           (!nonSourceOwned || descriptor.setup === true) &&
           !delegatedAdapter(descriptor, delegated) &&
           !(protectedBy.length > 0 && descriptor.setup === true) &&

@@ -32,6 +32,11 @@ export interface AdapterDescriptor {
   /** Check text conventions only when this path has no selected formatter. */
   readonly fallbackFormat?: true;
   readonly unit: Unit;
+  /** The exact local inputs listed by an explicitly selected project. */
+  readonly project?: {
+    readonly file: string;
+    readonly inputs: ReadonlySet<string>;
+  };
   /**
    * How the adapter responds to a partial `--changes` selection.
    * `"file"` (default) checks only changed paths. `"program"` expands visibly

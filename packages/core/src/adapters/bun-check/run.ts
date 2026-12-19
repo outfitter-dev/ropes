@@ -5,6 +5,7 @@ import type { Finding } from "../../contracts/finding.ts";
 import type { FileOutcome, StepInput } from "../adapter.ts";
 import { allIncomplete, inChunks } from "../batch.ts";
 import { exec } from "../exec.ts";
+import type { Exit } from "../exec.ts";
 import { parseOutput, summaryOf } from "./output.ts";
 import type { Diagnostics } from "./output.ts";
 
@@ -39,12 +40,7 @@ type Read =
  * error and 1 with at least one, and says how many it found. A run whose
  * exit code, count and printed errors do not agree is not used.
  */
-const read = async (
-  binary: string,
-  root: string,
-  paths: readonly string[]
-): Promise<Read> => {
-  const ran = await run(binary, root, paths);
+export const readOutput = (ran: Exit, planned?: ReadonlySet<string>): Read => {
   const parsed = parseOutput(ran.stdout, SOURCE);
   if (!parsed.ok) {
     return { ok: false, reason: `${NAME} ran, but ${parsed.message}` };
@@ -65,8 +61,12 @@ const read = async (
   if (first !== undefined) {
     return { ok: false, reason: `${NAME} could not check: ${first}` };
   }
-  // An error in a file that is no source file is one in the compiler config.
-  const config = parsed.located.find((error) => error.path.endsWith(".json"));
+  // An error in an unplanned JSON file is one in the compiler config.
+  const config = parsed.located.find(
+    (error) =>
+      error.path.endsWith(".json") &&
+      planned?.has(error.path.replaceAll(path.sep, "/")) !== true
+  );
   return config === undefined
     ? { ...parsed, ok: true, stopped: summary.stopped }
     : {
@@ -79,7 +79,7 @@ const read = async (
  * A stopped run reports only what the parser found. Such a finding takes the
  * shared rule for a file no tool could read, and keeps the compiler's code.
  */
-const unparsed = (finding: Finding): Finding => ({
+export const unparsed = (finding: Finding): Finding => ({
   ...finding,
   nativeRule: finding.rule,
   rule: UNPARSED_RULE,
@@ -98,7 +98,7 @@ const checkPresent = async (
   paths: readonly string[],
   rounds = ROUNDS
 ): Promise<FileOutcome[]> => {
-  const result = await read(binary, root, paths);
+  const result = readOutput(await run(binary, root, paths));
   if (!result.ok) {
     return allIncomplete({ package: ".", paths, root }, result.reason);
   }

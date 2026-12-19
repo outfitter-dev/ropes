@@ -96,6 +96,33 @@ preset = true
 
 `rope explain <file>` then shows the steps, and [adapters](adapters.md) says how each runs. A config that states no `include` covers every kind of file these tools read, so the formatter also formats JSON, YAML, Markdown and TOML. A config that states `include` has to name the files, such as `**/*.ts`. See [selecting files](selection.md).
 
+## Check one complete project
+
+By default, `typescript.enabled = true` checks the TypeScript files selected by Ropes. If a selected file imports another file outside that selection, a diagnostic in the import can be missed. For a repository with one root project, opt in to the compiler's own input list in `ropes.toml`.
+
+```toml
+[typescript]
+enabled = true
+projects = ["tsconfig.json"]
+required_inputs = ["dist/types/index.d.ts"]
+```
+
+`required_inputs` is optional. List each exact repository-relative path that the build must supply, using forward slashes. A compiler glob can quietly match fewer files in an unbuilt checkout. Requiring a path makes an absent file or a file outside the program an incomplete check. The list establishes membership only. The build still owns generating the files and verifying their freshness.
+
+Run these commands from a prepared checkout, without paths or `--changes`.
+
+```sh
+rope explain --json
+rope check
+rope compare --require-adapter bun-check --json
+```
+
+Look for the `bun-check` batch with `project` set to `tsconfig.json` in the explanation. Its `paths` list includes imported TypeScript, local declarations and JSON data, even when Git ignores an input. Installed dependencies and compiler libraries stay outside the local count. A local TypeScript file outside this program has no project step. Other adapters keep their own selection.
+
+Bun lists the inputs during planning. It checks the project in one invocation with the root compiler options and `--noCheck false` so a transpilation-only setting cannot disable the check. The check revalidates its own input list. `fix` runs the same read-only check. A missing prerequisite, an unreadable or empty program, a change in membership or a policy that removes an input exits 2. If you set `include`, it must cover every input, including JSON and generated files.
+
+This mode supports one root `tsconfig.json`. Additional compiler projects, project references, composite builds and partial selections require separate checks. Keep their native gates. Use the ordinary explanation to list inputs. A static trace and an immutable cleanup scan cannot establish a compiler project from a static file list.
+
 ## Migrating from `tsc` and framework codegen
 
 Use `rope compare` before retiring `tsc`. Ropes runs `tsc --noEmit --incremental false --pretty false` read-only beside `bun check`, compares diagnostics per selected file and calls out project `references` (`tsc -b`) and sibling test configs such as `tsconfig.tests.json`. With one root project, [require independent project coverage](compare.md#compare-typescript-project-inputs) to catch imports and generated declarations missing from the selection. Check compiler versions, options and any additional projects separately before changing the existing gate.

@@ -87,6 +87,11 @@ export interface RopesConfig {
   readonly settings: readonly PolicyValue[];
   /** Declarative retired-vocabulary rules checked across all planned text files. */
   readonly terminology?: TerminologySettings;
+  /** Explicit compiler projects and the local inputs their setup must supply. */
+  readonly typescript?: {
+    readonly projects: readonly string[];
+    readonly requiredInputs: readonly string[];
+  };
   /**
    * What the file states for each tool. An adapter copies its table into the
    * config Ropes generates for that tool.

@@ -165,13 +165,14 @@ An adapter takes a root and the files of a batch and returns data. It does not r
 
 ## The type check
 
-`adapters/bun-check/` type checks TypeScript with [`bun check`](https://bun.com/docs/runtime/check). It runs once for the files of a batch, from the repository root. The compiler takes each file's options from the nearest `tsconfig.json` above it, and reads what the files import. It never writes, so `fix` only checks. There is no `tsc` step.
+`adapters/bun-check/` type checks TypeScript with [`bun check`](https://bun.com/docs/runtime/check). By default, the compiler takes each file's options from the nearest `tsconfig.json` above it and reads what the files import. It never writes, so `fix` only checks. Only `compare` needs `tsc` for independent evidence.
 
 - It is off until the Ropes config sets `typescript.enabled = true`. A stated `include` has to name the files.
 - The tool is Bun itself, so the `bun` pin in `mise.toml` is the pin. Without one the adapter accepts the 1.x releases from 1.4.4, the version its output mapping was checked against. It runs `bun check --no-script`, so a `check` script in `package.json` is never run in its place.
 - A finding keeps the compiler's own code, such as `TS2322`, with the lines that continue the message.
-- An error in a file the run was not given, one that a given file imports, is not reported. It belongs to the run that is given that file. `rope check` on the workspace is given every file.
-- When a file does not parse, the compiler checks no types at all. That file has its finding, and the adapter checks the others again without it. A file that is still unchecked, because something it imports does not parse, is incomplete.
+- In file mode, the adapter reports errors only for the files in its batch. An imported file needs its own selected step.
+- In [project mode](typescript-standard.md#check-one-complete-project), the adapter lists the whole program, then runs one workspace batch with `-p` and `--listFiles`. The batch is incomplete if a diagnostic falls outside the plan or the input list changes.
+- When a file does not parse, the compiler checks no types at all. A complete project stays incomplete. In file mode, that file has its finding and the adapter checks the others again without it. A file that is still unchecked, because something it imports does not parse, is incomplete.
 - On GitHub Actions the compiler prints each error a second time, as a workflow command that annotates the pull request. The adapter passes those lines over, and does not use a run that has a different number of them than of errors.
 - The run is used only when its exit code, the number of errors it says it found and the errors it printed agree. An error with no place, or one in a `tsconfig.json`, makes every file of the run incomplete, with the compiler's message.
 

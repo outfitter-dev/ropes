@@ -15,6 +15,8 @@ The engine may further narrow coverage with a rule's own file globs. The listed 
 
 The [private-import fixture](../packages/cli/tests/trace-fixture.ts) defines one convention with its rationale and passing and failing examples. Its [acceptance test](../packages/cli/tests/trace.test.ts) checks inherited, overridden, and excluded paths, verifies that tracing starts no engine, and compares the actual engine argument array and findings with the trace. The rule asks callers to import through the public entry point, which keeps consumers on the supported export boundary.
 
+A [complete TypeScript project](typescript-standard.md#check-one-complete-project) needs a compiler input list. A static trace cannot start the compiler, so this request exits 2. Use `rope explain` without `--trace` to see the actual project batch.
+
 ## Look up a rule
 
 Run `rope explain --rule local/private-import` to start with a finding ID. An optional path narrows the answer, and `--trace` adds planned invocations. The command reads shipped and repository-owned rule definitions, shows their authored message and rationale when present, and groups each selected path under its package with its policy sources.

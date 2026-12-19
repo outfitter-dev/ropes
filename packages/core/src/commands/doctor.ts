@@ -49,7 +49,8 @@ const workspaceStatus = async (
   root: string,
   deps: CommandDeps,
   strict: boolean,
-  includeSettings: boolean
+  includeSettings: boolean,
+  projects: boolean
 ): Promise<
   | {
       readonly tools: DoctorReport["tools"];
@@ -57,7 +58,14 @@ const workspaceStatus = async (
     }
   | string
 > => {
-  const workspace = await prepare({ cwd: root, paths: [], strict }, deps);
+  const workspace = await prepare(
+    { cwd: root, paths: [], strict },
+    deps,
+    false,
+    undefined,
+    undefined,
+    { projects }
+  );
   if (!workspace.ok) {
     return workspace.error;
   }
@@ -178,11 +186,15 @@ const inspectDoctor = async (
   if (!ran.ok) {
     return { error: ran.error, ok: false };
   }
+  const ready =
+    ran.value.result.outcome === "clean" &&
+    !(request.dryRun === true && ran.value.changed.length > 0);
   const found = await workspaceStatus(
     root,
     deps,
     request.strict === true,
-    includeSettings
+    includeSettings,
+    ready
   );
   if (typeof found === "string") {
     return { error: found, ok: false };

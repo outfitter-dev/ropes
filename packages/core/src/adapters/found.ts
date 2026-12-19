@@ -1,4 +1,4 @@
-import type { Adapter } from "./adapter.ts";
+import type { Adapter, Covered } from "./adapter.ts";
 
 /**
  * Folders of rules an adapter found named in its engine's own project
@@ -14,3 +14,19 @@ export interface FoundRules {
 export type Settled =
   | { readonly ok: true; readonly adapter: Adapter }
   | { readonly ok: false; readonly message: string };
+
+/** Inputs of one configured project, before and after setup repair. */
+export interface ConfiguredProject {
+  /** Known even if the current setup is broken. */
+  readonly prerequisites: readonly string[];
+  /** Additional local paths to copy before validating the repaired project. */
+  readonly preview: (
+    root: string,
+    present: readonly string[]
+  ) => Promise<Covered>;
+  readonly resolve: (
+    root: string,
+    present: readonly string[],
+    checkout: string
+  ) => Promise<Settled>;
+}

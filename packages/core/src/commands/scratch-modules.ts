@@ -1,4 +1,11 @@
-import { mkdir, stat, symlink } from "node:fs/promises";
+import {
+  lstat,
+  mkdir,
+  readdir,
+  realpath,
+  stat,
+  symlink,
+} from "node:fs/promises";
 import path from "node:path";
 
 import type { PreviewInput } from "../adapters/adapter.ts";
@@ -21,18 +28,72 @@ const isDir = async (dir: string): Promise<boolean> => {
   }
 };
 
-/**
- * Installed dependencies are not copied, but an engine's config may import
- * from them. The copy gets a link to the root's own folder instead.
- */
-export const linkModules = async (root: string, copy: string) => {
-  try {
-    if (await isDir(path.join(root, MODULES))) {
-      await symlink(path.join(root, MODULES), path.join(copy, MODULES));
-    }
-  } catch {
-    // A copied file already has that name.
+// A link to an entire install would resolve workspace imports against the
+// original sources, sometimes loading one file from both trees. Route local
+// packages into the copy while keeping external packages in their install.
+const linkPackages = async (
+  root: string,
+  copy: string,
+  modules: string,
+  destination: string,
+  scoped = false
+): Promise<void> => {
+  // A tracked declaration can already occupy part of this directory. Keep
+  // the snapshot and fill gaps beside it, never following a copied link.
+  const existing = await lstat(destination).catch(() => null);
+  if (existing === null) {
+    await mkdir(destination);
+  } else if (!existing.isDirectory()) {
+    throw new Error("Project dependencies require a directory in the preview");
   }
+  const snapshot = await readdir(destination, { withFileTypes: true });
+  const copied = new Map(snapshot.map((entry) => [entry.name, entry]));
+  const entries = await readdir(modules, { withFileTypes: true });
+  await Promise.all(
+    entries.map(async (entry) => {
+      const source = path.join(modules, entry.name);
+      const link = path.join(destination, entry.name);
+      const previous = copied.get(entry.name);
+      if (
+        entry.isDirectory() &&
+        (previous?.isDirectory() === true ||
+          (!scoped && entry.name.startsWith("@") && previous === undefined))
+      ) {
+        await linkPackages(root, copy, source, link, true);
+        return;
+      }
+      if (previous !== undefined) {
+        return;
+      }
+      const resolved = entry.isSymbolicLink()
+        ? await realpath(source).catch(() => source)
+        : source;
+      const relative = path.relative(root, resolved);
+      const local =
+        relative !== ".." &&
+        !relative.startsWith(`..${path.sep}`) &&
+        !path.isAbsolute(relative) &&
+        !inModules(relative);
+      const target = local ? path.join(copy, relative) : source;
+      await symlink(target, link, (await isDir(target)) ? "junction" : "file");
+    })
+  );
+};
+
+const linkInstall = async (
+  root: string,
+  copy: string,
+  dir: string,
+  project: boolean
+) => {
+  const modules = path.join(root, dir, MODULES);
+  if (!(await isDir(modules))) {
+    return;
+  }
+  const target = path.join(copy, dir, MODULES);
+  await (project
+    ? linkPackages(root, copy, modules, target)
+    : symlink(modules, target));
 };
 
 /**
@@ -47,14 +108,15 @@ export const linkPackageModules = async (
   root: string,
   copy: string,
   dirs: ReadonlySet<string>,
-  inputs: readonly PreviewInput[]
+  inputs: readonly PreviewInput[],
+  project: boolean
 ) => {
   const copied = inputs.map((input) => partsOf(input.path));
   const holdsInput = (dir: string): boolean => {
     const held = [...partsOf(dir), MODULES];
     return copied.some((parts) => held.every((part, at) => parts[at] === part));
   };
-  const folders = new Set<string>();
+  const folders = new Set<string>(["."]);
   for (const held of dirs) {
     for (let dir = held; dir !== "." && dir !== ""; dir = path.dirname(dir)) {
       folders.add(dir);
@@ -64,12 +126,12 @@ export const linkPackageModules = async (
     [...folders]
       .filter((dir) => !inModules(dir) && !holdsInput(dir))
       .map(async (dir) => {
-        const modules = path.join(root, dir, MODULES);
         try {
-          if (await isDir(modules)) {
-            await symlink(modules, path.join(copy, dir, MODULES));
+          await linkInstall(root, copy, dir, project);
+        } catch (error) {
+          if (project) {
+            throw error;
           }
-        } catch {
           // Copied files are already there under that name.
         }
       })

@@ -1,8 +1,9 @@
 import path from "node:path";
 
 import type { AdapterDescriptor } from "../adapters/adapter.ts";
-import type { Selection } from "../contracts/plan.ts";
+import type { Plan, Selection } from "../contracts/plan.ts";
 import type { RepoRoot } from "../contracts/root.ts";
+import type { PathPlanInput } from "../policy/plan-path.ts";
 import { affectedProgramAdapters, selectChanges } from "./changes.ts";
 import type { Operation, ReadRequest } from "./command.ts";
 import { filesUnder } from "./files.ts";
@@ -126,4 +127,50 @@ export const gatherSelection = async (
       selection,
     },
   };
+};
+
+export const reconcileExpandedSelection = async (
+  initialPlan: Plan,
+  selection: Selection,
+  diffFocus: PathPlanInput["diffFocus"],
+  changed: ReadonlySet<string>,
+  replan: (
+    paths: readonly string[],
+    focus: PathPlanInput["diffFocus"],
+    nextSelection: Selection
+  ) => Promise<Plan>
+): Promise<Plan> => {
+  if (selection.kind !== "changes" || diffFocus === undefined) {
+    return initialPlan;
+  }
+  const settledExpanded = [
+    ...new Set(
+      initialPlan.batches
+        .map((batch) => batch.adapter)
+        .filter((id) => diffFocus.expandedAdapters.has(id))
+    ),
+  ].toSorted();
+  const prevExpanded = selection.expandedAdapters ?? [];
+  const same =
+    settledExpanded.length === prevExpanded.length &&
+    settledExpanded.every((id, idx) => id === prevExpanded[idx]);
+  if (same) {
+    return initialPlan;
+  }
+  const nextSelection: Selection = {
+    ...selection,
+    ...(settledExpanded.length === 0
+      ? { expandedAdapters: undefined }
+      : { expandedAdapters: settledExpanded }),
+  };
+  const prunedPaths = initialPlan.paths
+    .filter(
+      (entry) => diffFocus.changed.has(entry.path) || entry.steps.length > 0
+    )
+    .map((entry) => entry.path);
+  const nextFocus: PathPlanInput["diffFocus"] =
+    settledExpanded.length === 0
+      ? undefined
+      : { changed, expandedAdapters: new Set(settledExpanded) };
+  return await replan(prunedPaths, nextFocus, nextSelection);
 };

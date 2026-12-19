@@ -8,6 +8,7 @@ import { compileGlobs } from "../../policy/glob.ts";
 import { runPlan } from "../../runner/run.ts";
 import { prepare } from "../prepare.ts";
 import type { CommandDeps } from "../prepare.ts";
+import { unlistedProject } from "../project-inputs.ts";
 import { generatedAt } from "./git.ts";
 import type { Entry } from "./git.ts";
 import { materialize } from "./materialize.ts";
@@ -99,6 +100,11 @@ export const scanCleanup = async (
     throw new Error(prepared.error);
   }
   const { adapters } = prepared.value;
+  if (unlistedProject(prepared.value.config, adapters)) {
+    throw new Error(
+      "An immutable cleanup scan cannot establish compiler project inputs. Check the project in a prepared checkout."
+    );
+  }
   const plan = {
     ...prepared.value.plan,
     ...(prepared.value.plan.evaluation === undefined
