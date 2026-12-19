@@ -7,7 +7,7 @@ import {
 import type { Source } from "./bindings.ts";
 import { bindingOf, stableValue } from "./bindings.ts";
 import { moduleReference, selectedMember } from "./module-reference.ts";
-import type { AstNode, ImportExpressionNode } from "./types.ts";
+import type { AstNode, Binding, ImportExpressionNode } from "./types.ts";
 
 type Family = "fs" | "path";
 const moduleFamily = (name: string): Family | undefined => {
@@ -71,7 +71,8 @@ const namespace = (
 
 const receiver = (
   source: Source,
-  input: AstNode | undefined
+  input: AstNode | undefined,
+  seen = new Set<Binding>()
 ): Family | undefined => {
   const node = stableValue(source, input);
   if (
@@ -79,8 +80,20 @@ const receiver = (
     node.computed !== true &&
     isIdentifier(node.property)
   ) {
-    const family = namespace(source, stableValue(source, node.object));
+    const family = receiver(source, node.object, seen);
     return variant(family, node.property.name) ? family : undefined;
+  }
+  if (isIdentifier(node)) {
+    const binding = bindingOf(source, node);
+    const def = binding?.defs[0];
+    if (binding && def?.type === "Variable" && !seen.has(binding)) {
+      const name = selectedMember(def.node.id, node.name);
+      if (name !== undefined) {
+        seen.add(binding);
+        const family = receiver(source, def.node.init ?? undefined, seen);
+        return name === "default" || variant(family, name) ? family : undefined;
+      }
+    }
   }
   return namespace(source, node);
 };

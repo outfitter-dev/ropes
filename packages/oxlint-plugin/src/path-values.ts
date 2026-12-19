@@ -21,6 +21,17 @@ import type {
 } from "./types.ts";
 
 type Read = (input: AstNode | null | undefined) => Origins;
+type ConditionalNode = AstNode & {
+  readonly alternate: AstNode;
+  readonly consequent: AstNode;
+};
+
+const isConditional = (
+  node: AstNode | null | undefined
+): node is ConditionalNode =>
+  node?.type === "ConditionalExpression" &&
+  "consequent" in node &&
+  "alternate" in node;
 
 const literalKinds = (value: string): Origins => {
   if (value === "..") {
@@ -124,6 +135,7 @@ export const pathValues = (
   lookup: (binding: Binding) => Origins | undefined
 ) => {
   const values = new WeakMap<AstNode, Origins>();
+  const consequents = new WeakMap<AstNode, Origins>();
   const read: Read = (input) => {
     const node = unwrapExpr(input);
     if (!node) {
@@ -157,13 +169,15 @@ export const pathValues = (
       values.set(node, callKinds(node, read, api));
       return api;
     },
-    conditional(
-      node: AstNode & {
-        readonly consequent: AstNode;
-        readonly alternate: AstNode;
+    conditional(node: ConditionalNode) {
+      const consequent = consequents.get(node) ?? read(node.consequent);
+      consequents.delete(node);
+      values.set(node, union(consequent, read(node.alternate)));
+    },
+    conditionalConsequent(node: AstNode | null | undefined) {
+      if (isConditional(node)) {
+        consequents.set(node, read(node.consequent));
       }
-    ) {
-      values.set(node, union(read(node.consequent), read(node.alternate)));
     },
     member: (node: MemberExpressionNode) => {
       values.set(

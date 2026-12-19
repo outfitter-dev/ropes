@@ -90,6 +90,8 @@ withOxlint(
           'let x=relative(root,file); if(ready) x=label; x.startsWith("../");',
         "switch.ts":
           'let x=label;switch(k){case "file": const y=relative(a,b);x=y;}isAbsolute(x);',
+        "ternary-consequent.ts":
+          'let x=relative(a,b); const y=pick?x:(x=label); y==="..";',
         "ternary.ts":
           'let x=label; ready?x=resolve(file):x=label; x.startsWith(root+"/");',
       },
@@ -110,6 +112,8 @@ withOxlint(
           "let name=relative(a,b); function run({name}){return isAbsolute(name);}",
         "sibling.ts":
           'let x=label;if(pick)x=relative(a,b);else x.startsWith("../");',
+        "ternary-alternate.ts":
+          'let x=label; const y=pick?x:((x=relative(a,b)),label); y==="..";',
       }
     );
   }
@@ -153,6 +157,10 @@ withOxlint(
           'const ns=require("node:path");const {relative:diff}=ns;diff(a,b).startsWith("../");',
         "default.ts":
           'import path from "node:path";const {relative}=path;relative(a,b).startsWith("../");',
+        "destructured-fs.ts":
+          'import fs from "node:fs";const {promises}=fs;(await promises.realpath(file)).startsWith(root+"/");',
+        "destructured-path.cjs":
+          'const p=require("node:path");const {posix}=p;const {relative:diff,sep:s}=posix;diff(a,b).startsWith(".."+s);',
         "dynamic.ts":
           'const path=await import("node:path");path.relative(root,file).startsWith("../");',
         "filesystem.ts":
@@ -172,6 +180,8 @@ withOxlint(
           'import p from "path";function f(p){const {relative}=p; relative(a,b)==="..";}',
         "unawaited.ts": 'const p=import("node:path");p.relative(a,b)==="..";',
         "unknown.ts": 'const p=await import(specifier);p.relative(a,b)==="..";',
+        "variant-cycle.ts":
+          'const {posix:p}=q, {posix:q}=p;p.relative(a,b).startsWith("../");',
       }
     );
   }

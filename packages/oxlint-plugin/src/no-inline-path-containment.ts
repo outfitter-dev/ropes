@@ -151,6 +151,10 @@ export const noInlinePathContainmentRule: Rule = {
           context.report({ messageId, node });
         }
       },
+      "ConditionalExpression > .alternate"(node: AstNode) {
+        values.conditionalConsequent(node.parent);
+        branches["ConditionalExpression > .alternate"](node);
+      },
       "ConditionalExpression:exit"(
         node: Parameters<typeof values.conditional>[0]
       ) {

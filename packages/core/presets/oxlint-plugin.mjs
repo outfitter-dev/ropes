@@ -618,11 +618,23 @@ const namespace = (source, node) => {
   const family = moduleFamily(ref.module);
   return ref.member === undefined || ref.member === "default" || variant(family, ref.member) ? family : undefined;
 };
-const receiver = (source, input) => {
+const receiver = (source, input, seen = new Set) => {
   const node = stableValue(source, input);
   if (isMemberExpression(node) && node.computed !== true && isIdentifier(node.property)) {
-    const family = namespace(source, stableValue(source, node.object));
+    const family = receiver(source, node.object, seen);
     return variant(family, node.property.name) ? family : undefined;
+  }
+  if (isIdentifier(node)) {
+    const binding = bindingOf(source, node);
+    const def = binding?.defs[0];
+    if (binding && def?.type === "Variable" && !seen.has(binding)) {
+      const name = selectedMember(def.node.id, node.name);
+      if (name !== undefined) {
+        seen.add(binding);
+        const family = receiver(source, def.node.init ?? undefined, seen);
+        return name === "default" || variant(family, name) ? family : undefined;
+      }
+    }
   }
   return namespace(source, node);
 };
@@ -657,6 +669,7 @@ const pathApi = (source, input) => {
 };
 
 // packages/oxlint-plugin/src/path-values.ts
+const isConditional = (node) => node?.type === "ConditionalExpression" && ("consequent" in node) && ("alternate" in node);
 const literalKinds = (value) => {
   if (value === "..") {
     return ["parent"];
@@ -724,6 +737,7 @@ const callKinds = (node, read, api) => {
 };
 const pathValues = (source, lookup) => {
   const values = new WeakMap;
+  const consequents = new WeakMap;
   const read = (input) => {
     const node = unwrapExpr(input);
     if (!node) {
@@ -758,7 +772,14 @@ const pathValues = (source, lookup) => {
       return api;
     },
     conditional(node) {
-      values.set(node, union(read(node.consequent), read(node.alternate)));
+      const consequent = consequents.get(node) ?? read(node.consequent);
+      consequents.delete(node);
+      values.set(node, union(consequent, read(node.alternate)));
+    },
+    conditionalConsequent(node) {
+      if (isConditional(node)) {
+        consequents.set(node, read(node.consequent));
+      }
     },
     member: (node) => {
       values.set(node, pathApi(source, node) === "sep" ? ["separator"] : splitFirst(node, read));
@@ -864,6 +885,10 @@ const noInlinePathContainmentRule = {
         if (messageId !== undefined) {
           context.report({ messageId, node });
         }
+      },
+      "ConditionalExpression > .alternate"(node) {
+        values.conditionalConsequent(node.parent);
+        branches["ConditionalExpression > .alternate"](node);
       },
       "ConditionalExpression:exit"(node) {
         values.conditional(node);
