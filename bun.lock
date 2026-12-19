@@ -27,7 +27,7 @@
     },
     "packages/cli": {
       "name": "@ropes/cli",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "bin": {
         "rope": "./src/cli.ts",
       },
@@ -38,7 +38,7 @@
     },
     "packages/core": {
       "name": "@ropes/core",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "dependencies": {
         "@taplo/cli": "0.7.0",
         "@types/semver": "7.8.0",
@@ -52,7 +52,7 @@
     },
     "packages/rigging": {
       "name": "@ropes/rigging",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "bin": {
         "rigging": "src/cli.ts",
       },
@@ -66,10 +66,10 @@
       },
     },
   },
+  "trustedDependencies": [],
   "patchedDependencies": {
     "@skillset/cli@0.31.0": "patches/@skillset%2Fcli@0.31.0.patch",
   },
-  "trustedDependencies": [],
   "packages": {
     "@andrewbranch/untar.js": ["@andrewbranch/untar.js@1.0.4", "", {}, "sha512-pVXSwPsLuw8IGLo2Di0EaOfsk+ntVvpkk942J/sHYIkwvtKUakEcPh7HBgZ6tuimgzKSEHgCvO4XgQ05DEbwDw=="],
 
