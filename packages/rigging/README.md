@@ -25,6 +25,14 @@ TypeScript consumers need Bun's types (`@types/bun`) and a module resolution mod
 
 Findings include the rule, file, line, column, and next action. Exit codes are 0 for no findings in the inspected scope, 1 for findings, and 2 for incomplete inspection. The JSON report records which rules and source files were inspected, skipped directories and links, limitations, and errors. An empty inspection explicitly reports zero inspected files.
 
+The Markdown audit brief preserves each reported source-text read location and reports only bounded structural read and matcher categories, never source expressions or assertion text. A consumer is evidence only when a supported matcher directly contains the read in the same function; later supported matchers in the same test and function are labeled inferred, and helper, nested-callback or module-level links are reported as unknown. The JSON audit brief remains schema version 1 with its existing counts and fields.
+
+Pass reviewed and current `SourceFile` values to `reviewSourceTextAcknowledgment` to review one `source-text-test` path acknowledgment. Missing or malformed inputs and path changes produce an unknown result. Call `renderSourceTextAcknowledgmentReviewMarkdown` to include the caller's rationale in a structural report. Neither operation looks up a baseline or changes enforcement.
+
+The comparison counts each direct property matcher rooted in `expect(...)`, including duplicates. A nested predicate such as `includes` belongs to its enclosing assertion. Standalone predicates and helpers such as `expect.extend` and `expect.assertions` do not count. The report gives locations and bounded matcher categories, using `other-expect` for custom matchers. Assertion text, custom names and fingerprints stay private.
+
+Changes to syntax structure, literals, regular expressions, template text and JSX text can produce a removal and an addition. Formatting trivia, comments, JSDoc and equivalent string quote styles leave the comparison unchanged.
+
 Rigging reads source files as data. Rule examples are checked for presence. The repository's own test command runs them. Every inspection lists its supported formats so results can be interpreted against the actual coverage.
 
 ## Supported checks

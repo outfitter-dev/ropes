@@ -61,11 +61,14 @@ export const checkProject = async (
       diagnostics.push(line);
     }
   }
-  const result = readOutput({ ...ran, stdout: diagnostics.join("\n") });
+  const planned = new Set(input.paths);
+  const result = readOutput(
+    { ...ran, stdout: diagnostics.join("\n") },
+    planned
+  );
   if (!result.ok) {
     return allIncomplete(input, result.reason);
   }
-  const planned = new Set(input.paths);
   const listed = await localInputs(
     root,
     files,

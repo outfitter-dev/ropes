@@ -14,7 +14,7 @@ import type {
   Operation,
   ReadRequest,
 } from "./command.ts";
-import { baselineUpkeep, refreshAfterBaseline } from "./doctor-baseline.ts";
+import { doctorBaseline } from "./doctor-baseline.ts";
 import { writePlan } from "./fix.ts";
 import type { FixRun } from "./fix.ts";
 import { idleOf } from "./idle.ts";
@@ -49,7 +49,8 @@ const workspaceStatus = async (
   root: string,
   deps: CommandDeps,
   strict: boolean,
-  includeSettings: boolean
+  includeSettings: boolean,
+  projects: boolean
 ): Promise<
   | {
       readonly tools: DoctorReport["tools"];
@@ -57,7 +58,14 @@ const workspaceStatus = async (
     }
   | string
 > => {
-  const workspace = await prepare({ cwd: root, paths: [], strict }, deps);
+  const workspace = await prepare(
+    { cwd: root, paths: [], strict },
+    deps,
+    false,
+    undefined,
+    undefined,
+    { projects }
+  );
   if (!workspace.ok) {
     return workspace.error;
   }
@@ -156,34 +164,20 @@ const inspectDoctor = async (
   const old = fixing
     ? await oldConfigs(setup.adapters, setup.plan, root, setup.config)
     : null;
-  const upkeep = (previewRoot?: string) =>
-    baselineUpkeep(
-      root,
-      {
-        dryRun: request.dryRun === true,
-        fix: fixing,
-        ...(previewRoot === undefined ? {} : { previewRoot }),
-        strict: request.strict === true,
-      },
-      deps
-    );
-  let preview: { baseline: DoctorReport["baseline"] } | undefined;
+  const record = doctorBaseline(
+    setup,
+    {
+      dryRun: request.dryRun === true,
+      fix: fixing,
+      strict: request.strict === true,
+    },
+    deps
+  );
   const ran: FixRun = fixing
     ? await writePlan(setup, {
         ...(setup.plan.baseline === undefined
           ? {}
-          : {
-              afterPreview: {
-                inspect: async (copy: string) => {
-                  preview = { baseline: await upkeep(copy) };
-                },
-                prepare: () =>
-                  prepare(
-                    { cwd: root, paths: [], strict: request.strict === true },
-                    deps
-                  ),
-              },
-            }),
+          : { afterSetup: record.afterSetup }),
         also: old?.files ?? [],
         dryRun: request.dryRun === true,
         mode: "doctor",
@@ -192,28 +186,21 @@ const inspectDoctor = async (
   if (!ran.ok) {
     return { error: ran.error, ok: false };
   }
+  const ready =
+    ran.value.result.outcome === "clean" &&
+    !(request.dryRun === true && ran.value.changed.length > 0);
   const found = await workspaceStatus(
     root,
     deps,
     request.strict === true,
-    includeSettings
+    includeSettings,
+    ready
   );
   if (typeof found === "string") {
     return { error: found, ok: false };
   }
-  const baseline = preview === undefined ? await upkeep() : preview.baseline;
-  // If baseline upkeep lowered ceilings in `.ropes/baseline.json`, re-project
-  // managed tool configs in the same run so overrides reflect the new limits.
-  const synced = await refreshAfterBaseline(
-    setup,
-    ran.value,
-    old?.files ?? [],
-    baseline
-  );
-  if (!synced.ok) {
-    return { error: synced.error, ok: false };
-  }
-  const finalRan = synced.value;
+  const baseline = await record.result();
+  const finalRan = ran.value;
   const moved = baseline !== undefined && baseline.diff !== "";
   // A repository that states rules are off has made its choice.
   const report: DoctorReport = {

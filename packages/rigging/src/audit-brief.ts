@@ -1,3 +1,4 @@
+import type { AuditBriefReview } from "./audit-source-text.ts";
 import type { Finding } from "./types.ts";
 
 export interface AuditBriefItem {
@@ -22,6 +23,37 @@ const promptFor = (rule: string): string => {
     return "Review the recurring suppression cluster to decide whether the rule, its scope, or the underlying API should change, or record a reviewed [[rigging.acknowledgments]] entry.";
   }
   return "Inspect the flagged check-placement finding and record any replacement evidence before modifying existing guards.";
+};
+
+const inlineCode = (value: string): string => {
+  const runs = value.match(/`+/gu) ?? [];
+  if (runs.length === 0) {
+    return `\`${value}\``;
+  }
+  const width = Math.max(...runs.map((run) => run.length)) + 1;
+  const fence = "`".repeat(width);
+  return `${fence} ${value} ${fence}`;
+};
+
+const unknownReason = (
+  unknown: NonNullable<AuditBriefReview["sourceTextTests"][number]["unknown"]>
+): string => {
+  if (unknown === "source-unavailable") {
+    return "source file unavailable";
+  }
+  if (unknown === "read-call-unmatched") {
+    return "reported read call unmatched";
+  }
+  if (unknown === "read-kind-unknown") {
+    return "read form outside the bounded model";
+  }
+  if (unknown === "read-outside-test") {
+    return "read outside a recognized test callback";
+  }
+  if (unknown === "no-supported-consumer") {
+    return "no supported consumer found in the read's test and function scope";
+  }
+  return "no direct consumer evidence; listed consumers are inferred only";
 };
 
 /**
@@ -57,7 +89,10 @@ export const buildAuditBrief = (
 };
 
 /** Renders a PR-ready Markdown summary for Tier 3 review and Forge surfacing. */
-export const renderAuditBriefMarkdown = (brief: AuditBrief): string => {
+export const renderAuditBriefMarkdown = (
+  brief: AuditBrief,
+  review?: AuditBriefReview
+): string => {
   if (brief.items.length === 0) {
     return "## Rigging Audit Brief\n\nNo check-placement or recurring-suppression items require review.\n";
   }
@@ -75,6 +110,34 @@ export const renderAuditBriefMarkdown = (brief: AuditBrief): string => {
       item.paths.length > 5 ? ` (+${item.paths.length - 5} more)` : "";
     lines.push(
       `| \`${item.rule}\` | ${item.count} | ${sample.join(", ")}${overflow} | ${item.prompt} |`
+    );
+  }
+  if (review !== undefined && review.sourceTextTests.length > 0) {
+    lines.push("", "### Source-text read review", "");
+    for (const item of review.sourceTextTests) {
+      const read = `${item.read.path}:${item.read.line}:${item.read.column}`;
+      lines.push(
+        `- Read evidence ${inlineCode(read)}; form: ${item.read.kind}`
+      );
+      for (const consumer of item.consumers) {
+        const location = `${consumer.location.path}:${consumer.location.line}:${consumer.location.column}`;
+        const label =
+          consumer.kind === "evidence"
+            ? "Consumer evidence"
+            : "Inferred consumer (same test callback; data flow not proven)";
+        lines.push(
+          `  - ${label} ${inlineCode(location)}; matcher: ${consumer.matcher}`
+        );
+      }
+      if (item.unknown !== null) {
+        lines.push(
+          `  - Consumer link unknown: ${unknownReason(item.unknown)}.`
+        );
+      }
+    }
+    lines.push(
+      "",
+      "Consumer evidence means a bounded matcher directly contains the reported read in the same function scope. Other matchers are inferred only when they follow the read in that same test and function; helper, nested-callback and module-level data flow remains unknown."
     );
   }
   lines.push("");

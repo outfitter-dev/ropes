@@ -6,6 +6,8 @@ A preset is a shared config that Ropes ships and keeps in a repository under `.r
 
 The first preset is `markdown`. See [markdown-standard.md](markdown-standard.md) for what it sets.
 
+For the Oxlint preset, see [how to limit growth in large files](max-lines.md) with the native `max-lines` rule.
+
 ## Set a repository up
 
 ```sh

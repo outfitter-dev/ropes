@@ -118,6 +118,29 @@ projectTest(
 );
 
 projectTest(
+  "a diagnostic in a planned JSON input stays attached instead of failing as a config error",
+  async ({ root }) => {
+    const prepared = await prepare(
+      { cwd: root, paths: [] },
+      deps,
+      false,
+      undefined,
+      toolIgnores
+    );
+    if (!prepared.ok) {
+      throw new Error(prepared.error);
+    }
+    await write(root, "data.json", "{ bad json\n");
+    const { plan, adapters } = prepared.value;
+    const result = await runPlan(plan, adapters, { mode: "check" });
+    expect(result.outcome).toBe("incomplete");
+    const jsonStep = result.steps.find((step) => step.path === "data.json");
+    expect(jsonStep?.reason).not.toContain("compiler config");
+    expect(jsonStep?.findings.length).toBeGreaterThan(0);
+  }
+);
+
+projectTest(
   "an inherited noCheck cannot turn a deliberate type error into a project pass",
   async ({ root }) => {
     await write(

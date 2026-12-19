@@ -1,3 +1,4 @@
+import { lstat } from "node:fs/promises";
 import path from "node:path";
 
 /** Runner configs that are scripts. Reading one means running it. */
@@ -35,12 +36,37 @@ export const isScript = (name: string): boolean => /\.[cm]js$/u.test(name);
  */
 export type ScriptReader = (root: string, name: string) => Promise<unknown>;
 
+export const fileExists = (file: string): Promise<boolean> =>
+  Bun.file(file).exists();
+
+// A script entry must reach authorization even if it is a directory or a
+// dangling link. Otherwise a failed comparison can look like no config at all.
+const configExists = async (file: string): Promise<boolean> => {
+  if (!isScript(file)) {
+    return await fileExists(file);
+  }
+  try {
+    await lstat(file);
+    return true;
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      (error.code === "ENOENT" || error.code === "ENOTDIR")
+    ) {
+      return false;
+    }
+    throw error;
+  }
+};
+
 export const present = async (
   root: string,
-  names: readonly string[]
+  names: readonly string[],
+  exists = configExists
 ): Promise<string[]> => {
   const found = await Promise.all(
-    names.map((name) => Bun.file(path.join(root, name)).exists())
+    names.map((name) => exists(path.join(root, name)))
   );
   return names.filter((_, index) => found[index] === true);
 };

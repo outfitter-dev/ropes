@@ -66,6 +66,7 @@ export const prepare = async (
   inputs: {
     readonly marked?: ReadonlySet<string>;
     readonly previewRoot?: string;
+    readonly projects?: boolean;
   } = {}
 ): Promise<PrepareResult> => {
   const evaluation = evaluationAt(request.at);
@@ -105,7 +106,7 @@ export const prepare = async (
     gathered.value,
     effectiveConfig,
     {
-      ask: askTools !== undefined,
+      ask: askTools !== undefined || inputs.projects === true,
       checkout: root.root,
       root: toolRoot,
       strict: request.strict === true,

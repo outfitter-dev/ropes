@@ -8,16 +8,11 @@ import type {
   RanCode,
   ReplacedRun,
 } from "../../../replaced.ts";
-import { isScript } from "./names.ts";
-import {
-  allowWith,
-  loadedBy,
-  nestedConfigs,
-  nestedRefusal,
-  settingRefusal,
-} from "./refusals.ts";
+import { authorizeEntries, hasLeave } from "./authorization.ts";
+import { extensionRuns, inspectCode } from "./code-setup.ts";
+import { allowWith, nestedConfigs } from "./refusals.ts";
 import { scriptReader } from "./script.ts";
-import { findSource, PACKAGE, PACKAGE_KEY, runnerIn } from "./source.ts";
+import { findSource, PACKAGE, PACKAGE_KEY } from "./source.ts";
 
 export const TOOL = "markdownlint";
 const COMMAND = "markdownlint-cli2";
@@ -108,11 +103,17 @@ const read = async (
   if (outside !== undefined) {
     return unread(`${outside} is not a path from the root`);
   }
-  const script = allowed.has("config") ? scriptReader(ran) : undefined;
+  const access = hasLeave(allowed, "config")
+    ? scriptReader(ran, allowed)
+    : undefined;
   const [source, nested] = await Promise.all([
-    findSource(root, script),
+    findSource(root, access?.read),
     nestedConfigs(root, paths),
   ]);
+  const denied = access?.refusal();
+  if (denied !== undefined) {
+    return unread(denied);
+  }
   if (source.kind === "none" && nested.length === 0) {
     return null;
   }
@@ -123,36 +124,36 @@ const read = async (
         : `${source.script} is a script, and a comparison does not run it. ${allowWith("config")}`
     );
   }
-  const runner = await runnerIn(root, script);
-  const extensions = allowed.has("extensions");
-  const refused =
-    (runner === undefined
-      ? undefined
-      : settingRefusal(runner.file, runner.table, extensions)) ??
-    nestedRefusal(nested, script !== undefined);
-  if (refused !== undefined) {
-    return unread(refused);
+  const setup = await inspectCode(root, nested, access?.read, allowed);
+  if (setup.reason !== undefined) {
+    return unread(setup.reason);
+  }
+  // What the runner loads on its own from here on is named as well. It
+  // passes over a script in a folder that has a rules file that is data.
+  const configDenied = await authorizeEntries(
+    root,
+    [
+      ...ran.filter(({ kind }) => kind === "config").map(({ file }) => file),
+      ...setup.nestedScripts,
+    ],
+    "config",
+    allowed
+  );
+  if (configDenied !== undefined) {
+    return unread(configDenied);
   }
   const binary = whichLocal(COMMAND, root);
   if (binary === null) {
     return unread(`${COMMAND} is not installed in the repository or on PATH`);
   }
-  // What the runner loads on its own from here on is named as well. It
-  // passes over a script in a folder that has a rules file that is data.
-  const data = new Set(
-    nested.filter((file) => !isScript(file)).map(path.posix.dirname)
-  );
-  ran.push(
-    ...nested
-      .filter((file) => isScript(file) && !data.has(path.posix.dirname(file)))
-      .map((file) => ({ file, kind: "config" as const })),
-    ...(runner !== undefined && loadedBy(runner.table).length > 0
-      ? [{ file: runner.file, kind: "extensions" as const }]
-      : [])
-  );
+  const nestedRan: RanCode[] = setup.nestedScripts.map((file) => ({
+    file,
+    kind: "config",
+  }));
+  ran.push(...nestedRan, ...extensionRuns(setup.runner, setup.entries));
   // The runner reads its table in the package manifest only when pointed at it.
   const command =
-    runner?.file === PACKAGE
+    setup.runner?.file === PACKAGE
       ? [binary, "--config", PACKAGE, "--configPointer", `/${PACKAGE_KEY}`]
       : [binary];
   const findings: Occurrence[] = [];

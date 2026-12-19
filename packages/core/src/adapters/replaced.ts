@@ -1,3 +1,5 @@
+import type { CodeFiles } from "../contracts/config.ts";
+
 /** One finding, reduced to what two engines can be matched on. */
 export interface Occurrence {
   /** Root-relative path. */
@@ -15,8 +17,10 @@ export interface Occurrence {
  */
 export const CODE_KINDS = ["config", "extensions"] as const;
 export type CodeKind = (typeof CODE_KINDS)[number];
-/** The kinds the person running the comparison allowed for one tool. */
-export type AllowedCode = ReadonlySet<CodeKind>;
+/** Membership covers a whole kind. Individual grants never add that kind to the set. */
+export type AllowedCode = ReadonlySet<CodeKind> & {
+  readonly files?: CodeFiles;
+};
 
 /** One file whose code ran, or that named code that ran, and what let it. */
 export interface RanCode {

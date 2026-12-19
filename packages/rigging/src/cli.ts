@@ -2,6 +2,7 @@
 import { readSources } from "./files.ts";
 import {
   buildAuditBrief,
+  buildAuditBriefReview,
   inspect,
   inspectFiles,
   renderAuditBriefMarkdown,
@@ -62,7 +63,12 @@ if (args.includes("--help")) {
       console.log(
         briefJson
           ? JSON.stringify(brief, null, 2)
-          : printableMultiline(renderAuditBriefMarkdown(brief).trimEnd())
+          : printableMultiline(
+              renderAuditBriefMarkdown(
+                brief,
+                buildAuditBriefReview(report.findings, sources.files)
+              ).trimEnd()
+            )
       );
       process.exitCode = report.outcome === "incomplete" ? 2 : 0;
     }

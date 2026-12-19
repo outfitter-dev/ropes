@@ -1,10 +1,11 @@
 import type { Baseline } from "../contracts/baseline.ts";
-import { BASELINE_FILE } from "../contracts/baseline.ts";
+import { BASELINE_FILE, ceilingSupersedes } from "../contracts/baseline.ts";
 import { SCHEMA_VERSION } from "../contracts/plan.ts";
 import type {
   Evaluation,
   MaxLinesPolicy,
   Plan,
+  PlanBatch,
   PlannedPath,
   Selection,
 } from "../contracts/plan.ts";
@@ -41,6 +42,16 @@ export interface ResolveInput extends PathPlanInput {
   readonly present?: readonly string[];
 }
 
+/** Use the same active preset when projecting limits and checking whether they can fall. */
+export const activeMaxLinesOwner = (
+  descriptors: PathPlanInput["descriptors"],
+  batches: readonly PlanBatch[]
+) =>
+  descriptors.find(
+    ({ id, maxLines }) =>
+      maxLines !== undefined && batches.some((batch) => batch.adapter === id)
+  );
+
 /** A generated file: left out, with the mark that says so as the reason. */
 const generatedPath = (path: string, inPackage: string): PlannedPath => ({
   package: inPackage,
@@ -53,11 +64,6 @@ const generatedPath = (path: string, inPackage: string): PlannedPath => ({
   steps: [],
 });
 
-const isMaxLinesRuleKey = (rule: string): boolean =>
-  rule === "max-lines" ||
-  rule.endsWith("/max-lines") ||
-  rule.endsWith("(max-lines)");
-
 /** The record applies where a step runs. A file left out has no findings. */
 const recordedFor = (
   planned: PlannedPath,
@@ -67,14 +73,13 @@ const recordedFor = (
   if (recorded === undefined || planned.steps.length === 0) {
     return planned;
   }
-  const hasCeiling =
-    baseline?.ceilings?.["max-lines"] !== undefined &&
-    Object.hasOwn(baseline.ceilings["max-lines"], planned.path);
-  if (!hasCeiling) {
+  if (baseline?.ceilings === undefined) {
     return { ...planned, baseline: recorded };
   }
   const filtered = Object.fromEntries(
-    Object.entries(recorded).filter(([rule]) => !isMaxLinesRuleKey(rule))
+    Object.entries(recorded).filter(
+      ([rule]) => !ceilingSupersedes(baseline.ceilings, planned.path, rule)
+    )
   );
   return Object.keys(filtered).length === 0
     ? planned
@@ -171,12 +176,7 @@ export const resolvePlan = (given: ResolveInput): Plan => {
   );
   const facts = sharedFacts(input.config, input.descriptors, batches, planned);
   const local = localRules(input.config, input.descriptors);
-  const activeBatchAdapters = new Set(batches.map((batch) => batch.adapter));
-  const maxLinesOwner = input.descriptors.find(
-    (descriptor) =>
-      descriptor.maxLines !== undefined &&
-      activeBatchAdapters.has(descriptor.id)
-  );
+  const maxLinesOwner = activeMaxLinesOwner(input.descriptors, batches);
   const maxLines: MaxLinesPolicy | undefined =
     maxLinesOwner?.maxLines === undefined
       ? undefined

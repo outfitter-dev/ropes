@@ -64,6 +64,10 @@ test("a repository with no old config has nothing to retire", async () => {
   expect(await asked({ "README.md": "# Title\n" })).toBeNull();
 });
 
+test("a directory at a script path is never offered for retirement", async () => {
+  expect(await asked({ ".markdownlint.cjs/keep": "keep" })).toBeNull();
+});
+
 test("a script is named and kept, because it was never read", async () => {
   const found = await asked({ ".markdownlint.cjs": "module.exports = {};" });
   expect(found?.files).toEqual([".markdownlint.cjs"]);

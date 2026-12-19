@@ -2,6 +2,7 @@ import type {
   ArrayExpressionNode,
   AstNode,
   CallExpressionNode,
+  ClassLikeNode,
   FunctionLikeNode,
   IdentifierNode,
   LiteralNode,
@@ -27,6 +28,10 @@ export const isTemplateLiteral = (
 export const isCallExpression = (
   node: AstNode | null | undefined
 ): node is CallExpressionNode => node?.type === "CallExpression";
+
+export const isNewExpression = (
+  node: AstNode | null | undefined
+): node is CallExpressionNode => node?.type === "NewExpression";
 
 export const isMemberExpression = (
   node: AstNode | null | undefined
@@ -55,6 +60,11 @@ export const isFunctionLike = (
   node?.type === "FunctionExpression" ||
   node?.type === "FunctionDeclaration";
 
+export const isClassLike = (
+  node: AstNode | null | undefined
+): node is ClassLikeNode =>
+  node?.type === "ClassDeclaration" || node?.type === "ClassExpression";
+
 const hasExpression = (
   node: AstNode
 ): node is AstNode & { readonly expression?: AstNode } => "expression" in node;
@@ -80,6 +90,7 @@ export const unwrapExpr = (
     if (
       (current.type === "TSAsExpression" ||
         current.type === "TSSatisfiesExpression" ||
+        current.type === "TSTypeAssertion" ||
         current.type === "TSNonNullExpression" ||
         current.type === "ChainExpression" ||
         current.type === "ParenthesizedExpression") &&
@@ -108,18 +119,6 @@ export const staticString = (
     expr.quasis.length === 1
   ) {
     return expr.quasis[0]?.value.cooked ?? undefined;
-  }
-  return undefined;
-};
-
-/** Returns the terminal identifier name of a call callee (`spawn` or `Bun.spawn`). */
-export const calleeName = (node: CallExpressionNode): string | undefined => {
-  const callee = unwrapExpr(node.callee);
-  if (isIdentifier(callee)) {
-    return callee.name;
-  }
-  if (isMemberExpression(callee) && callee.computed !== true) {
-    return isIdentifier(callee.property) ? callee.property.name : undefined;
   }
   return undefined;
 };

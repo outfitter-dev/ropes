@@ -39,6 +39,8 @@ It never overwrites anything else in a file a person wrote. A config that extend
 
 `rope doctor --fix --dry-run` does the same work on a temporary copy and prints the diff. `--dry-run` requires `--fix`; a dry run without repair exits 2.
 
+When a file shrinks below its recorded limit, the preview shows the final changes to both the record and the generated Oxlint config. If setup needs repair, doctor checks the repaired copy. For a local `jsPlugins` entry in a static `oxlint.config.ts`, doctor includes ignored plugin files and follows literal relative imports with exact filenames. Keep helpers inside the checkout and name them directly. Computed paths and directory links can leave the copy without an input. If `baseline.incomplete` is true, resolve the missing input before relying on the preview.
+
 ## How the verbs divide the files
 
 | Verb | Writes |

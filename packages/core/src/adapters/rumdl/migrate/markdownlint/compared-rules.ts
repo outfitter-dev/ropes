@@ -1,6 +1,7 @@
 import { exec } from "../../../exec.ts";
 import type { AllowedCode, RanCode, ReplacedRules } from "../../../replaced.ts";
 import { knows, running } from "./asked.ts";
+import { hasLeave } from "./authorization.ts";
 import { allowWith } from "./refusals.ts";
 import { resolvedOver, ruleDelta } from "./rule-delta.ts";
 import {
@@ -95,12 +96,17 @@ const fitted = async (
 const read = async (
   root: string,
   command: string,
-  ran: RanCode[] | undefined
+  allowed: AllowedCode,
+  ran: RanCode[]
 ): Promise<ReplacedRules | null> => {
-  const source = await findSource(
-    root,
-    ran === undefined ? undefined : scriptReader(ran)
-  );
+  const access = hasLeave(allowed, "config")
+    ? scriptReader(ran, allowed)
+    : undefined;
+  const source = await findSource(root, access?.read);
+  const denied = access?.refusal();
+  if (denied !== undefined) {
+    return unread(denied);
+  }
   if (source.kind === "none") {
     return null;
   }
@@ -183,10 +189,6 @@ export const oldRules = async (
   allowed: AllowedCode = new Set()
 ): Promise<ReplacedRules | null> => {
   const ran: RanCode[] = [];
-  const rules = await read(
-    root,
-    command,
-    allowed.has("config") ? ran : undefined
-  );
+  const rules = await read(root, command, allowed, ran);
   return rules === null || ran.length === 0 ? rules : { ...rules, ran };
 };

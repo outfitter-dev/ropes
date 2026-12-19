@@ -4,6 +4,7 @@ import { PILOT_VERSION } from "../contracts/config.ts";
 import { EditorSchema } from "../contracts/editor.ts";
 import { InstallSchema } from "../contracts/install.ts";
 import { TerminologySettingsSchema } from "../contracts/terminology.ts";
+import { CompareSchema } from "./compare-code.ts";
 import { DelegatesSchema } from "./delegates.ts";
 import {
   Globs,
@@ -35,6 +36,7 @@ const OverrideSchema = z.strictObject({
  * The loader and the published JSON Schema both come from this definition.
  */
 export const ConfigFileSchema = z.strictObject({
+  compare: CompareSchema.optional(),
   css: OPT_IN.css.optional(),
   deadcode: OPT_IN.deadcode.optional(),
   delegates: DelegatesSchema.optional(),
