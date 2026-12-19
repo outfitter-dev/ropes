@@ -40,7 +40,7 @@ type Read =
  * error and 1 with at least one, and says how many it found. A run whose
  * exit code, count and printed errors do not agree is not used.
  */
-export const readOutput = (ran: Exit): Read => {
+export const readOutput = (ran: Exit, planned?: ReadonlySet<string>): Read => {
   const parsed = parseOutput(ran.stdout, SOURCE);
   if (!parsed.ok) {
     return { ok: false, reason: `${NAME} ran, but ${parsed.message}` };
@@ -61,8 +61,12 @@ export const readOutput = (ran: Exit): Read => {
   if (first !== undefined) {
     return { ok: false, reason: `${NAME} could not check: ${first}` };
   }
-  // An error in a file that is no source file is one in the compiler config.
-  const config = parsed.located.find((error) => error.path.endsWith(".json"));
+  // An error in an unplanned JSON file is one in the compiler config.
+  const config = parsed.located.find(
+    (error) =>
+      error.path.endsWith(".json") &&
+      planned?.has(error.path.replaceAll(path.sep, "/")) !== true
+  );
   return config === undefined
     ? { ...parsed, ok: true, stopped: summary.stopped }
     : {

@@ -133,3 +133,41 @@ projectTest(
     );
   }
 );
+
+projectTest(
+  "doctor resolves complete project plans to probe Bun and report project failures",
+  async ({ root }) => {
+    await write(
+      root,
+      "tsconfig.json",
+      JSON.stringify({
+        compilerOptions: { noEmit: true, strict: true, types: [] },
+        include: ["dist/*.d.ts"],
+      })
+    );
+    await write(
+      root,
+      "ropes.toml",
+      config.replace(
+        "pilot = 0\n",
+        'pilot = 0\nexclude = ["packages/**", "lib/**", "tracked.d.ts", "unrelated.ts"]\n'
+      )
+    );
+    const healthy = await runDoctor({ cwd: root, paths: [] }, deps);
+    if (!healthy.ok) {
+      throw new Error(healthy.error);
+    }
+    expect(healthy.value.tools.map((tool) => tool.tool)).toContain("bun");
+
+    await write(
+      root,
+      "ropes.toml",
+      config.replace("dist/generated.d.ts", "dist/missing.d.ts")
+    );
+    const missing = await runDoctor({ cwd: root, paths: [] }, deps);
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) {
+      expect(missing.error).toContain("dist/missing.d.ts");
+    }
+  }
+);
