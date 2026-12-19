@@ -163,7 +163,9 @@ export const omittedInput = (
     }
     const planned = new Set(
       plan.batches
-        .filter((batch) => batch.adapter === id)
+        .filter(
+          (batch) => batch.adapter === id && batch.project === project.file
+        )
         .flatMap((batch) => batch.paths)
     );
     const missing = [...project.inputs].filter((input) => !planned.has(input));

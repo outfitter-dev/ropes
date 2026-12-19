@@ -22,6 +22,12 @@ export const PlanStepSchema = z
     adapter: z.string().min(1),
     /** A required policy fact could not be decided. The step cannot run. */
     incomplete: z.string().optional(),
+    /**
+     * The root-relative compiler config whose complete program this step
+     * checks. With `adapter`, it names one start of a project engine, so two
+     * projects that read the same file keep separate evidence.
+     */
+    project: z.string().min(1).optional(),
     /** Conditional recovery declared before the primary engine runs. */
     recovery: RecoverySchema.optional(),
     /**
@@ -56,8 +62,6 @@ export const PlanBatchSchema = PlanStepSchema.unwrap()
     package: z.string().min(1),
     /** Root-relative files, in plan order. Never empty. */
     paths: z.array(z.string().min(1)).min(1).readonly(),
-    /** The root-relative compiler config that selected this complete batch. */
-    project: z.string().min(1).optional(),
     /** The rules the start runs, for an adapter that ships rule packs. */
     rules: z.array(z.string().min(1)).readonly().optional(),
     /** Project scope. Absent for adapters that operate on independent files. */

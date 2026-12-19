@@ -4,6 +4,7 @@ import { CleanupReportSchema } from "./cleanup.ts";
 import type { CleanupReport } from "./cleanup.ts";
 import { FindingSchema } from "./finding.ts";
 import type { Finding } from "./finding.ts";
+import { upgradeReadable } from "./legacy.ts";
 import { PlanSchema, SCHEMA_VERSION } from "./plan.ts";
 import type { Plan } from "./plan.ts";
 import { ResultSchema } from "./result.ts";
@@ -39,7 +40,11 @@ const parseWith = <T>(schema: z.ZodType<T>, input: unknown): Parsed<T> => {
 };
 
 /** Checks the version first, so an unknown version is never read as a shape error. */
-const parseVersioned = <T>(schema: z.ZodType<T>, input: unknown): Parsed<T> => {
+const parseVersioned = <T>(
+  schema: z.ZodType<T>,
+  original: unknown
+): Parsed<T> => {
+  const input = upgradeReadable(original);
   const versioned = VersionedSchema.safeParse(input);
   if (versioned.success && versioned.data.schemaVersion !== SCHEMA_VERSION) {
     return {

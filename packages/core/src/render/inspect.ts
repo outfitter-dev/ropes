@@ -1,4 +1,5 @@
 import type { InspectReport, RunListEntry } from "../contracts/inspect.ts";
+import { stepLabel } from "../contracts/step-key.ts";
 import { encodePlan } from "../contracts/wire.ts";
 import { renderPlan } from "./plan.ts";
 
@@ -39,7 +40,7 @@ export const renderInspect = (report: InspectReport): string => {
   for (const step of active) {
     if (step.status === "incomplete") {
       lines.push(
-        `  incomplete  ${step.path}  [${step.adapter}]  ${step.reason ?? "no reason given"}`
+        `  incomplete  ${step.path}  [${stepLabel(step)}]  ${step.reason ?? "no reason given"}`
       );
       continue;
     }

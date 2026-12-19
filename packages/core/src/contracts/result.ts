@@ -18,6 +18,8 @@ export const StepResultSchema = z
     adapter: z.string().min(1),
     findings: z.array(FindingSchema).readonly(),
     path: z.string().min(1),
+    /** The compiler config whose program checked the path, for a project step. */
+    project: z.string().min(1).optional(),
     /** Why the step is incomplete, when it is. */
     reason: z.string().optional(),
     status: StepStatusSchema,

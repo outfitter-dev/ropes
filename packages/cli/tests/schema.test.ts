@@ -56,7 +56,7 @@ test("rope lists public schemas and describes real versioned output", async () =
         "rules list",
       ],
       files: ["config"],
-      schemaVersion: 8,
+      schemaVersion: 9,
     });
     for (const command of ["explain", "check", "fix", "init"]) {
       const [schema, report] = await Promise.all([
@@ -66,9 +66,9 @@ test("rope lists public schemas and describes real versioned output", async () =
       expect(schema.exitCode).toBe(0);
       expect(report.exitCode).toBe(0);
       expect(JSON.parse(schema.stdout)).toMatchObject({
-        properties: { schemaVersion: { const: 8 } },
+        properties: { schemaVersion: { const: 9 } },
       });
-      expect(JSON.parse(report.stdout)).toMatchObject({ schemaVersion: 8 });
+      expect(JSON.parse(report.stdout)).toMatchObject({ schemaVersion: 9 });
     }
 
     const publicSchemas = {

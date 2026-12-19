@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { upgradeReadable } from "./legacy.ts";
 import type { Plan } from "./plan.ts";
 import type { Outcome, StepResult } from "./result.ts";
 import { OutcomeSchema, StepResultSchema } from "./result.ts";
@@ -15,7 +16,8 @@ export const RUN_STORE_SCHEMA_VERSION = 1 as const;
 export const StoredRunRecordSchema = z
   .object({
     recordedAt: z.string().min(1),
-    result: WireResultSchema,
+    // A run saved by an earlier readable schema stays inspectable.
+    result: z.preprocess(upgradeReadable, WireResultSchema),
     root: z.string().min(1),
     runId: z.string().min(1),
     schemaVersion: z.literal(RUN_STORE_SCHEMA_VERSION),

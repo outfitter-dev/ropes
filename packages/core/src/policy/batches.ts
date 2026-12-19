@@ -1,5 +1,6 @@
 import type { AdapterDescriptor } from "../adapters/adapter.ts";
 import type { PlanBatch, PlannedPath, PlanStep } from "../contracts/plan.ts";
+import { engineKey } from "../contracts/step-key.ts";
 
 /** The package of a file that no package directory holds. */
 export const WORKSPACE = ".";
@@ -11,6 +12,9 @@ export const packageOf = (path: string, packages: readonly string[]): string =>
 
 export const toStep = (descriptor: AdapterDescriptor): PlanStep => ({
   adapter: descriptor.id,
+  ...(descriptor.project === undefined
+    ? {}
+    : { project: descriptor.project.file }),
   ...(descriptor.recovery === undefined
     ? {}
     : { recovery: descriptor.recovery }),
@@ -55,7 +59,9 @@ export const batchesFor = (
           )
           .flatMap((entry) =>
             entry.steps
-              .filter((step) => step.adapter === id)
+              .filter(
+                (step) => step.adapter === id && step.project === project?.file
+              )
               .map((step) => ({ path: entry.path, step }))
           );
         if (unit !== "file") {
@@ -67,7 +73,6 @@ export const batchesFor = (
                   ...first.step,
                   package: inPackage,
                   paths: steps.map(({ path }) => path),
-                  ...(project === undefined ? {} : { project: project.file }),
                   unit,
                   // The engine cannot fix one half of its project while checking the other.
                   writes: steps.every(({ step }) => step.writes),
@@ -103,7 +108,7 @@ export const guardedProjectPaths = (
     if (batch.unit !== undefined && !batch.writes) {
       for (const path of batch.paths) {
         const adapters = readOnly.get(path) ?? new Set<string>();
-        adapters.add(batch.adapter);
+        adapters.add(engineKey(batch));
         readOnly.set(path, adapters);
       }
     }
@@ -115,7 +120,7 @@ export const guardedProjectPaths = (
       : {
           ...entry,
           steps: entry.steps.map((step) =>
-            step.writes && adapters.has(step.adapter)
+            step.writes && adapters.has(engineKey(step))
               ? { ...step, writes: false }
               : step
           ),
