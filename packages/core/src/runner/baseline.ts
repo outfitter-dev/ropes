@@ -9,29 +9,9 @@ export interface Held {
   readonly summary?: BaselineSummary;
 }
 
-const PROJECT_IN_RECORD = / \((?:[^)]+)\)$/u;
-
-/**
- * The rule of a finding as the record names it. A project step keeps its
- * project, so one project's count cannot hold another project's findings.
- */
-export const recordedRule = (
-  finding: Pick<Finding, "rule" | "source">,
-  project?: string
-): string => {
-  const named = `${finding.source}/${finding.rule}`;
-  return project === undefined ? named : `${named} (${project})`;
-};
-
-/** The adapter a recorded rule belongs to. */
-export const recordedTool = (key: string): string =>
-  key.slice(0, key.indexOf("/"));
-
-/** The finding rule id inside a recorded key, without a project suffix. */
-export const recordedRuleId = (key: string): string => {
-  const named = key.replace(PROJECT_IN_RECORD, "");
-  return named.slice(named.indexOf("/") + 1);
-};
+/** The rule of a finding as the record names it. */
+const ruleKey = (finding: Finding): string =>
+  `${finding.source}/${finding.rule}`;
 
 const groupKey = (path: string, rule: string): string => `${path}\0${rule}`;
 
@@ -95,14 +75,12 @@ export const hold = (plan: Plan, steps: readonly StepResult[]): Held => {
   }
   const found = new Map<string, number>();
   const blocking = new Map<string, number>();
-  for (const step of steps) {
-    for (const finding of step.findings) {
-      if (toolOwned(finding.rule)) {
-        const key = groupKey(finding.path, recordedRule(finding, step.project));
-        found.set(key, (found.get(key) ?? 0) + 1);
-        if (finding.enforcement?.level !== "advisory") {
-          blocking.set(key, (blocking.get(key) ?? 0) + 1);
-        }
+  for (const finding of steps.flatMap((step) => step.findings)) {
+    if (toolOwned(finding.rule)) {
+      const key = groupKey(finding.path, ruleKey(finding));
+      found.set(key, (found.get(key) ?? 0) + 1);
+      if (finding.enforcement?.level !== "advisory") {
+        blocking.set(key, (blocking.get(key) ?? 0) + 1);
       }
     }
   }
@@ -115,7 +93,7 @@ export const hold = (plan: Plan, steps: readonly StepResult[]): Held => {
     for (const [rule, recorded] of Object.entries(planned.baseline ?? {})) {
       const key = groupKey(planned.path, rule);
       const count = blocking.get(key) ?? 0;
-      const tool = recordedTool(rule);
+      const tool = rule.slice(0, rule.indexOf("/"));
       if (count > recorded) {
         over.push({ found: count, path: planned.path, recorded, rule });
       } else if (count > 0) {
@@ -126,7 +104,7 @@ export const hold = (plan: Plan, steps: readonly StepResult[]): Held => {
       if (
         seen < recorded &&
         planned.steps.some((step) => step.adapter === tool) &&
-        ran(tool, planned.path, recordedRuleId(rule))
+        ran(tool, planned.path, rule.slice(tool.length + 1))
       ) {
         fixed += recorded - seen;
       }
@@ -137,14 +115,14 @@ export const hold = (plan: Plan, steps: readonly StepResult[]): Held => {
       ...step,
       findings: step.findings.map((finding) =>
         finding.enforcement?.level !== "advisory" &&
-        within.has(groupKey(finding.path, recordedRule(finding, step.project)))
+        within.has(groupKey(finding.path, ruleKey(finding)))
           ? {
               ...finding,
               enforcement: {
                 level: "advisory" as const,
                 source: {
                   file: baseline.file,
-                  key: recordedRule(finding, step.project),
+                  key: ruleKey(finding),
                   kind: "file" as const,
                 },
               },

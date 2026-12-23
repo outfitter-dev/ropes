@@ -5,13 +5,7 @@ import type { Finding } from "../contracts/finding.ts";
 import type { Plan } from "../contracts/plan.ts";
 import type { StepResult } from "../contracts/result.ts";
 import type { PendingRecord } from "../contracts/rules-report.ts";
-import {
-  checkedBy,
-  recordedRule,
-  recordedRuleId,
-  recordedTool,
-  shippedBy,
-} from "./baseline.ts";
+import { checkedBy, shippedBy } from "./baseline.ts";
 
 export interface NextRecord {
   /** Findings the record gains. */
@@ -76,14 +70,12 @@ const tally = (
   wanted: (finding: Finding) => boolean
 ): Map<string, Map<string, number>> => {
   const found = new Map<string, Map<string, number>>();
-  for (const step of steps) {
-    for (const finding of step.findings) {
-      if (wanted(finding)) {
-        const rules = found.get(finding.path) ?? new Map<string, number>();
-        const rule = recordedRule(finding, step.project);
-        rules.set(rule, (rules.get(rule) ?? 0) + 1);
-        found.set(finding.path, rules);
-      }
+  for (const finding of steps.flatMap((step) => step.findings)) {
+    if (wanted(finding)) {
+      const rules = found.get(finding.path) ?? new Map<string, number>();
+      const rule = `${finding.source}/${finding.rule}`;
+      rules.set(rule, (rules.get(rule) ?? 0) + 1);
+      found.set(finding.path, rules);
     }
   }
   return found;
@@ -99,8 +91,10 @@ const watch = (
   confirmedOnly: boolean
 ) => {
   const shippedRule = shippedBy(plan);
-  const shipped = (rule: string): boolean =>
-    shippedRule(recordedTool(rule), recordedRuleId(rule));
+  const shipped = (rule: string): boolean => {
+    const tool = rule.slice(0, rule.indexOf("/"));
+    return shippedRule(tool, rule.slice(tool.length + 1));
+  };
   const loose = new Map<string, { files: number; left: number }>();
   // Rules a file the plan leaves alone still records.
   const alive = new Set([...carried].flatMap((kept) => Object.keys(kept)));
@@ -209,12 +203,12 @@ export const nextRecord = (
       const recorded = before[rule] ?? 0;
       const count = now.get(rule) ?? 0;
       const limited = ceilingSupersedes(options.ceilings, file, rule);
-      const tool = recordedTool(rule);
+      const tool = rule.slice(0, rule.indexOf("/"));
       const free = settle(recorded, count, there.get(rule) ?? 0, {
         accepting: accepting && !limited,
         ran: () =>
           entry.steps.some((step) => step.adapter === tool) &&
-          checked(tool, file, recordedRuleId(rule)),
+          checked(tool, file, rule.slice(tool.length + 1)),
       });
       const kept = watched.hold(rule, recorded, free);
       accepted += Math.max(kept - recorded, 0);

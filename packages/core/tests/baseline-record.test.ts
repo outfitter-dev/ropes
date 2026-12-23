@@ -234,64 +234,6 @@ test("a rule that still reports somewhere is not called silent", () => {
   expect(stopped.silent).toEqual([]);
 });
 
-test("a first record counts each project's findings of one rule apart", () => {
-  const core = "packages/core/tsconfig.json";
-  const store = "packages/store/tsconfig.json";
-  const plan: Plan = {
-    ...PLAN,
-    paths: [
-      {
-        package: ".",
-        path: "a.md",
-        policy: [],
-        steps: [
-          {
-            adapter: "fake",
-            project: core,
-            tool: "fake-tool",
-            versionRange: "*",
-            writes: false,
-          },
-          {
-            adapter: "fake",
-            project: store,
-            tool: "fake-tool",
-            versionRange: "*",
-            writes: false,
-          },
-        ],
-      },
-    ],
-  };
-  const next = nextRecord(
-    plan,
-    [
-      {
-        adapter: "fake",
-        findings: [finding("a")],
-        path: "a.md",
-        project: core,
-        status: "findings",
-      },
-      {
-        adapter: "fake",
-        findings: [finding("a")],
-        path: "a.md",
-        project: store,
-        status: "findings",
-      },
-    ],
-    undefined,
-    NONE
-  );
-  expect(next.entries).toEqual({
-    "a.md": {
-      [`fake/a (${core})`]: 1,
-      [`fake/a (${store})`]: 1,
-    },
-  });
-});
-
 test("asked for confirmed lowerings only, a rule Ropes does not ship keeps its count", () => {
   const current = record({ "a.md": { "fake/a": 2 } });
   const next = nextRecord(PLAN, ran([finding("a")]), current, {
