@@ -130,7 +130,7 @@ projects = ["packages/core/tsconfig.json"]
 unchecked = ["packages/core/tsconfig.tests.json"]
 ```
 
-Each `unchecked` entry must exist and must not also be in `projects`. Ropes checks nothing in it, so keep any gate it still needs. A shared base config with an empty `include`, no `files` and no references lists no inputs and need not be named. Project references, composite builds and partial selections require separate checks. Keep their native gates. Use the ordinary explanation to list inputs. A static trace and an immutable cleanup scan cannot establish a compiler project from a static file list.
+Each `unchecked` entry must exist and must not also be in `projects`. Ropes checks nothing in it, so keep any gate it still needs. A shared base config with an empty `include`, no `files` and no references lists no inputs and need not be named. A config that extends another must also set an empty `files` list itself, since an empty `include` does not clear inherited `files`. Project references, composite builds and partial selections require separate checks. Keep their native gates. Use the ordinary explanation to list inputs. A static trace and an immutable cleanup scan cannot establish a compiler project from a static file list.
 
 ## Migrating from `tsc` and framework codegen
 

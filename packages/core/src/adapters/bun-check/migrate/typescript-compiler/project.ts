@@ -89,12 +89,15 @@ const isEmptyList = (value: unknown): boolean =>
 
 // A shared base config with an empty `include`, no `files` and no references
 // lists no inputs of its own, so leaving it unnamed checks nothing less.
+// `extends` can hand down `files` that an empty `include` does not clear, so
+// a config that extends another must set `files` to an empty list itself.
 const listsNoInputs = async (root: string, file: string): Promise<boolean> => {
   const parsed = await readCompilerConfig(path.join(root, file));
   return (
     parsed !== null &&
     isEmptyList(parsed.include) &&
-    (parsed.files === undefined || isEmptyList(parsed.files)) &&
+    (isEmptyList(parsed.files) ||
+      (parsed.files === undefined && parsed.extends === undefined)) &&
     (parsed.references === undefined || isEmptyList(parsed.references))
   );
 };

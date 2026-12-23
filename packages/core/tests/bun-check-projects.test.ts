@@ -176,8 +176,23 @@ projectsTest(
       "tsconfig.json",
       JSON.stringify({ files: ["shared/base.ts"], include: [] })
     );
-    const ran = await runCheck({ cwd: root, paths: [] }, deps);
-    expect(ran.ok ? "unexpected success" : ran.error).toContain(
+    const listed = await runCheck({ cwd: root, paths: [] }, deps);
+    expect(listed.ok ? "unexpected success" : listed.error).toContain(
+      "Additional TypeScript config tsconfig.json is not checked"
+    );
+    // An empty `include` does not clear `files` handed down by `extends`.
+    await write(
+      root,
+      "base.json",
+      JSON.stringify({ files: ["shared/base.ts"] })
+    );
+    await write(
+      root,
+      "tsconfig.json",
+      JSON.stringify({ extends: "./base.json", include: [] })
+    );
+    const inherited = await runCheck({ cwd: root, paths: [] }, deps);
+    expect(inherited.ok ? "unexpected success" : inherited.error).toContain(
       "Additional TypeScript config tsconfig.json is not checked"
     );
   }
