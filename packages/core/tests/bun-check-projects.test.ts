@@ -111,12 +111,35 @@ projectsTest(
 projectsTest(
   "an unnamed config beside the named ones is still refused",
   async (root) => {
-    await write(root, "packages/extra/tsconfig.json", compiler(false, []));
+    await write(
+      root,
+      "packages/extra/tsconfig.json",
+      compiler(false, ["src/*.ts"])
+    );
     const ran = await runCheck({ cwd: root, paths: [] }, deps);
     expect(ran.ok ? "unexpected success" : ran.error).toContain(
       "packages/extra/tsconfig.json"
     );
     expect(ran.ok ? "" : ran.error).toContain("typescript.projects");
+  }
+);
+
+projectsTest(
+  "a shared base config that lists no inputs need not be named",
+  async (root) => {
+    // A root config the packages extend, as in Trails, checks nothing itself.
+    await write(root, "tsconfig.json", compiler(false, []));
+    const unnamedBase = await checked(root);
+    expect(unnamedBase.outcome).toBe("clean");
+    await write(
+      root,
+      "tsconfig.json",
+      JSON.stringify({ files: ["shared/base.ts"], include: [] })
+    );
+    const ran = await runCheck({ cwd: root, paths: [] }, deps);
+    expect(ran.ok ? "unexpected success" : ran.error).toContain(
+      "Additional TypeScript config tsconfig.json is not checked"
+    );
   }
 );
 

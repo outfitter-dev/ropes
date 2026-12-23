@@ -1,7 +1,10 @@
+import { availableParallelism } from "node:os";
+
 import type { Adapter } from "../adapters/adapter.ts";
 import type { AllowedCode } from "../adapters/replaced.ts";
 import type { ComparedFindings, Occurrence } from "../contracts/compare.ts";
 import { wantedAt } from "../policy/packs.ts";
+import { runConcurrent } from "../runner/concurrent.ts";
 import { ownStep, rowOf, unfit } from "./compare-fit.ts";
 import type { Prepared } from "./prepare.ts";
 
@@ -133,21 +136,15 @@ export const compareFindings = async (
   strict: boolean,
   allowedOf: (adapter: Adapter) => AllowedCode
 ): Promise<ComparedFindings[]> => {
-  const answers = await Promise.all(
-    prepared.adapters
-      .filter((adapter) => adapter.replaces !== undefined)
-      .map(async (adapter) => {
-        const mine = handedTo(adapter, prepared, there);
-        return mine.length === 0
-          ? null
-          : await compareOne(
-              adapter,
-              mine,
-              prepared,
-              strict,
-              allowedOf(adapter)
-            );
-      })
+  const answers = await runConcurrent(
+    prepared.adapters.filter((adapter) => adapter.replaces !== undefined),
+    availableParallelism(),
+    async (adapter) => {
+      const mine = handedTo(adapter, prepared, there);
+      return mine.length === 0
+        ? null
+        : await compareOne(adapter, mine, prepared, strict, allowedOf(adapter));
+    }
   );
   return answers.flatMap((answer) => (answer === null ? [] : [answer]));
 };

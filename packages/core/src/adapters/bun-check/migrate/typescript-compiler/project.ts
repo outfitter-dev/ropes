@@ -84,6 +84,21 @@ export const configRefusal = (
   return null;
 };
 
+const isEmptyList = (value: unknown): boolean =>
+  Array.isArray(value) && value.length === 0;
+
+// A shared base config with an empty `include`, no `files` and no references
+// lists no inputs of its own, so leaving it unnamed checks nothing less.
+const listsNoInputs = async (root: string, file: string): Promise<boolean> => {
+  const parsed = await readCompilerConfig(path.join(root, file));
+  return (
+    parsed !== null &&
+    isEmptyList(parsed.include) &&
+    (parsed.files === undefined || isEmptyList(parsed.files)) &&
+    (parsed.references === undefined || isEmptyList(parsed.references))
+  );
+};
+
 // File-mode checking consults the nearest compiler config even when Git
 // ignores it. Include excluded workspace files from disjoint projects and
 // compiler inputs outside Git. Search each parent directory only once.
@@ -108,9 +123,10 @@ export const otherProject = async (
       name.endsWith(".json")
     );
   };
-  const visible = present.find(matches);
-  if (visible !== undefined) {
-    return visible;
+  for (const file of present) {
+    if (matches(file) && !(await listsNoInputs(root, file))) {
+      return file;
+    }
   }
   const seen = new Set<string>();
   for (const input of [...present, ...inputs]) {
@@ -120,7 +136,7 @@ export const otherProject = async (
       const entries = await readdir(path.join(root, directory));
       for (const name of entries) {
         const file = path.posix.join(directory, name);
-        if (matches(file)) {
+        if (matches(file) && !(await listsNoInputs(root, file))) {
           return file;
         }
       }
