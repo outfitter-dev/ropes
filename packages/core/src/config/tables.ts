@@ -109,6 +109,13 @@ export const OPT_IN = {
         .describe(
           "Exact repository-relative paths that must belong to at least one named project, including generated declarations."
         ),
+      unchecked: z
+        .array(z.string().min(1).regex(REPO_FOLDER))
+        .min(1)
+        .optional()
+        .describe(
+          "Repository-relative compiler configs that Ropes deliberately leaves unchecked, such as editor-only test configs. Each must exist and must not also be in projects. Requires projects."
+        ),
     })
     .refine(
       (settings) =>
@@ -122,6 +129,24 @@ export const OPT_IN = {
         settings.projects === undefined ||
         new Set(settings.projects).size === settings.projects.length,
       { message: "projects names a config more than once" }
+    )
+    .refine(
+      (settings) =>
+        settings.unchecked === undefined || settings.projects !== undefined,
+      { message: "unchecked requires projects" }
+    )
+    .refine(
+      (settings) =>
+        settings.unchecked === undefined ||
+        new Set(settings.unchecked).size === settings.unchecked.length,
+      { message: "unchecked names a config more than once" }
+    )
+    .refine(
+      (settings) =>
+        !(settings.unchecked ?? []).some((file) =>
+          (settings.projects ?? []).includes(file)
+        ),
+      { message: "a config cannot be in both projects and unchecked" }
     )
     .refine(
       (settings) =>

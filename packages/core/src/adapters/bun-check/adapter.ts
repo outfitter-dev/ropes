@@ -87,11 +87,13 @@ export const bunCheckAdapter = (options: BunCheckOptions = {}): Adapter => {
   const named = (typescript: {
     readonly projects: readonly string[];
     readonly requiredInputs: readonly string[];
+    readonly unchecked: readonly string[];
   }): NamedProjects => ({
     command,
     inheritedPreset: options.inheritedPreset,
     named: typescript.projects,
     requiredInputs: typescript.requiredInputs,
+    unchecked: typescript.unchecked,
   });
   const adapter: Adapter = {
     check: run,

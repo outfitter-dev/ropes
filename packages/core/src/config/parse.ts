@@ -151,7 +151,11 @@ const build = (
   origin: TableOrigin
 ): RopesConfig => {
   const { local, off, packs } = table.rules ?? {};
-  const { projects, required_inputs: requiredInputs } = table.typescript ?? {};
+  const {
+    projects,
+    required_inputs: requiredInputs,
+    unchecked,
+  } = table.typescript ?? {};
   const overrides: ConfigOverride[] = (table.overrides ?? []).map(
     (override, index) => {
       const { enforcement: levels, ...switches } = override.rules ?? {};
@@ -221,7 +225,13 @@ const build = (
     tools: table.tools ?? {},
     ...(projects === undefined
       ? {}
-      : { typescript: { projects, requiredInputs: requiredInputs ?? [] } }),
+      : {
+          typescript: {
+            projects,
+            requiredInputs: requiredInputs ?? [],
+            unchecked: unchecked ?? [],
+          },
+        }),
   };
 };
 

@@ -748,6 +748,16 @@
             "pattern": "^(?![\\\\/]|[A-Za-z]:)(?!(?:[\\s\\S]*[\\\\/])?\\.\\.(?:[\\\\/]|(?![\\s\\S])))"
           }
         },
+        "unchecked": {
+          "description": "Repository-relative compiler configs that Ropes deliberately leaves unchecked, such as editor-only test configs. Each must exist and must not also be in projects. Requires projects.",
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?![\\\\/]|[A-Za-z]:)(?!(?:[\\s\\S]*[\\\\/])?\\.\\.(?:[\\\\/]|(?![\\s\\S])))"
+          }
+        },
         "required_inputs": {
           "description": "Exact repository-relative paths that must belong to at least one named project, including generated declarations.",
           "type": "array",
