@@ -95,8 +95,8 @@ export const otherProject = async (
   preset: string | undefined,
   named: readonly string[] = []
 ): Promise<string | undefined> => {
-  // `tsconfig.app.json` still finds `tsconfig.test.json`: the family is the
-  // name before its first dot, not the named project's whole stem.
+  // A named `<family>.app.json` still finds `<family>.test.json`: the family
+  // is the name before its first dot, not the named project's whole stem.
   const stem = (path.parse(configFile).name.split(".")[0] ?? "").toLowerCase();
   const matches = (file: string) => {
     const name = path.posix.basename(file).toLowerCase();
