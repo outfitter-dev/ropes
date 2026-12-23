@@ -152,6 +152,18 @@ projectsTest(
     const leftOut = await checked(root);
     expect(leftOut.outcome).toBe("clean");
     expect(leftOut.steps.some((step) => step.project === extra)).toBe(false);
+    // A config Git ignores can still be left out on purpose.
+    const ignored = "packages/extra/tsconfig.editor.json";
+    await write(root, ignored, compiler(false, ["src/*.ts"]));
+    await write(root, ".gitignore", "tsconfig.editor.json\n");
+    await write(
+      root,
+      "ropes.toml",
+      configFor([CORE, STORE], `unchecked = ["${extra}", "${ignored}"]\n`)
+    );
+    await fixtureGit(root, "add", "--all");
+    const ignoredLeftOut = await checked(root);
+    expect(ignoredLeftOut.outcome).toBe("clean");
     await write(
       root,
       "ropes.toml",

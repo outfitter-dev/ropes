@@ -1,3 +1,6 @@
+import { stat } from "node:fs/promises";
+import path from "node:path";
+
 import type { Adapter, Covered, FileOutcome, StepInput } from "../adapter.ts";
 import type { SettledProjects } from "../found.ts";
 import { compilerCoverage } from "./migrate/typescript-compiler/coverage.ts";
@@ -16,6 +19,15 @@ export interface NamedProjects {
   /** Configs left unchecked on purpose, which the unnamed-config guard skips. */
   readonly unchecked: readonly string[];
 }
+
+const isFile = async (file: string): Promise<boolean> => {
+  try {
+    const found = await stat(file);
+    return found.isFile();
+  } catch {
+    return false;
+  }
+};
 
 /** Copy hints for every named project, so setup repair can validate each one. */
 export const previewProjects = async (
@@ -62,8 +74,11 @@ export const bindProjects = async (
   if (new Set(named).size !== named.length) {
     return { message: "typescript.projects names a project twice.", ok: false };
   }
-  const there = new Set(where.present);
-  const stale = unchecked.find((file) => !there.has(file));
+  // Read the disk, not the Git file list: an editor config is often ignored.
+  const onDisk = await Promise.all(
+    unchecked.map((file) => isFile(path.join(where.root, file)))
+  );
+  const stale = unchecked.find((_, index) => onDisk[index] !== true);
   if (stale !== undefined) {
     return {
       message: `typescript.unchecked names ${stale}, which is not in the repository. Remove it from the list.`,
