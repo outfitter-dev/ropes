@@ -15,7 +15,15 @@ export type Settled =
   | { readonly ok: true; readonly adapter: Adapter }
   | { readonly ok: false; readonly message: string };
 
-/** Inputs of one configured project, before and after setup repair. */
+/**
+ * One bound engine for each named project. Two projects under one adapter
+ * stay apart: each has its own descriptor project and its own steps.
+ */
+export type SettledProjects =
+  | { readonly ok: true; readonly adapters: readonly Adapter[] }
+  | { readonly ok: false; readonly message: string };
+
+/** Inputs of the configured projects, before and after setup repair. */
 export interface ConfiguredProject {
   /** Known even if the current setup is broken. */
   readonly prerequisites: readonly string[];
@@ -28,5 +36,5 @@ export interface ConfiguredProject {
     root: string,
     present: readonly string[],
     checkout: string
-  ) => Promise<Settled>;
+  ) => Promise<SettledProjects>;
 }

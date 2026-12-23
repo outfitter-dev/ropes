@@ -18,9 +18,19 @@ export interface Program {
     | ((root: string) => Promise<string | undefined>)
     | undefined;
   readonly requiredInputs: readonly string[];
+  /** Every project the config names. None counts as an unchecked other. */
+  readonly named?: readonly string[];
 }
 
-/** Only a canonical, readable, single project can establish whole-project coverage. */
+/** A config inside the checkout, named the one way Git and the plan name it. */
+const localConfig = (configFile: string): boolean =>
+  !configFile.includes("\\") &&
+  !path.posix.isAbsolute(configFile) &&
+  path.posix.normalize(configFile) === configFile &&
+  !configFile.split("/").includes("..") &&
+  path.posix.extname(configFile) === ".json";
+
+/** Only a canonical, readable, local project can establish whole-project coverage. */
 export const projectProblem = async (
   root: string,
   configFile: string
@@ -28,12 +38,11 @@ export const projectProblem = async (
   const config = path.join(root, configFile);
   const parsed = await readCompilerConfig(config);
   if (
-    path.basename(configFile) !== configFile ||
-    path.extname(configFile) !== ".json" ||
+    !localConfig(configFile) ||
     parsed === null ||
     (await realpath(config).catch(() => null)) !== config
   ) {
-    return `Project coverage requires a readable, local root ${configFile}`;
+    return `Project coverage requires a readable, local ${configFile}`;
   }
   const refusal = configRefusal(configFile, parsed);
   if (refusal !== null) {
@@ -70,13 +79,14 @@ export const validateInputs = async (
     project.file,
     present,
     listed.files,
-    await project.inheritedPreset?.(root)
+    await project.inheritedPreset?.(root),
+    project.named ?? []
   );
   return other === undefined
     ? listed
     : {
         ok: false,
-        reason: `Compare additional TypeScript config ${other} separately`,
+        reason: `Additional TypeScript config ${other} is not checked. Name it in typescript.projects or compare it separately`,
       };
 };
 

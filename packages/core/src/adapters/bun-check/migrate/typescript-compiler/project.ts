@@ -92,7 +92,8 @@ export const otherProject = async (
   configFile: string,
   present: readonly string[],
   inputs: readonly string[],
-  preset: string | undefined
+  preset: string | undefined,
+  named: readonly string[] = []
 ): Promise<string | undefined> => {
   const stem = path.parse(configFile).name.toLowerCase();
   const matches = (file: string) => {
@@ -100,6 +101,7 @@ export const otherProject = async (
     return (
       file !== configFile &&
       file !== preset &&
+      !named.includes(file) &&
       name.startsWith(stem) &&
       name.endsWith(".json")
     );
