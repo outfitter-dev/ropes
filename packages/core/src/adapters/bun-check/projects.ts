@@ -1,6 +1,10 @@
 import type { Adapter, Covered, FileOutcome, StepInput } from "../adapter.ts";
 import type { SettledProjects } from "../found.ts";
 import { compilerCoverage } from "./migrate/typescript-compiler/coverage.ts";
+import {
+  replacedTscRules,
+  replacesTsc,
+} from "./migrate/typescript-compiler/index.ts";
 import type { Program } from "./program.ts";
 import { listProgram, previewProgram } from "./program.ts";
 
@@ -104,6 +108,11 @@ export const bindProjects = async (
         },
         fix: check,
         projectCoverage: compilerCoverage(command, file, inheritedPreset, true),
+        // The native compiler compares against the same config, never the root.
+        ...(base.replaces === undefined ? {} : { replaces: replacesTsc(file) }),
+        ...(base.replacedRules === undefined
+          ? {}
+          : { replacedRules: replacedTscRules(file) }),
       };
     }),
     ok: true,
