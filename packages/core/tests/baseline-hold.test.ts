@@ -165,3 +165,85 @@ test("a shipped rule that is off is not counted as fixed", () => {
   expect(hold(plan(true), ran([])).summary?.fixed).toBe(0);
   expect(hold(plan(false), ran([])).summary?.fixed).toBe(2);
 });
+
+test("each project keeps its own count of the same rule on one file", () => {
+  const core = "packages/core/tsconfig.json";
+  const store = "packages/store/tsconfig.json";
+  const plan: Plan = {
+    baseline: { file: BASELINE_FILE, sha256: "0" },
+    batches: [],
+    paths: [
+      {
+        baseline: {
+          [`fake/rule (${core})`]: 1,
+          [`fake/rule (${store})`]: 1,
+        },
+        package: ".",
+        path: "a.md",
+        policy: [],
+        steps: [
+          {
+            adapter: "fake",
+            project: core,
+            tool: "fake-tool",
+            versionRange: "*",
+            writes: false,
+          },
+          {
+            adapter: "fake",
+            project: store,
+            tool: "fake-tool",
+            versionRange: "*",
+            writes: false,
+          },
+        ],
+      },
+    ],
+    root: "/repo",
+    schemaVersion: SCHEMA_VERSION,
+    selection: { kind: "workspace" },
+  };
+  const held = hold(plan, [
+    {
+      adapter: "fake",
+      findings: [finding("rule")],
+      path: "a.md",
+      project: core,
+      status: "findings",
+    },
+    {
+      adapter: "fake",
+      findings: [finding("rule")],
+      path: "a.md",
+      project: store,
+      status: "findings",
+    },
+  ]);
+  expect(held.summary).toEqual({ fixed: 0, held: 2, over: [] });
+  expect(outcomeOf(held.steps)).toBe("clean");
+  const swapped = hold(plan, [
+    {
+      adapter: "fake",
+      findings: [],
+      path: "a.md",
+      project: core,
+      status: "passed",
+    },
+    {
+      adapter: "fake",
+      findings: [finding("rule"), finding("rule")],
+      path: "a.md",
+      project: store,
+      status: "findings",
+    },
+  ]);
+  expect(swapped.summary?.over).toEqual([
+    {
+      found: 2,
+      path: "a.md",
+      recorded: 1,
+      rule: `fake/rule (${store})`,
+    },
+  ]);
+  expect(outcomeOf(swapped.steps)).toBe("findings");
+});

@@ -56,7 +56,7 @@ Where something other than a file sits at the record's path, such as a folder or
 }
 ```
 
-Each entry is a path relative to the root, then a rule, then how many findings of that rule the file may hold. The rule is the finding's `source`, a slash, and the finding's `rule`, as `rope check --json` reports them. A count is a whole number of 1 or more.
+Each entry is a path relative to the root, then a rule, then how many findings of that rule the file may hold. The rule is the finding's `source`, a slash, and the finding's `rule`, as `rope check --json` reports them. A finding from a project step also names that project, as `bun-check/TS2322 (packages/core/tsconfig.json)`, so one project's count cannot hold another project's findings. A count is a whole number of 1 or more.
 
 A shipped rule is named the same way here, with its tool first: `ast-grep/config/tsconfig-extends`. This differs from `[rules.enforcement]`, which takes a shipped rule ID by itself.
 
