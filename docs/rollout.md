@@ -10,6 +10,25 @@ Pin a qualified Ropes version, preview its setup and findings in a disposable ch
 
 Each adoption should record the source revision, policy, selected files, engine pins, findings, and any incomplete checks. Historical trial counts below can help identify cases to exercise, and a fresh run supplies the adoption evidence.
 
+## First wave · December 23, 2026
+
+[Climb](https://github.com/outfitter-dev/climb) and [Camp](https://github.com/outfitter-dev/camp) moved to `@ropes/cli` 0.5.0, tracked in [ROPE-238](https://linear.app/outfitter/issue/ROPE-238). Climb already ran Ropes 0.3.1. Camp had no Ropes setup. Both keep their own lint, format and TypeScript configs. The setup pull requests hold the full adoption records.
+
+| Repository | Pull requests | Files selected | First-run findings | Incomplete steps | `rope compare` |
+| --- | --- | --- | --- | --- | --- |
+| `climb` | [climb#145](https://github.com/outfitter-dev/climb/pull/145) | 624 | 8 advisory Rigging findings, the same as on 0.3.1 | 0 | Ready |
+| `camp` | [camp#81](https://github.com/outfitter-dev/camp/pull/81), then [camp#82](https://github.com/outfitter-dev/camp/pull/82) for the fixes | 141 | 18 (MD022 13, MD034 4, MD040 1), recorded in a baseline that the fixes removed | 0 | Ready |
+
+Things to check in the next repository:
+
+- **Files outside `tsconfig.json`.** `rope compare` stays incomplete when Ropes checks a TypeScript file that the project does not include. Climb added three scripts to `include`.
+- **Formatter ignore patterns.** Anchor them with a leading `/`. In Camp, `plugins/` in `bunfig.toml` also skipped `.skillset/plugins/`. `rope compare` still reported ready, because both sides skip an ignored file. Compare the formatter's file list before and after the change.
+- **A formatter command that compare does not run.** Compare lists formatter files through `bun fmt`. When the native step uses `oxfmt`, check it separately, as Climb did.
+- **Skillset partials.** Skillset adds a blank line after each partial it expands. Turn MD022 off for those sources rather than fix it, or the generated skills get a double blank line.
+- **Bun under mise.** `mise exec` can put a globally configured Bun ahead of the repository's. Set `idiomatic_version_file_enable_tools = ["bun"]` so mise reads `.bun-version`. A version 4 `mise.lock` also needs mise 2026.11.1 or later.
+
+Camp's setup found two Ropes faults: the Markdown preset and `bun fmt` disagree on emphasis style ([ROPE-242](https://linear.app/outfitter/issue/ROPE-242)), and `rope init` misses a formatter configured in `bunfig.toml` ([ROPE-243](https://linear.app/outfitter/issue/ROPE-243)).
+
 ## Historical pilot record · November 19, 2026
 
 The following inventory records the Cinch pilot before the Ropes cutover. Its command names, source paths, counts, implementation notes, and proposed order describe that trial. Use the current steps above when adopting Ropes.
