@@ -38,6 +38,8 @@ export const ComparedToolSchema = z
     adapter: z.string().min(1),
     /** How many files both check. */
     both: z.number().int().nonnegative(),
+    /** The compiler config this row is for, when the check reads one per project. */
+    project: z.string().min(1).optional(),
     /** Why the tool's own list could not be read. Only when incomplete. */
     reason: z.string().min(1).optional(),
     /** Files Ropes hands the tool that the tool leaves out on its own. */
@@ -53,6 +55,8 @@ export type ComparedTool = z.infer<typeof ComparedToolSchema>;
 export const NotComparedSchema = z
   .object({
     adapter: z.string().min(1),
+    /** The compiler config this row is for, when the check reads one per project. */
+    project: z.string().min(1).optional(),
     reason: z.string().min(1),
     tool: z.string().min(1),
   })
@@ -96,6 +100,8 @@ export const ComparedFindingsSchema = z
     both: z.number().int().nonnegative(),
     /** How many files both tools were run on. */
     files: z.number().int().nonnegative(),
+    /** The compiler config this row is for, when the check reads one per project. */
+    project: z.string().min(1).optional(),
     /** The repository's code that ran for this, by leave. Absent for none. */
     ranCode: z.array(RanCodeSchema).readonly().optional(),
     /** Why one of the two runs could not be read. Only when incomplete. */
@@ -154,6 +160,8 @@ export const ComparedRulesSchema = z
     file: z.string().min(1).optional(),
     /** What that config says that could not be set beside a rule. */
     notes: z.array(z.string().min(1)).readonly(),
+    /** The compiler config this row is for, when the check reads one per project. */
+    project: z.string().min(1).optional(),
     /** The repository's code that ran for this, by leave. Absent for none. */
     ranCode: z.array(RanCodeSchema).readonly().optional(),
     /** Why the rules could not be compared. Only when incomplete. */

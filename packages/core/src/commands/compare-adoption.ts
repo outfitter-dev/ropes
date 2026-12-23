@@ -6,14 +6,19 @@ type Evidence = Pick<
   "compared" | "findings" | "rules" | "notCompared"
 >;
 
-/** A zero-file match cannot justify retiring an existing gate. */
+/**
+ * A zero-file match cannot justify retiring an existing gate. A check that
+ * reads several compiler projects has a row for each, and every one of them
+ * must hold.
+ */
 const requiredGate = (name: string, report: Evidence): AdoptionGate => {
-  const files = report.compared.find(({ adapter }) => adapter === name);
+  const files = report.compared.filter(({ adapter }) => adapter === name);
   const findings = report.findings.filter(({ adapter }) => adapter === name);
   const rules = report.rules.filter(({ adapter }) => adapter === name);
   if (
-    files?.status === "incomplete" ||
-    [...findings, ...rules].some(({ status }) => status === "incomplete")
+    [...files, ...findings, ...rules].some(
+      ({ status }) => status === "incomplete"
+    )
   ) {
     return {
       name,
@@ -21,7 +26,11 @@ const requiredGate = (name: string, report: Evidence): AdoptionGate => {
       status: "unconfirmed",
     };
   }
-  if (files === undefined || files.both + files.toolOnly.length === 0) {
+  if (
+    files.length === 0 ||
+    files.some((row) => row.both + row.toolOnly.length === 0) ||
+    report.notCompared.some(({ adapter }) => adapter === name)
+  ) {
     return {
       name,
       reason:
@@ -31,7 +40,7 @@ const requiredGate = (name: string, report: Evidence): AdoptionGate => {
     };
   }
   if (
-    files.toolOnly.length > 0 ||
+    files.some(({ toolOnly }) => toolOnly.length > 0) ||
     findings.some(({ status }) => status === "differs")
   ) {
     return {

@@ -3,7 +3,7 @@ import type { AllowedCode } from "../adapters/replaced.ts";
 import type { ComparedRules } from "../contracts/compare.ts";
 import { wantedAt } from "../policy/packs.ts";
 import { handedTo } from "./compare-findings.ts";
-import { unfit } from "./compare-fit.ts";
+import { rowOf, unfit } from "./compare-fit.ts";
 import type { Prepared } from "./prepare.ts";
 
 const compareOne = async (
@@ -13,14 +13,14 @@ const compareOne = async (
   strict: boolean,
   allowed: AllowedCode
 ): Promise<ComparedRules | null> => {
-  const { id, tool } = adapter.descriptor;
+  const { tool } = adapter.descriptor;
   const old = await adapter.replacedRules?.(prepared.root.root, allowed);
   if (old === undefined || old === null) {
     return null;
   }
   const ranCode = old.ran === undefined ? {} : { ranCode: old.ran };
   const unread = (reason: string): ComparedRules => ({
-    adapter: id,
+    ...rowOf(adapter.descriptor),
     differences: [],
     notes: [],
     ...ranCode,
@@ -44,7 +44,7 @@ const compareOne = async (
     return unread(problem);
   }
   return {
-    adapter: id,
+    ...rowOf(adapter.descriptor),
     differences: old.differences,
     file: old.file,
     notes: old.notes,

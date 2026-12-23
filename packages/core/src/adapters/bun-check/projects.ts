@@ -107,7 +107,13 @@ export const bindProjects = async (
           unit: "workspace",
         },
         fix: check,
-        projectCoverage: compilerCoverage(command, file, inheritedPreset, true),
+        projectCoverage: compilerCoverage(
+          command,
+          file,
+          inheritedPreset,
+          true,
+          named
+        ),
         // The native compiler compares against the same config, never the root.
         ...(base.replaces === undefined ? {} : { replaces: replacesTsc(file) }),
         ...(base.replacedRules === undefined

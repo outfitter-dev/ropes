@@ -14,7 +14,9 @@ export const compilerCoverage =
     command: string,
     configFile: string,
     inheritedPreset?: (root: string) => Promise<string | undefined>,
-    includeData = false
+    includeData = false,
+    // The other named projects, which are checked on their own steps.
+    named: readonly string[] = []
   ) =>
   async (root: string, present: readonly string[]): Promise<Covered> => {
     try {
@@ -66,7 +68,7 @@ export const compilerCoverage =
       }
       return await validateInputs(
         canonical,
-        { file: configFile, inheritedPreset, requiredInputs: [] },
+        { file: configFile, inheritedPreset, named, requiredInputs: [] },
         present,
         before
       );

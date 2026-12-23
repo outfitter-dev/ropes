@@ -59,9 +59,15 @@ const listed = (lines: readonly string[]): string[] => [
     : []),
 ];
 
+/** A check that reads several compiler projects has a row for each. */
+const of = (
+  name: string,
+  { project }: { readonly project?: string | undefined }
+): string => (project === undefined ? name : `${name} for ${project}`);
+
 /** Two checks can drive one tool, so the check is named beside it. */
-const label = ({ adapter, tool }: ComparedTool): string =>
-  adapter === tool ? tool : `${tool} (${adapter})`;
+const label = (row: ComparedTool): string =>
+  of(row.adapter === row.tool ? row.tool : `${row.tool} (${row.adapter})`, row);
 
 const one = (tool: ComparedTool): string[] => {
   if (tool.status === "incomplete") {
@@ -103,16 +109,16 @@ const findingsOf = (entry: ComparedFindings): string[] => {
   const { replaces, tool } = entry;
   if (entry.status === "incomplete") {
     return [
-      `${tool} beside ${replaces}: findings not compared: ${entry.reason ?? "no reason given"}.`,
+      `${of(tool, entry)} beside ${replaces}: findings not compared: ${entry.reason ?? "no reason given"}.`,
     ];
   }
   if (entry.status === "same") {
     return [
-      `${tool} beside ${replaces}: the same ${count(entry.both)} on ${files(entry.files)}.`,
+      `${of(tool, entry)} beside ${replaces}: the same ${count(entry.both)} on ${files(entry.files)}.`,
     ];
   }
   return [
-    `${tool} beside ${replaces}: ${count(entry.both)} from both on ${files(entry.files)}.`,
+    `${of(tool, entry)} beside ${replaces}: ${count(entry.both)} from both on ${files(entry.files)}.`,
     ...(entry.replacedOnly.length === 0
       ? []
       : [
@@ -150,12 +156,12 @@ const rulesOf = (entry: ComparedRules): string[] => {
     entry.file === undefined ? replaces : `${replaces} (${entry.file})`;
   if (entry.status === "incomplete") {
     return [
-      `${tool} beside ${replaces}: rules not compared: ${entry.reason ?? "no reason given"}.`,
+      `${of(tool, entry)} beside ${replaces}: rules not compared: ${entry.reason ?? "no reason given"}.`,
     ];
   }
   if (entry.status === "same") {
     return [
-      `${tool} beside ${from}: every rule the old config sets is set the same way.`,
+      `${of(tool, entry)} beside ${from}: every rule the old config sets is set the same way.`,
     ];
   }
   const total =
@@ -164,8 +170,8 @@ const rulesOf = (entry: ComparedRules): string[] => {
       : `${differences.length} rule settings differ`;
   return [
     differences.length === 0
-      ? `${tool} beside ${from}: no rule setting differs, and part of the old config could not be set beside a rule.`
-      : `${tool} beside ${from}: ${total}. This explains findings, and does not fail the comparison.`,
+      ? `${of(tool, entry)} beside ${from}: no rule setting differs, and part of the old config could not be set beside a rule.`
+      : `${of(tool, entry)} beside ${from}: ${total}. This explains findings, and does not fail the comparison.`,
     ...listed(differences.map((each) => differenceOf(each, entry))),
     ...(notes.length === 0
       ? []
@@ -179,7 +185,7 @@ const unlisted = ({ notCompared }: CompareReport): string[] => {
   return reasons.map((reason) => {
     const tools = notCompared
       .filter((entry) => entry.reason === reason)
-      .map(({ tool }) => tool);
+      .map((entry) => of(entry.tool, entry));
     return `Not compared, because ${reason}: ${[...new Set(tools)].join(", ")}.`;
   });
 };

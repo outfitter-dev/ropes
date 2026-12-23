@@ -5,15 +5,33 @@ import path from "node:path";
 
 import { otherProject } from "../src/adapters/bun-check/migrate/typescript-compiler/project.ts";
 import { runCompare } from "../src/commands/compare.ts";
+import { renderCompare } from "../src/render/compare.ts";
 import { fixtureGit } from "./acceptance-repo.ts";
 import {
   CORE,
   configFor,
   deps,
+  missingOverride,
   projectsTest,
+  SHARED,
   STORE,
   write,
 } from "./bun-check-projects-fixture.ts";
+
+/** The type check's rows, in project order. */
+const ofCheck = <
+  Row extends {
+    readonly adapter: string;
+    readonly project?: string | undefined;
+  },
+>(
+  rows: readonly Row[]
+): Row[] =>
+  rows
+    .filter(({ adapter }) => adapter === "bun-check")
+    .toSorted((left, right) =>
+      (left.project ?? "").localeCompare(right.project ?? "")
+    );
 
 test("a named variant config still finds its unnamed siblings", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "ropes-variant-"));
@@ -32,11 +50,47 @@ test("a named variant config still finds its unnamed siblings", async () => {
 });
 
 projectsTest(
-  "compare refuses several projects rather than merge them into one row",
+  "compare reports each named project on rows of its own",
   async (root) => {
-    const compared = await runCompare({ cwd: root, paths: [] }, deps);
-    expect(compared.ok ? "unexpected success" : compared.error).toContain(
-      "one project per adapter"
+    // Only Core requires an explicit override, so only Core's row has TS4114.
+    await write(root, SHARED, missingOverride);
+    const compared = await runCompare(
+      { cwd: root, paths: [], requireAdapters: ["bun-check"] },
+      deps
+    );
+    if (!compared.ok) {
+      throw new Error(compared.error);
+    }
+    const { adoption, compared: files, findings } = compared.value;
+    expect(
+      ofCheck(files).map(({ both, project, status }) => ({
+        both,
+        project,
+        status,
+      }))
+    ).toEqual([
+      { both: 3, project: CORE, status: "same" },
+      { both: 2, project: STORE, status: "same" },
+    ]);
+    expect(
+      ofCheck(findings).map(({ both, project, status }) => ({
+        both,
+        project,
+        status,
+      }))
+    ).toEqual([
+      { both: 1, project: CORE, status: "same" },
+      { both: 0, project: STORE, status: "same" },
+    ]);
+    expect(adoption).toEqual([
+      {
+        name: "bun-check",
+        reason: "Nonempty file coverage compared without losses.",
+        status: "covered",
+      },
+    ]);
+    expect(renderCompare(compared.value)).toContain(
+      `bun for ${STORE} beside tsc: the same 0 findings on 2 files.`
     );
   }
 );

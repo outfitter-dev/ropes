@@ -2,7 +2,7 @@ import type { Adapter } from "../adapters/adapter.ts";
 import type { AllowedCode } from "../adapters/replaced.ts";
 import type { ComparedFindings, Occurrence } from "../contracts/compare.ts";
 import { wantedAt } from "../policy/packs.ts";
-import { unfit } from "./compare-fit.ts";
+import { ownStep, rowOf, unfit } from "./compare-fit.ts";
 import type { Prepared } from "./prepare.ts";
 
 const key = ({ line, path, rule }: Occurrence): string =>
@@ -41,7 +41,7 @@ const compareOne = async (
   strict: boolean,
   allowed: AllowedCode
 ): Promise<ComparedFindings | null> => {
-  const { id, tool } = adapter.descriptor;
+  const { tool } = adapter.descriptor;
   const { root } = prepared.root;
   const old = await adapter.replaces?.(root, mine, allowed);
   if (old === undefined || old === null) {
@@ -49,7 +49,7 @@ const compareOne = async (
   }
   const ranCode = old.ran === undefined ? {} : { ranCode: old.ran };
   const unread = (reason: string): ComparedFindings => ({
-    adapter: id,
+    ...rowOf(adapter.descriptor),
     both: 0,
     files: mine.length,
     ...ranCode,
@@ -92,7 +92,7 @@ const compareOne = async (
   const replacedOnly = without(old.findings, ours);
   const ropesOnly = without(ours, old.findings);
   return {
-    adapter: id,
+    ...rowOf(adapter.descriptor),
     both: old.findings.length - replacedOnly.length,
     files: mine.length,
     ...ranCode,
@@ -113,11 +113,7 @@ export const handedTo = (
   prepared.plan.paths
     .filter(
       (entry) =>
-        entry.skipped === undefined &&
-        entry.steps.some(
-          (step) =>
-            step.adapter === adapter.descriptor.id && step.setup !== true
-        )
+        entry.skipped === undefined && entry.steps.some(ownStep(adapter))
     )
     .map((entry) => entry.path)
     .filter(
