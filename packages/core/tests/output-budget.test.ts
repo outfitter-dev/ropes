@@ -306,3 +306,27 @@ test("default text explain groups identical workspace profiles and keeps explici
   );
   expect(explicit).not.toContain("Grouped by policy profile");
 });
+
+const projectStep = (project: string): StepResult => ({
+  adapter: "fake",
+  findings: Array.from({ length: 8 }, (_, i) =>
+    makeFinding("src/f0.ts", i + 1, "noisy-rule")
+  ),
+  path: "src/f0.ts",
+  project,
+  status: "findings",
+});
+
+test("each project keeps its own finding quota in compact text", () => {
+  const text = renderHuman({
+    outcome: "findings",
+    plan: sharedPlan(1),
+    schemaVersion: SCHEMA_VERSION,
+    steps: [projectStep("a/tsconfig.json"), projectStep("b/tsconfig.json")],
+  });
+  expect(text).toContain("[fake (a/tsconfig.json)]");
+  expect(text).toContain("[fake (b/tsconfig.json)]");
+  expect(text).toContain(
+    "3 more findings of noisy-rule [fake (b/tsconfig.json)] (blocking) omitted"
+  );
+});

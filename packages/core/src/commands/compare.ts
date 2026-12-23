@@ -17,6 +17,7 @@ import { allowing, NO_NAME } from "./compare-allow.ts";
 import { compareFindings, handedTo } from "./compare-findings.ts";
 import { unfit } from "./compare-fit.ts";
 import type { Asked } from "./compare-fit.ts";
+import { severalProjects } from "./compare-projects.ts";
 import { compareRules } from "./compare-rules.ts";
 import { compareExitCode, verdictOf } from "./compare-verdict.ts";
 import { prepare } from "./prepare.ts";
@@ -126,6 +127,27 @@ const compareOne = async (
   };
 };
 
+/** A request that names its gates or code grants badly is refused before planning. */
+const requestProblem = (request: ReadRequest): string | undefined => {
+  if (
+    [...(request.requireAdapters ?? []), ...(request.keepGates ?? [])].some(
+      (name) => name.trim() === ""
+    ) ||
+    request.requireAdapters?.length === 0 ||
+    request.keepGates?.length === 0
+  ) {
+    return "Adoption gate names must be nonempty.";
+  }
+  if (
+    request.requireAdapters?.some(
+      (name) => request.keepGates?.includes(name) === true
+    ) === true
+  ) {
+    return "A gate cannot be both required and retained.";
+  }
+  return request.allowCode?.length === 0 ? NO_NAME : undefined;
+};
+
 /**
  * Sets the files each tool checks when it runs on its own beside the files
  * the plan hands it, by asking the tools for their lists. Where a check
@@ -137,30 +159,19 @@ export const runCompare = async (
   request: ReadRequest,
   deps: CommandDeps
 ): Promise<Operation<CompareReport>> => {
-  if (
-    [...(request.requireAdapters ?? []), ...(request.keepGates ?? [])].some(
-      (name) => name.trim() === ""
-    ) ||
-    request.requireAdapters?.length === 0 ||
-    request.keepGates?.length === 0
-  ) {
-    return { error: "Adoption gate names must be nonempty.", ok: false };
-  }
-  if (
-    request.requireAdapters?.some(
-      (name) => request.keepGates?.includes(name) === true
-    ) === true
-  ) {
-    return { error: "A gate cannot be both required and retained.", ok: false };
-  }
-  if (request.allowCode?.length === 0) {
-    return { error: NO_NAME, ok: false };
+  const refused = requestProblem(request);
+  if (refused !== undefined) {
+    return { error: refused, ok: false };
   }
   const prepared = await prepare(request, deps, true, undefined, toolIgnores);
   if (!prepared.ok) {
     return prepared;
   }
   const { adapters, config, plan, present } = prepared.value;
+  const several = severalProjects(adapters);
+  if (several !== undefined) {
+    return { error: several, ok: false };
+  }
   const allow = allowing(request.allowCode, adapters, config.compare);
   if (!allow.ok) {
     return allow;

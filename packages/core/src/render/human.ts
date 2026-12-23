@@ -18,7 +18,7 @@ export interface HumanRenderOptions {
 const plural = (count: number, one: string, many = `${one}s`): string =>
   `${count} ${count === 1 ? one : many}`;
 
-const findingLine = (finding: Finding): string => {
+const findingLine = (finding: Finding, project?: string): string => {
   const { column, line } = finding.range.start;
   const fixable = finding.fixable ? "  (fixable)" : "";
   const { enforcement: decided } = finding;
@@ -28,7 +28,7 @@ const findingLine = (finding: Finding): string => {
   if (recorded) {
     enforcement = "  (advisory, recorded)";
   }
-  return `  ${line}:${column}  ${finding.severity}  ${finding.rule}  ${finding.message}  [${finding.source}]${fixable}${enforcement}`;
+  return `  ${line}:${column}  ${finding.severity}  ${finding.rule}  ${finding.message}  [${stepLabel({ adapter: finding.source, project })}]${fixable}${enforcement}`;
 };
 
 /** What the record of unfixed findings did, one line for each thing to know. */
@@ -110,25 +110,31 @@ export const pathBlocks = (
   const shownByRule = new Map<string, number>();
   const omittedByRule = new Map<string, number>();
   let totalShown = 0;
-  const allFindings = result.steps.flatMap((step) => step.findings);
+  // A project engine names its project, so a finding from one project is
+  // never read as the verdict of another on the same file.
+  const allFindings = result.steps.flatMap(({ findings, project }) =>
+    findings.map((finding) => ({ finding, project }))
+  );
   const prioritized = [
     ...allFindings.filter(
-      (finding) => finding.enforcement?.level !== "advisory"
+      ({ finding }) => finding.enforcement?.level !== "advisory"
     ),
     ...allFindings.filter(
-      (finding) => finding.enforcement?.level === "advisory"
+      ({ finding }) => finding.enforcement?.level === "advisory"
     ),
   ];
-  for (const finding of prioritized) {
+  for (const { finding, project } of prioritized) {
     const level =
       finding.enforcement?.level === "advisory" ? "advisory" : "blocking";
-    const key = `${finding.source}\0${finding.rule}\0${level}`;
+    // Each project gets its own quota, so one project cannot hide another's.
+    const label = stepLabel({ adapter: finding.source, project });
+    const key = `${label}\0${finding.rule}\0${level}`;
     const seen = shownByRule.get(key) ?? 0;
     const underCap =
       verbose ||
       (seen < MAX_FINDINGS_PER_RULE && totalShown < MAX_TOTAL_FINDINGS);
     if (underCap) {
-      add(finding.path, findingLine(finding));
+      add(finding.path, findingLine(finding, project));
       shownByRule.set(key, seen + 1);
       totalShown += 1;
     } else {

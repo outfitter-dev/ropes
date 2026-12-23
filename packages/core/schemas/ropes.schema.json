@@ -739,7 +739,7 @@
           "type": "boolean"
         },
         "projects": {
-          "description": "Check the complete root compiler project instead of individual files. Requires enabled = true.",
+          "description": "Repository-relative compiler configs to check as complete projects instead of individual files. Each runs as its own check. Requires enabled = true.",
           "minItems": 1,
           "type": "array",
           "items": {
@@ -749,7 +749,7 @@
           }
         },
         "required_inputs": {
-          "description": "Exact repository-relative paths that must belong to the project, including generated declarations.",
+          "description": "Exact repository-relative paths that must belong to at least one named project, including generated declarations.",
           "type": "array",
           "items": {
             "type": "string",

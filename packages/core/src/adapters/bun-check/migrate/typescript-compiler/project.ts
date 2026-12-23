@@ -92,14 +92,18 @@ export const otherProject = async (
   configFile: string,
   present: readonly string[],
   inputs: readonly string[],
-  preset: string | undefined
+  preset: string | undefined,
+  named: readonly string[] = []
 ): Promise<string | undefined> => {
-  const stem = path.parse(configFile).name.toLowerCase();
+  // A named `<family>.app.json` still finds `<family>.test.json`: the family
+  // is the name before its first dot, not the named project's whole stem.
+  const stem = (path.parse(configFile).name.split(".")[0] ?? "").toLowerCase();
   const matches = (file: string) => {
     const name = path.posix.basename(file).toLowerCase();
     return (
       file !== configFile &&
       file !== preset &&
+      !named.includes(file) &&
       name.startsWith(stem) &&
       name.endsWith(".json")
     );

@@ -11,7 +11,8 @@ import {
   replacesTsc,
 } from "./migrate/typescript-compiler/index.ts";
 import type { Program } from "./program.ts";
-import { listProgram, previewProgram } from "./program.ts";
+import { bindProjects, previewProjects } from "./projects.ts";
+import type { NamedProjects } from "./projects.ts";
 import { checkProject } from "./run-project.ts";
 import { checkBatch } from "./run.ts";
 
@@ -83,6 +84,15 @@ export const bunCheckAdapter = (options: BunCheckOptions = {}): Adapter => {
           options.keptImports ?? []
         );
   };
+  const named = (typescript: {
+    readonly projects: readonly string[];
+    readonly requiredInputs: readonly string[];
+  }): NamedProjects => ({
+    command,
+    inheritedPreset: options.inheritedPreset,
+    named: typescript.projects,
+    requiredInputs: typescript.requiredInputs,
+  });
   const adapter: Adapter = {
     check: run,
     descriptor,
@@ -97,50 +107,13 @@ export const bunCheckAdapter = (options: BunCheckOptions = {}): Adapter => {
               ...typescript.requiredInputs,
             ],
             preview: (root, present) =>
-              previewProgram(command, options.configFile, root, present),
-            resolve: async (root, present, checkout) => {
-              const file = options.configFile;
-              if (
-                file === undefined ||
-                typescript.projects.length !== 1 ||
-                typescript.projects[0] !== file
-              ) {
-                return {
-                  message: `TypeScript project checking requires a single root project${file === undefined ? "" : ` (${file})`}.`,
-                  ok: false,
-                };
-              }
-              const project = {
+              previewProjects(named(typescript), root, present),
+            resolve: (root, present, checkout) =>
+              bindProjects(adapter, named(typescript), run, {
                 checkout,
-                file,
-                inheritedPreset: options.inheritedPreset,
-                requiredInputs: typescript.requiredInputs,
-              };
-              const listed = await listProgram(command, project, root, present);
-              if (!listed.ok) {
-                return { message: listed.reason, ok: false };
-              }
-              const check = (input: StepInput) => run(input, project);
-              return {
-                adapter: {
-                  ...adapter,
-                  check,
-                  descriptor: {
-                    ...descriptor,
-                    project: { file, inputs: new Set(listed.files) },
-                    unit: "workspace",
-                  },
-                  fix: check,
-                  projectCoverage: compilerCoverage(
-                    command,
-                    file,
-                    options.inheritedPreset,
-                    true
-                  ),
-                },
-                ok: true,
-              };
-            },
+                present,
+                root,
+              }),
           },
     ...(options.configFile === undefined
       ? {}

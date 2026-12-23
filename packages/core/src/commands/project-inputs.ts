@@ -85,6 +85,9 @@ export const previewProjects = async ({
   return { active, files };
 };
 
+const unbound = (tool: string) =>
+  `${tool} did not provide a nonempty, read-only project`;
+
 /** Bind explicit projects to their inputs without widening the Git selection for other engines. */
 export const projectInputs = async (
   adapters: readonly Adapter[],
@@ -131,21 +134,28 @@ export const projectInputs = async (
     if (!bound.ok) {
       return { error: bound.message, ok: false };
     }
-    const { project } = bound.adapter.descriptor;
-    if (
-      project === undefined ||
-      project.inputs.size === 0 ||
-      bound.adapter.descriptor.writes
-    ) {
-      return {
-        error: `${descriptor.tool} did not provide a nonempty, read-only project`,
-        ok: false,
-      };
+    // Each named project is its own engine. None may be empty, write, or
+    // repeat another, so a pass in one cannot stand in for another.
+    const named = new Set<string>();
+    for (const { descriptor: engine } of bound.adapters) {
+      const { project } = engine;
+      if (
+        project === undefined ||
+        project.inputs.size === 0 ||
+        engine.writes ||
+        named.has(project.file)
+      ) {
+        return { error: unbound(descriptor.tool), ok: false };
+      }
+      named.add(project.file);
+      for (const file of project.inputs) {
+        all.add(file);
+      }
     }
-    for (const file of project.inputs) {
-      all.add(file);
+    if (named.size === 0) {
+      return { error: unbound(descriptor.tool), ok: false };
     }
-    result.push(bound.adapter);
+    result.push(...bound.adapters);
   }
   return { ok: true, value: { adapters: result, all: [...all] } };
 };

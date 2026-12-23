@@ -50,7 +50,7 @@ export const renderInspect = (report: InspectReport): string => {
           ? "advisory"
           : finding.severity;
       lines.push(
-        `  ${step.path}:${finding.range.start.line}:${finding.range.start.column}  ${level}  ${finding.rule}  ${finding.message}  [${finding.source}]`
+        `  ${step.path}:${finding.range.start.line}:${finding.range.start.column}  ${level}  ${finding.rule}  ${finding.message}  [${stepLabel({ adapter: finding.source, project: step.project })}]`
       );
     }
   }

@@ -101,13 +101,13 @@ export const OPT_IN = {
         .min(1)
         .optional()
         .describe(
-          "Check the complete root compiler project instead of individual files. Requires enabled = true."
+          "Repository-relative compiler configs to check as complete projects instead of individual files. Each runs as its own check. Requires enabled = true."
         ),
       required_inputs: z
         .array(z.string().min(1).regex(REPO_FOLDER))
         .optional()
         .describe(
-          "Exact repository-relative paths that must belong to the project, including generated declarations."
+          "Exact repository-relative paths that must belong to at least one named project, including generated declarations."
         ),
     })
     .refine(
@@ -116,6 +116,12 @@ export const OPT_IN = {
       {
         message: "projects requires enabled = true",
       }
+    )
+    .refine(
+      (settings) =>
+        settings.projects === undefined ||
+        new Set(settings.projects).size === settings.projects.length,
+      { message: "projects names a config more than once" }
     )
     .refine(
       (settings) =>

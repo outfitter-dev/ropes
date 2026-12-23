@@ -180,7 +180,7 @@ projectTest(
     );
     const multiple = await runCheck(request, deps);
     expect(multiple.ok ? "unexpected success" : multiple.error).toContain(
-      "single root project"
+      "readable, local second.json"
     );
     await write(root, "ropes.toml", config);
     await write(
