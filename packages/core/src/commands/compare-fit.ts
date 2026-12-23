@@ -1,4 +1,5 @@
 import type { Adapter } from "../adapters/adapter.ts";
+import type { PlanStep } from "../contracts/plan.ts";
 import { toStep } from "../policy/batches.ts";
 import { probeAdapter, versionProblem } from "../runner/ready.ts";
 import type { Prepared } from "./prepare.ts";
@@ -8,6 +9,26 @@ export interface Asked {
   readonly on: boolean;
   readonly mine: ReadonlySet<string>;
 }
+
+/** How a comparison row names its check, and its project when it has one. */
+export const rowOf = ({
+  id,
+  project,
+}: Adapter["descriptor"]): { adapter: string; project?: string } => ({
+  adapter: id,
+  ...(project === undefined ? {} : { project: project.file }),
+});
+
+/**
+ * Whether a planned step is this check's own: the same adapter and, where
+ * the check reads one compiler project, the same project.
+ */
+export const ownStep =
+  ({ descriptor }: Adapter) =>
+  (step: PlanStep): boolean =>
+    step.adapter === descriptor.id &&
+    step.project === descriptor.project?.file &&
+    step.setup !== true;
 
 /**
  * Why `check` would not run the tool as installed, by the probe and the
@@ -20,10 +41,9 @@ export const unfit = async (
   { plan }: Prepared,
   strict: boolean
 ): Promise<string | undefined> => {
-  const { id } = adapter.descriptor;
   const planned = plan.paths
     .flatMap((entry) => entry.steps)
-    .find((step) => step.adapter === id && step.setup !== true);
+    .find(ownStep(adapter));
   if (planned === undefined && !on) {
     return undefined;
   }

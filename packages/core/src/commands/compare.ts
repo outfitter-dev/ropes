@@ -15,9 +15,8 @@ import type { Command, Operation, ReadRequest } from "./command.ts";
 import { adoptionGates } from "./compare-adoption.ts";
 import { allowing, NO_NAME } from "./compare-allow.ts";
 import { compareFindings, handedTo } from "./compare-findings.ts";
-import { unfit } from "./compare-fit.ts";
+import { rowOf, unfit } from "./compare-fit.ts";
 import type { Asked } from "./compare-fit.ts";
-import { severalProjects } from "./compare-projects.ts";
 import { compareRules } from "./compare-rules.ts";
 import { compareExitCode, verdictOf } from "./compare-verdict.ts";
 import { prepare } from "./prepare.ts";
@@ -61,15 +60,15 @@ const leftOut = (
 const NO_LIST = "the tool cannot list the files it checks on its own";
 
 const unread = (
-  { id, tool }: Adapter["descriptor"],
+  descriptor: Adapter["descriptor"],
   reason: string
 ): ComparedTool => ({
-  adapter: id,
+  ...rowOf(descriptor),
   both: 0,
   reason,
   ropesOnly: [],
   status: "incomplete",
-  tool,
+  tool: descriptor.tool,
   toolOnly: [],
 });
 
@@ -99,7 +98,7 @@ const compareOne = async (
       ? adapter.covers
       : () => project(root.root, prepared.present);
   if (list === undefined) {
-    return on ? { adapter: id, reason: NO_LIST, tool } : null;
+    return on ? { ...rowOf(adapter.descriptor), reason: NO_LIST, tool } : null;
   }
   const problem = await unfit(asked, prepared, request.strict === true);
   if (problem !== undefined) {
@@ -118,7 +117,7 @@ const compareOne = async (
     .map((file) => leftOut(file, adapter, wanted(file), planned));
   const ropesOnly = [...mine].filter((file) => !theirs.has(file)).toSorted();
   return {
-    adapter: id,
+    ...rowOf(adapter.descriptor),
     both: listed.files.length - toolOnly.length,
     ropesOnly,
     status: toolOnly.length + ropesOnly.length === 0 ? "same" : "differs",
@@ -168,10 +167,6 @@ export const runCompare = async (
     return prepared;
   }
   const { adapters, config, plan, present } = prepared.value;
-  const several = severalProjects(adapters);
-  if (several !== undefined) {
-    return { error: several, ok: false };
-  }
   const allow = allowing(request.allowCode, adapters, config.compare);
   if (!allow.ok) {
     return allow;
