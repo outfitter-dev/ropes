@@ -126,7 +126,9 @@ export const pathBlocks = (
   for (const { finding, project } of prioritized) {
     const level =
       finding.enforcement?.level === "advisory" ? "advisory" : "blocking";
-    const key = `${finding.source}\0${finding.rule}\0${level}`;
+    // Each project gets its own quota, so one project cannot hide another's.
+    const label = stepLabel({ adapter: finding.source, project });
+    const key = `${label}\0${finding.rule}\0${level}`;
     const seen = shownByRule.get(key) ?? 0;
     const underCap =
       verbose ||
