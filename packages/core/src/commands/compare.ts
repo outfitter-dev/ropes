@@ -1,3 +1,5 @@
+import { availableParallelism } from "node:os";
+
 import type { Adapter } from "../adapters/adapter.ts";
 import type {
   CompareReport,
@@ -11,6 +13,7 @@ import { EXIT_CODE } from "../contracts/result.ts";
 import { wantedAt } from "../policy/packs.ts";
 import type { WantedAt } from "../policy/packs.ts";
 import { renderCompare } from "../render/compare.ts";
+import { runConcurrent } from "../runner/concurrent.ts";
 import type { Command, Operation, ReadRequest } from "./command.ts";
 import { adoptionGates } from "./compare-adoption.ts";
 import { allowing, NO_NAME } from "./compare-allow.ts";
@@ -173,8 +176,12 @@ export const runCompare = async (
   }
   const planned = new Map(plan.paths.map((entry) => [entry.path, entry]));
   const there = new Set(present);
-  const answers = await Promise.all(
-    adapters.map((adapter) => {
+  // Each check here may start a whole compiler or linter. Bound them like a
+  // check run does, so a repository with many projects does not run out of memory.
+  const answers = await runConcurrent(
+    adapters,
+    availableParallelism(),
+    (adapter) => {
       // A file Ropes keeps is planned before it exists. No tool lists it.
       const mine = new Set(handedTo(adapter, prepared.value, there));
       // Policy decides whether a failed list matters. A check that is on
@@ -189,7 +196,7 @@ export const runCompare = async (
         planned,
         request
       );
-    })
+    }
   );
   const [findings, rules] = await Promise.all([
     compareFindings(prepared.value, there, request.strict === true, allow.of),

@@ -5,6 +5,7 @@ import { runExplain } from "../src/commands/explain.ts";
 import { parseConfigTable } from "../src/config/parse.ts";
 import type { Result } from "../src/contracts/result.ts";
 import { renderHuman } from "../src/render/human.ts";
+import { fixtureGit } from "./acceptance-repo.ts";
 import {
   CORE,
   SHARED,
@@ -111,12 +112,101 @@ projectsTest(
 projectsTest(
   "an unnamed config beside the named ones is still refused",
   async (root) => {
-    await write(root, "packages/extra/tsconfig.json", compiler(false, []));
+    await write(
+      root,
+      "packages/extra/tsconfig.json",
+      compiler(false, ["src/*.ts"])
+    );
     const ran = await runCheck({ cwd: root, paths: [] }, deps);
     expect(ran.ok ? "unexpected success" : ran.error).toContain(
       "packages/extra/tsconfig.json"
     );
     expect(ran.ok ? "" : ran.error).toContain("typescript.projects");
+  }
+);
+
+const parses = (typescript: Record<string, unknown>) =>
+  parseConfigTable(
+    { pilot: 0, typescript: { enabled: true, ...typescript } },
+    { file: "ropes.toml", prefix: "" }
+  ).ok;
+
+test("typescript.unchecked needs projects and cannot repeat one", () => {
+  expect(parses({ projects: [CORE], unchecked: [STORE] })).toBe(true);
+  expect(parses({ unchecked: [STORE] })).toBe(false);
+  expect(parses({ projects: [CORE], unchecked: [CORE] })).toBe(false);
+  expect(parses({ projects: [CORE], unchecked: [STORE, STORE] })).toBe(false);
+});
+
+projectsTest(
+  "a config listed as unchecked is left out on purpose",
+  async (root) => {
+    const extra = "packages/extra/tsconfig.json";
+    await write(root, extra, compiler(false, ["src/*.ts"]));
+    await write(
+      root,
+      "ropes.toml",
+      configFor([CORE, STORE], `unchecked = ["${extra}"]\n`)
+    );
+    await fixtureGit(root, "add", "--all");
+    const leftOut = await checked(root);
+    expect(leftOut.outcome).toBe("clean");
+    expect(leftOut.steps.some((step) => step.project === extra)).toBe(false);
+    // A config Git ignores can still be left out on purpose.
+    const ignored = "packages/extra/tsconfig.editor.json";
+    await write(root, ignored, compiler(false, ["src/*.ts"]));
+    await write(root, ".gitignore", "tsconfig.editor.json\n");
+    await write(
+      root,
+      "ropes.toml",
+      configFor([CORE, STORE], `unchecked = ["${extra}", "${ignored}"]\n`)
+    );
+    await fixtureGit(root, "add", "--all");
+    const ignoredLeftOut = await checked(root);
+    expect(ignoredLeftOut.outcome).toBe("clean");
+    await write(
+      root,
+      "ropes.toml",
+      configFor([CORE, STORE], 'unchecked = ["packages/gone/tsconfig.json"]\n')
+    );
+    const ran = await runCheck({ cwd: root, paths: [] }, deps);
+    expect(ran.ok ? "unexpected success" : ran.error).toContain(
+      "typescript.unchecked names packages/gone/tsconfig.json"
+    );
+  }
+);
+
+projectsTest(
+  "a shared base config that lists no inputs need not be named",
+  async (root) => {
+    // A root config the packages extend, as in Trails, checks nothing itself.
+    await write(root, "tsconfig.json", compiler(false, []));
+    const unnamedBase = await checked(root);
+    expect(unnamedBase.outcome).toBe("clean");
+    await write(
+      root,
+      "tsconfig.json",
+      JSON.stringify({ files: ["shared/base.ts"], include: [] })
+    );
+    const listed = await runCheck({ cwd: root, paths: [] }, deps);
+    expect(listed.ok ? "unexpected success" : listed.error).toContain(
+      "Additional TypeScript config tsconfig.json is not checked"
+    );
+    // An empty `include` does not clear `files` handed down by `extends`.
+    await write(
+      root,
+      "base.json",
+      JSON.stringify({ files: ["shared/base.ts"] })
+    );
+    await write(
+      root,
+      "tsconfig.json",
+      JSON.stringify({ extends: "./base.json", include: [] })
+    );
+    const inherited = await runCheck({ cwd: root, paths: [] }, deps);
+    expect(inherited.ok ? "unexpected success" : inherited.error).toContain(
+      "Additional TypeScript config tsconfig.json is not checked"
+    );
   }
 );
 

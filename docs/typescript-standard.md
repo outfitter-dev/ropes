@@ -121,7 +121,16 @@ Look for the `bun-check` batch with `project` set to `tsconfig.json` in the expl
 
 Bun lists the inputs during planning. It checks the project in one invocation with the root compiler options and `--noCheck false` so a transpilation-only setting cannot disable the check. The check revalidates its own input list. `fix` runs the same read-only check. A missing prerequisite, an unreadable or empty program, a change in membership or a policy that removes an input exits 2. If you set `include`, it must cover every input, including JSON and generated files.
 
-Each entry in `projects` is a local compiler config, such as `tsconfig.json` or `packages/core/tsconfig.json`, and each one runs as its own check. A file read by two projects gets one step per project, so a pass in one project never stands in for a finding or a missing run in another. If any named project cannot be listed, the run stops with exit 2. A compiler config that no entry names, found beside an input or in a parent directory, still stops the run. Name it, or keep its native gate. Project references, composite builds and partial selections require separate checks. Keep their native gates. Use the ordinary explanation to list inputs. A static trace and an immutable cleanup scan cannot establish a compiler project from a static file list.
+Each entry in `projects` is a local compiler config, such as `tsconfig.json` or `packages/core/tsconfig.json`, and each one runs as its own check. A file read by two projects gets one step per project, so a pass in one project never stands in for a finding or a missing run in another. If any named project cannot be listed, the run stops with exit 2. A compiler config that no entry names, found beside an input or in a parent directory, still stops the run. Name it, keep its native gate, or list it in `unchecked` to leave it out on purpose, as with an editor-only test config:
+
+```toml
+[typescript]
+enabled = true
+projects = ["packages/core/tsconfig.json"]
+unchecked = ["packages/core/tsconfig.tests.json"]
+```
+
+Each `unchecked` entry must exist on disk, even if Git ignores it, and must not also be in `projects`. Ropes checks nothing in it, so keep any gate it still needs. A shared base config with an empty `include`, no `files` and no references lists no inputs and need not be named. A config that extends another must also set an empty `files` list itself, since an empty `include` does not clear inherited `files`. Project references, composite builds and partial selections require separate checks. Keep their native gates. Use the ordinary explanation to list inputs. A static trace and an immutable cleanup scan cannot establish a compiler project from a static file list.
 
 ## Migrating from `tsc` and framework codegen
 

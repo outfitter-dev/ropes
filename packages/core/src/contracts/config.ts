@@ -91,6 +91,8 @@ export interface RopesConfig {
   readonly typescript?: {
     readonly projects: readonly string[];
     readonly requiredInputs: readonly string[];
+    /** Configs left unchecked on purpose. The unnamed-config guard skips them. */
+    readonly unchecked: readonly string[];
   };
   /**
    * What the file states for each tool. An adapter copies its table into the

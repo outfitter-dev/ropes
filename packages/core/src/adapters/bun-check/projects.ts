@@ -1,3 +1,6 @@
+import { stat } from "node:fs/promises";
+import path from "node:path";
+
 import type { Adapter, Covered, FileOutcome, StepInput } from "../adapter.ts";
 import type { SettledProjects } from "../found.ts";
 import { compilerCoverage } from "./migrate/typescript-compiler/coverage.ts";
@@ -13,7 +16,18 @@ export interface NamedProjects {
   readonly inheritedPreset: Program["inheritedPreset"];
   readonly named: readonly string[];
   readonly requiredInputs: readonly string[];
+  /** Configs left unchecked on purpose, which the unnamed-config guard skips. */
+  readonly unchecked: readonly string[];
 }
+
+const isFile = async (file: string): Promise<boolean> => {
+  try {
+    const found = await stat(file);
+    return found.isFile();
+  } catch {
+    return false;
+  }
+};
 
 /** Copy hints for every named project, so setup repair can validate each one. */
 export const previewProjects = async (
@@ -55,10 +69,24 @@ export const bindProjects = async (
     readonly checkout: string;
   }
 ): Promise<SettledProjects> => {
-  const { command, inheritedPreset, named, requiredInputs } = settings;
+  const { command, inheritedPreset, named, requiredInputs, unchecked } =
+    settings;
   if (new Set(named).size !== named.length) {
     return { message: "typescript.projects names a project twice.", ok: false };
   }
+  // Read the disk, not the Git file list: an editor config is often ignored.
+  const onDisk = await Promise.all(
+    unchecked.map((file) => isFile(path.join(where.root, file)))
+  );
+  const stale = unchecked.find((_, index) => onDisk[index] !== true);
+  if (stale !== undefined) {
+    return {
+      message: `typescript.unchecked names ${stale}, which is not in the repository. Remove it from the list.`,
+      ok: false,
+    };
+  }
+  // Every config the guard may pass over: the checked ones and those left out on purpose.
+  const accounted = [...named, ...unchecked];
   const listed = new Map<string, ReadonlySet<string>>();
   for (const file of named) {
     const found = await listProgram(
@@ -67,7 +95,7 @@ export const bindProjects = async (
         checkout: where.checkout,
         file,
         inheritedPreset,
-        named,
+        named: accounted,
         requiredInputs: [],
       },
       where.root,
@@ -94,7 +122,7 @@ export const bindProjects = async (
         checkout: where.checkout,
         file,
         inheritedPreset,
-        named,
+        named: accounted,
         requiredInputs: requiredInputs.filter((input) => inputs.has(input)),
       };
       const check = (input: StepInput) => run(input, project);
@@ -112,7 +140,7 @@ export const bindProjects = async (
           file,
           inheritedPreset,
           true,
-          named
+          accounted
         ),
         // The native compiler compares against the same config, never the root.
         ...(base.replaces === undefined ? {} : { replaces: replacesTsc(file) }),
