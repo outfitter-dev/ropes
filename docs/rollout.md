@@ -29,6 +29,26 @@ Things to check in the next repository:
 
 Camp's setup found two Ropes faults: the Markdown preset and `bun fmt` disagree on emphasis style ([ROPE-242](https://linear.app/outfitter/issue/ROPE-242)), and `rope init` misses a formatter configured in `bunfig.toml` ([ROPE-243](https://linear.app/outfitter/issue/ROPE-243)). Both are fixed after 0.5.0. The preset now leaves emphasis style to the formatter. A repository with its own `disable` list replaces the preset's, so it must add MD049 and MD050 there itself.
 
+## Trails · December 24, 2026
+
+[Trails](https://github.com/outfitter-dev/trails) moved its dead-code, lint, format, type and Markdown checks to `@ropes/cli` one at a time, tracked in [TRL-1664](https://linear.app/outfitter/issue/TRL-1664). It started on 0.5.0 and needed 0.6.0 for types. CI selects 2,563 files with 0 findings and no incomplete steps.
+
+| Check | Pull request | What it replaced | Work before it passed |
+| --- | --- | --- | --- |
+| Dead code | [trails#1281](https://github.com/outfitter-dev/trails/pull/1281) | A direct Knip run | None |
+| Lint and format | [trails#1283](https://github.com/outfitter-dev/trails/pull/1283) | Oxlint 1.62.0 and Oxfmt 0.47.0 | 95 new findings from Oxlint 1.93.0, and 14 files that `bun fmt` formats differently |
+| Types | [trails#1285](https://github.com/outfitter-dev/trails/pull/1285) | Nothing. `tsc` still runs in CI as well | 37 projects listed in `ropes.toml`, with the editor-only configs under `typescript.unchecked` |
+| Markdown | [trails#1288](https://github.com/outfitter-dev/trails/pull/1288) | markdownlint in a commit hook | 368 findings, after leaving out changelogs, generated Skillset copies and dated notes |
+
+Things to check in the next large repository:
+
+- **One check per pull request.** Turn on one engine at a time. Do Markdown last, because it touches the most files and conflicts with open docs work.
+- **Code blocks in docs.** The Markdown check parses and formats fenced TypeScript. Label a listing that is not TypeScript as `text`, and put `<!-- ropes-disable-next-line code-block-parse -->` above a fragment. Do both before `rope fix`, which can rewrite a fragment into a different statement.
+- **Emphasis rules.** A repository's own `disable` list replaces the preset's. Keep MD049 and MD050 in it. Without them, the fix for `_2*3 is six_` breaks the emphasis.
+- **`rootDir`.** Ropes does not report TS6059, a file outside a package's `rootDir`. Keep `tsc` in CI if packages rely on it.
+- **Paths on the command line.** `rope check <path>` and `rope fix <path>` stop with an error in Trails ([ROPE-246](https://linear.app/outfitter/issue/ROPE-246)). Run the whole repository instead.
+- **rumdl in Knip.** Knip reports the `rumdl` dev dependency as unused, because only Ropes runs it. Add it to `ignoreDependencies`.
+
 ## Historical pilot record · November 19, 2026
 
 The following inventory records the Cinch pilot before the Ropes cutover. Its command names, source paths, counts, implementation notes, and proposed order describe that trial. Use the current steps above when adopting Ropes.
