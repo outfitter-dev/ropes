@@ -44,7 +44,10 @@ export interface ShippedOptions {
   /** The executable the tool starts to run something the preset turns on. */
   readonly engine?: NeedsEngine;
   /** What a first Ropes config is offered, when the repository has a use for it. */
-  readonly offers?: Pick<Proposal, "own" | "runs" | "signs" | "table">;
+  readonly offers?: Pick<
+    Proposal,
+    "own" | "runs" | "shared" | "signs" | "table"
+  >;
   /** Optional `preset adopt` / `preset eject` handlers. */
   readonly relocates?: Relocates;
   /** Optional `[tools.<table>]` name in `ropes.toml`. */

@@ -1,6 +1,15 @@
 import path from "node:path";
 
+import { z } from "zod";
+
 import type { Inherited, MigrationSource } from "./adapter.ts";
+
+/** A TOML file the tool shares with others, and the table that holds its settings. */
+export interface SharedConfig {
+  /** Root-relative, in order. The tool reads only the first that is there. */
+  readonly files: readonly string[];
+  readonly table: string;
+}
 
 /** What a first Ropes config is offered for one check a repository can use. */
 export interface Proposal {
@@ -12,6 +21,8 @@ export interface Proposal {
   readonly runs: string;
   /** The tool's own config files, root-relative, in the order it reads them. */
   readonly own: readonly string[];
+  /** A shared file that configures the tool when it holds the tool's table. */
+  readonly shared?: SharedConfig;
   /** Root-relative files that show the repository has files for the check. */
   readonly signs: readonly string[];
   /** The kept preset, offered when the repository has no config of its own. */
@@ -33,6 +44,27 @@ const firstHere = async (
     files.map((file) => Bun.file(path.join(root, file)).exists())
   );
   return files.find((_, index) => found[index] === true);
+};
+
+const TomlTables = z.record(z.string(), z.unknown());
+
+/** The shared file, when it is the one the tool reads and it holds the table. */
+const sharedHere = async (
+  root: string,
+  { files, table }: SharedConfig
+): Promise<string | undefined> => {
+  const file = await firstHere(root, files);
+  if (file === undefined) {
+    return undefined;
+  }
+  try {
+    const text = await Bun.file(path.join(root, file)).text();
+    const parsed = TomlTables.parse(Bun.TOML.parse(text));
+    return TomlTables.safeParse(parsed[table]).success ? file : undefined;
+  } catch {
+    // The tool cannot read it either, so it configures nothing.
+    return undefined;
+  }
 };
 
 /**
@@ -93,6 +125,17 @@ export const proposes = (proposal: Proposal): MigrationSource => ({
             `${own} is here, so Ropes runs ${proposal.runs} with it as it stands. Add \`preset = true\` to build on the shared preset.`,
             false
           );
+    }
+    const { shared } = proposal;
+    const sharing =
+      shared === undefined ? undefined : await sharedHere(root, shared);
+    if (shared !== undefined && sharing !== undefined) {
+      return offered(
+        proposal,
+        sharing,
+        `${sharing} has a [${shared.table}] table, so Ropes runs ${proposal.runs} with it as it stands.`,
+        false
+      );
     }
     const sign = await firstHere(root, proposal.signs);
     return sign === undefined
