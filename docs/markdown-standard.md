@@ -62,7 +62,7 @@ The comment covers `code-block-parse` only. For a rumdl rule, use rumdl's own co
 
 ## Emphasis style
 
-The standard leaves emphasis and strong markers to the formatter, so MD049 and MD050 are off. The formatter writes `_text_` and `**text**`, and picks other markers where those would change the meaning, as in nested emphasis. No single style in the linter accepts all of that. A repository that does not format Markdown can switch the rules on with its own `disable` list, which replaces the standard's.
+The standard leaves emphasis and strong markers to the formatter, so MD049 and MD050 are off. The formatter writes `_text_` and `**text**`, and picks other markers where those would change the meaning, as in nested emphasis. No single style in the linter accepts all of that. A repository that does not format Markdown can switch the rules on with its own `disable` list, which replaces the standard's. An `[MD049]` or `[MD050]` table alone does not: it sets the style of a rule that stays off, and `extend-enable` does not bring the rule back either.
 
 ## Moving from markdownlint
 

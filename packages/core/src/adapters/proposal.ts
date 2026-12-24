@@ -60,7 +60,7 @@ const sharedHere = async (
   try {
     const text = await Bun.file(path.join(root, file)).text();
     const parsed = TomlTables.parse(Bun.TOML.parse(text));
-    return Object.hasOwn(parsed, table) ? file : undefined;
+    return TomlTables.safeParse(parsed[table]).success ? file : undefined;
   } catch {
     // The tool cannot read it either, so it configures nothing.
     return undefined;

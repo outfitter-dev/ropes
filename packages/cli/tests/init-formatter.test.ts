@@ -51,6 +51,7 @@ test.each([
     "a formatter table in the bunfig Bun does not read",
     { ".bunfig.toml": FMT, "bunfig.toml": INSTALL },
   ],
+  ["a bunfig whose fmt key is not a table", { "bunfig.toml": "fmt = false\n" }],
 ])("init offers the shared formatter preset for %s", async (_name, files) => {
   const { changed, diff } = await preview(files);
   expect(changed).toContain("oxfmt.config.ts");
