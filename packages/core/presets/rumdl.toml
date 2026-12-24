@@ -44,6 +44,11 @@ style = "consistent"
 style = "fenced"
 
 [MD049]
+# The formatter writes `_text_` and `**text**`. Any other style here would leave
+# a file that no fix can settle. Emphasis inside a word keeps its asterisks.
+style = "underscore"
+
+[MD050]
 style = "asterisk"
 
 [MD076]

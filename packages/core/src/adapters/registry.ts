@@ -10,6 +10,7 @@ import { biomeCssAdapter } from "./biome-css/adapter.ts";
 import { bunCheckAdapter } from "./bun-check/adapter.ts";
 import { compilerApiAdapter } from "./bun-check/compatibility.ts";
 import { bunFmtAdapter } from "./bun-fmt/adapter.ts";
+import { FORMATTER_TABLE } from "./bun-fmt/bunfig.ts";
 import { bunInstallAdapter } from "./bun-install/adapter.ts";
 import { editorTextAdapter } from "./editor-text/adapter.ts";
 import { editorFileAdapter } from "./editorconfig/adapter.ts";
@@ -73,7 +74,7 @@ export const adaptersFor = (
   bunInstallAdapter(install),
   rumdlPresetAdapter({ table: tables[RUMDL_TABLE] }),
   oxlintPreset(HAS_SOURCE, tables[OXLINT_TABLE]),
-  oxfmtPreset(HAS_SOURCE, tables[OXFMT_TABLE]),
+  oxfmtPreset(HAS_SOURCE, tables[OXFMT_TABLE], FORMATTER_TABLE),
   tsconfigPreset(),
   rumdlAdapter({ version: pins.rumdl }),
   lycheeAdapter(pins.lychee),

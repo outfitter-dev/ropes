@@ -3,6 +3,9 @@ import path from "node:path";
 
 const CANDIDATES = ["bunfig.toml", ".bunfig.toml"] as const;
 
+/** Where a repository states formatter options outside a config file of their own. */
+export const FORMATTER_TABLE = { files: CANDIDATES, table: "fmt" } as const;
+
 /**
  * Returns the resolved repository-root bunfig path (`bunfig.toml` or
  * `.bunfig.toml`) when one exists, or `undefined` otherwise.

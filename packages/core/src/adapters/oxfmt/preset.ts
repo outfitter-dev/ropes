@@ -6,6 +6,7 @@ import { ROPES_MANAGED_DIR } from "../managed.ts";
 import { renderModuleGenerated } from "../module-generated.ts";
 import { moduleRelocates } from "../module-relocate.ts";
 import { PRESET_BASE } from "../preset-base.ts";
+import type { SharedConfig } from "../proposal.ts";
 import { importsModule, moduleRoot } from "../root-module.ts";
 import { shippedPreset } from "../shipped.ts";
 
@@ -56,7 +57,8 @@ export const CONFIG_FILES = [
  */
 export const oxfmtPreset = (
   signs: readonly string[] = [],
-  table?: ToolTable
+  table?: ToolTable,
+  shared?: SharedConfig
 ): Adapter => {
   const hasTable = table !== undefined && Object.keys(table).length > 0;
   return shippedPreset({
@@ -80,6 +82,7 @@ export const oxfmtPreset = (
     offers: {
       own: CONFIG_FILES,
       runs: "the formatter",
+      ...(shared === undefined ? {} : { shared }),
       signs,
       table: "format",
     },
