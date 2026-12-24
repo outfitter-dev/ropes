@@ -12,7 +12,10 @@
 # MD013 line length: prose stays on one line per paragraph.
 # MD026 trailing punctuation in headings, MD033 inline HTML, MD036 emphasis as
 # a heading and MD041 first-line H1 are allowed.
-disable = ["MD013", "MD026", "MD033", "MD036", "MD041"]
+# MD049 and MD050 emphasis style belong to the formatter, which picks markers
+# per span so the text still reads the same. One fixed style contradicts it on
+# nested emphasis, and rumdl's own fix can change what the text means.
+disable = ["MD013", "MD026", "MD033", "MD036", "MD041", "MD049", "MD050"]
 # Rules rumdl leaves off unless they are enabled here.
 # MD070 a code block that contains a fence uses a longer fence of its own.
 # MD080 heading anchors are unique. MD082 a heading has content before the
@@ -46,14 +49,6 @@ style = "consistent"
 
 [MD046]
 style = "fenced"
-
-[MD049]
-# The formatter writes `_text_` and `**text**`. Any other style here would leave
-# a file that no fix can settle. Emphasis inside a word keeps its asterisks.
-style = "underscore"
-
-[MD050]
-style = "asterisk"
 
 [MD076]
 style = "tight"

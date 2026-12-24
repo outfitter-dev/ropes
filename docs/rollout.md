@@ -27,7 +27,7 @@ Things to check in the next repository:
 - **Skillset partials.** Skillset adds a blank line after each partial it expands. Turn MD022 off for those sources rather than fix it, or the generated skills get a double blank line.
 - **Bun under mise.** `mise exec` can put a globally configured Bun ahead of the repository's. Set `idiomatic_version_file_enable_tools = ["bun"]` so mise reads `.bun-version`. A version 4 `mise.lock` also needs mise 2026.11.1 or later.
 
-Camp's setup found two Ropes faults: the Markdown preset and `bun fmt` disagree on emphasis style ([ROPE-242](https://linear.app/outfitter/issue/ROPE-242)), and `rope init` misses a formatter configured in `bunfig.toml` ([ROPE-243](https://linear.app/outfitter/issue/ROPE-243)). Both are fixed after 0.5.0: the preset now asks for `_text_` and `**text**`, the styles the formatter writes.
+Camp's setup found two Ropes faults: the Markdown preset and `bun fmt` disagree on emphasis style ([ROPE-242](https://linear.app/outfitter/issue/ROPE-242)), and `rope init` misses a formatter configured in `bunfig.toml` ([ROPE-243](https://linear.app/outfitter/issue/ROPE-243)). Both are fixed after 0.5.0. The preset now leaves emphasis style to the formatter.
 
 ## Historical pilot record · November 19, 2026
 

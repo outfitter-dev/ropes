@@ -131,7 +131,7 @@ withEngine("the migrated config is one the engine accepts", async () => {
     await fixOne(preset, { path: CONFIG_PATH, root });
     const text = await written(root);
     expect(text).toContain(
-      'disable = ["MD001", "MD026", "MD033", "MD036", "MD041"]'
+      'disable = ["MD001", "MD026", "MD033", "MD036", "MD041", "MD049", "MD050"]'
     );
     expect(text).toContain("[MD013]\nline-length = 120");
     expect(text).toContain("# - `my-rule` is not a rule the new linter has.");

@@ -19,8 +19,10 @@ test.each([
   ["strong", "__very__ odd, **quite** odd", "**very** odd, **quite** odd"],
   ["both at once", "***very*** odd", "_**very**_ odd"],
   ["emphasis in a word", "a*b*c and *d*", "a*b*c and _d_"],
+  ["nested emphasis", "“_so *really* odd_”", "“_so *really* odd_”"],
+  ["underscores inside emphasis", "*a_ and b_*", String.raw`_a\_ and b__`],
 ])(
-  "the Markdown preset and the formatter settle on one style of %s",
+  "the Markdown preset accepts the formatter's style of %s",
   async (_name, before, after) => {
     if (!ready) {
       console.warn("skipped: rumdl or bun is not on PATH, so neither was run");
