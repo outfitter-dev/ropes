@@ -67,6 +67,8 @@ export const prepare = async (
     readonly marked?: ReadonlySet<string>;
     readonly previewRoot?: string;
     readonly projects?: boolean;
+    /** The answer would mislead without the project checks, so refuse first. */
+    readonly wholeProjects?: boolean;
   } = {}
 ): Promise<PrepareResult> => {
   const evaluation = evaluationAt(request.at);
@@ -110,6 +112,7 @@ export const prepare = async (
       checkout: root.root,
       root: toolRoot,
       strict: request.strict === true,
+      whole: inputs.wholeProjects === true,
     }
   );
   if (!projects.ok) {

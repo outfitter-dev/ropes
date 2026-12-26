@@ -109,6 +109,8 @@ export const projectInputs = async (
     readonly checkout: string;
     readonly strict: boolean;
     readonly ask: boolean;
+    /** Refuse a partial selection instead of leaving the projects out. */
+    readonly whole: boolean;
   }
 ): Promise<Operation<ProjectSelection>> => {
   const result: Adapter[] = [];
@@ -121,6 +123,13 @@ export const projectInputs = async (
       continue;
     }
     if (selection.selection.kind !== "workspace") {
+      if (options.whole) {
+        return {
+          error:
+            "Project checks require a workspace selection. Remove explicit paths or --changes.",
+          ok: false,
+        };
+      }
       result.push(withoutProject(adapter, project.named.join(", ")));
       omitted.push(...project.named);
       continue;
@@ -177,14 +186,6 @@ export const projectInputs = async (
     },
   };
 };
-
-/** For a command whose answer would mislead with the project checks missing. */
-export const omittedProjectProblem = ({
-  selection,
-}: Plan): string | undefined =>
-  selection.kind === "workspace" || selection.omittedProjects === undefined
-    ? undefined
-    : "Project checks require a workspace selection. Remove explicit paths or --changes.";
 
 /** Check the final plan, even if policy removed every step for this project. */
 export const omittedInput = (

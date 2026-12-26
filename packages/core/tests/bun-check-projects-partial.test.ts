@@ -1,5 +1,6 @@
 import { expect } from "bun:test";
 
+import { adaptersFor } from "../src/adapters/registry.ts";
 import { runCheck } from "../src/commands/check.ts";
 import { runCompare } from "../src/commands/compare.ts";
 import { runExplain } from "../src/commands/explain.ts";
@@ -127,15 +128,28 @@ partialTest(
   "commands that answer for the whole project still refuse a partial selection",
   async (root) => {
     const request = { cwd: root, paths: [SHARED] };
-    const compared = await runCompare(request, deps);
+    // The refusal comes before any tool is asked what it ignores.
+    const asked: string[] = [];
+    const watched = {
+      adapters: (...given: Parameters<typeof adaptersFor>) =>
+        adaptersFor(...given).map((adapter) => ({
+          ...adapter,
+          covers: () => {
+            asked.push(adapter.descriptor.id);
+            return Promise.resolve({ files: [], ok: true as const });
+          },
+        })),
+    };
+    const compared = await runCompare(request, watched);
     const impact = await runPolicyImpact(
       {
         ...request,
         after: "2026-02-01T00:00:00Z",
         before: "2026-01-01T00:00:00Z",
       },
-      deps
+      watched
     );
+    expect(asked).toEqual([]);
     for (const ran of [compared, impact]) {
       expect(ran.ok ? "unexpected success" : ran.error).toContain(
         "require a workspace selection"
