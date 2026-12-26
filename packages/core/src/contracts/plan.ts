@@ -62,12 +62,20 @@ export const RenameEntrySchema = z
   .readonly();
 export type RenameEntry = z.infer<typeof RenameEntrySchema>;
 
+/** Named projects that only a workspace run can check, so this one did not. */
+const OmittedProjectsSchema = z
+  .array(z.string().min(1))
+  .min(1)
+  .readonly()
+  .optional();
+
 /** What the caller asked for, before it was expanded into paths. */
 export const SelectionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("workspace") }).readonly(),
   z
     .object({
       kind: z.literal("paths"),
+      omittedProjects: OmittedProjectsSchema,
       /** Root-relative. May be empty: an empty selection is zero files. */
       paths: z.array(z.string().min(1)).readonly(),
     })
@@ -83,6 +91,7 @@ export const SelectionSchema = z.discriminatedUnion("kind", [
       /** Program-scope adapters expanded visibly to workspace scope for this diff. */
       expandedAdapters: z.array(z.string().min(1)).readonly().optional(),
       kind: z.literal("changes"),
+      omittedProjects: OmittedProjectsSchema,
       /** Root-relative changed files present on disk. */
       paths: z.array(z.string().min(1)).readonly(),
       /** True when `--changes=staged` checks worktree bytes rather than staged index blobs. */

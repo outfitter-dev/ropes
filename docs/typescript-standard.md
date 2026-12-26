@@ -109,7 +109,7 @@ required_inputs = ["dist/types/index.d.ts"]
 
 `required_inputs` is optional. List each exact repository-relative path that the build must supply, using forward slashes. Each path must belong to at least one named project, and every project that lists it keeps requiring it. A compiler glob can quietly match fewer files in an unbuilt checkout. Requiring a path makes an absent file or a file outside the program an incomplete check. The list establishes membership only. The build still owns generating the files and verifying their freshness.
 
-Run these commands from a prepared checkout, without paths or `--changes`.
+Run these commands from a prepared checkout, without paths or `--changes`. Those run every other check on the files you select but leave the projects out, since a project can only be checked whole. The output then says that types were not checked, and `--json` lists the projects under `plan.selection.omittedProjects`. A clean partial run is not a type check, so keep a full `rope check` in CI.
 
 ```sh
 rope explain --json
@@ -130,7 +130,7 @@ projects = ["packages/core/tsconfig.json"]
 unchecked = ["packages/core/tsconfig.tests.json"]
 ```
 
-Each `unchecked` entry must exist on disk, even if Git ignores it, and must not also be in `projects`. Ropes checks nothing in it, so keep any gate it still needs. A shared base config with an empty `include`, no `files` and no references lists no inputs and need not be named. A config that extends another must also set an empty `files` list itself, since an empty `include` does not clear inherited `files`. Project references, composite builds and partial selections require separate checks. Keep their native gates. Use the ordinary explanation to list inputs. A static trace and an immutable cleanup scan cannot establish a compiler project from a static file list.
+Each `unchecked` entry must exist on disk, even if Git ignores it, and must not also be in `projects`. Ropes checks nothing in it, so keep any gate it still needs. A shared base config with an empty `include`, no `files` and no references lists no inputs and need not be named. A config that extends another must also set an empty `files` list itself, since an empty `include` does not clear inherited `files`. Project references and composite builds require separate checks. Keep their native gates. Use the ordinary explanation to list inputs. A static trace and an immutable cleanup scan cannot establish a compiler project from a static file list.
 
 ## Migrating from `tsc` and framework codegen
 

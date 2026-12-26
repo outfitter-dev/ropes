@@ -67,6 +67,8 @@ export const prepare = async (
     readonly marked?: ReadonlySet<string>;
     readonly previewRoot?: string;
     readonly projects?: boolean;
+    /** The answer would mislead without the project checks, so refuse first. */
+    readonly wholeProjects?: boolean;
   } = {}
 ): Promise<PrepareResult> => {
   const evaluation = evaluationAt(request.at);
@@ -110,6 +112,7 @@ export const prepare = async (
       checkout: root.root,
       root: toolRoot,
       strict: request.strict === true,
+      whole: inputs.wholeProjects === true,
     }
   );
   if (!projects.ok) {
@@ -117,7 +120,7 @@ export const prepare = async (
   }
   const { adapters } = projects.value;
   let { all } = projects.value;
-  let { selection } = gathered.value;
+  let { selection } = projects.value;
   let diffFocus: PathPlanInput["diffFocus"];
   const protectedPaths = await protectedPathsAt(root.root, effectiveConfig, [
     ...all,

@@ -3,7 +3,10 @@ import { EXIT_CODE, exitCodeOf } from "../contracts/result.ts";
 import { renderHuman } from "../render/human.ts";
 import { describeIdle } from "../render/idle.ts";
 import { renderJson } from "../render/json.ts";
-import { selectionNotices } from "../render/selection.ts";
+import {
+  omittedProjectNotices,
+  selectionNotices,
+} from "../render/selection.ts";
 import { runPlan } from "../runner/run.ts";
 import { strayBaseline } from "./baseline-paths.ts";
 import type { Command, Operation, ReadRequest } from "./command.ts";
@@ -52,6 +55,7 @@ export const runCheck = async (
   const extra = [
     ...(stray === undefined ? [] : [stray]),
     ...selectionNotices(plan.selection),
+    ...omittedProjectNotices(plan.selection),
     ...partialScopeNotices,
     ...idle,
   ];

@@ -115,24 +115,28 @@ guardTest(
   }
 );
 
-guardTest("project checking refuses a named file selection", async (root) => {
-  await refuses(
-    root,
-    /(?:project|workspace).*(?:path|selection)|(?:path|selection).*(?:project|workspace)/isu,
-    { paths: ["src/a.ts"] }
-  );
-});
-
-guardTest(
-  "project checking refuses an explicitly changed selection",
-  async (root) => {
-    await refuses(
-      root,
-      /(?:project|workspace).*(?:changes|selection)|(?:changes|selection).*(?:project|workspace)/isu,
-      { changes: "staged" }
+const partial: readonly (readonly [string, Partial<CommandRequest>])[] = [
+  ["a named file selection", { paths: ["src/a.ts"] }],
+  ["an explicitly changed selection", { changes: "staged" }],
+];
+for (const [label, request] of partial) {
+  guardTest(`${label} never reads as a passed project`, async (root) => {
+    await Bun.write(
+      path.join(root, "src/a.ts"),
+      'export const value: number = "text";\n'
     );
-  }
-);
+    await fixtureGit(root, "add", "--all");
+    const result = await commands.check?.({
+      cwd: root,
+      json: false,
+      paths: [],
+      ...request,
+    });
+    expect(result?.output).toContain("Types were not checked.");
+    expect(result?.output).toContain("(tsconfig.json)");
+    expect(result?.output).not.toContain("bun-check");
+  });
+}
 
 guardTest(
   "an empty compiler program cannot establish project coverage",

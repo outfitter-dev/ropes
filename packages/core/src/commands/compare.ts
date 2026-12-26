@@ -165,7 +165,9 @@ export const runCompare = async (
   if (refused !== undefined) {
     return { error: refused, ok: false };
   }
-  const prepared = await prepare(request, deps, true, undefined, toolIgnores);
+  const prepared = await prepare(request, deps, true, undefined, toolIgnores, {
+    wholeProjects: true,
+  });
   if (!prepared.ok) {
     return prepared;
   }

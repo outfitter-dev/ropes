@@ -37,7 +37,8 @@ export const runPolicyImpact = async (
     deps,
     false,
     undefined,
-    toolIgnores
+    toolIgnores,
+    { wholeProjects: true }
   );
   if (!prepared.ok) {
     return prepared;
