@@ -55,7 +55,7 @@ test("a record is read with the digest of its exact bytes", async () => {
 
 test.each([
   ["text that is not JSON", "{", "this is not JSON"],
-  ["an unknown version", '{"version":1,"entries":{}}', "the file states 1"],
+  ["an unknown version", '{"version":7,"entries":{}}', "the file states 7"],
   ["no version", '{"entries":{}}', "the file states none"],
   [
     "a count of zero",

@@ -34,17 +34,20 @@ const unchangedRecord = (
   incomplete: boolean,
   accepted: number,
   lowered: number,
-  droppedCount: number
+  droppedCount: number,
+  moved: number
 ): boolean =>
   (!first || incomplete) &&
   accepted === 0 &&
   lowered === 0 &&
-  droppedCount === 0;
+  droppedCount === 0 &&
+  moved === 0;
 
 const EMPTY: NextRecord = {
   accepted: 0,
   entries: {},
   lowered: 0,
+  moved: 0,
   pending: [],
   silent: [],
   skipped: 0,
@@ -52,6 +55,8 @@ const EMPTY: NextRecord = {
 };
 
 export interface Settled {
+  /** Recorded findings now counted for the project that reports them. */
+  readonly moved: number;
   readonly report: RulesBaselineReport;
   readonly reproject: boolean;
   /** Lowerings left alone because nothing confirms them. */
@@ -175,7 +180,8 @@ export const settleBaseline = async (
     incomplete,
     next.accepted,
     totalLowered,
-    allDropped.length
+    allDropped.length,
+    next.moved
   );
   const wrote = await emitted(target, next.entries, settledCeilings, {
     config,
@@ -190,6 +196,7 @@ export const settleBaseline = async (
   return {
     ok: true,
     value: {
+      moved: next.moved,
       report: {
         accepted: next.accepted,
         action: "baseline",

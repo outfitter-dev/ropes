@@ -126,7 +126,7 @@ test("recorded findings do not block, and a finding outside the record does", as
     const unknown = await check();
     expect(unknown.exitCode).toBe(2);
     expect(unknown.stderr).toContain(
-      `${BASELINE_FILE}: this Ropes reads version 0`
+      `${BASELINE_FILE}: this Ropes reads versions 0 and 1`
     );
   });
 });
