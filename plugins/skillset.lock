@@ -151,15 +151,15 @@
       ],
       "kind": "plugin-skill",
       "name": "ropes-audit",
-      "outputHash": "sha256:90441a2274fa565b184a93df6d0531467d9c9541bf11b88cd8ba0e100ca62837",
+      "outputHash": "sha256:d5acccbc0ca5c152c68ffb5cbb2953942500c7d1493c95ed3b2d672545a35814",
       "outputPath": "ropes/skills/ropes-audit/SKILL.md",
       "owner": {
         "standardProfile": "agent-plugins-1.0"
       },
       "plugin": "ropes",
-      "provenanceHash": "sha256:5dd58963e39717dea38bd32fbd55a741dd0dd12c171408737e264fa0e94623b5",
+      "provenanceHash": "sha256:8a3dd3c99643148466a48b2449a982dd0bda03fc86691bcc5321e32156be64a0",
       "role": "standard",
-      "sourceHash": "sha256:1550b479cd4951e7183a7c9fb9b83dbe2e057164af65ff13dc319f30ac704aa1",
+      "sourceHash": "sha256:cde739e03c261f3e5ca6ec36c423b840083220ff8ca9ee2c8a5e44516f3c6c49",
       "sourcePath": ".skillset/plugins/ropes/skills/ropes-audit/SKILL.md",
       "version": "0.1.0"
     },

@@ -1,12 +1,27 @@
 import path from "node:path";
 
-import { BASELINE_FILE, BASELINE_VERSION } from "../contracts/baseline.ts";
+import {
+  BASELINE_FILE,
+  BASELINE_VERSION,
+  PROJECT_BASELINE_VERSION,
+  parseRecordedKey,
+} from "../contracts/baseline.ts";
 import type { CeilingsRecord, Recorded } from "../contracts/baseline.ts";
 import type { RopesConfig } from "../contracts/config.ts";
 import { unifiedDiff } from "../render/diff.ts";
 import { blocked } from "./baseline-paths.ts";
 import type { Operation } from "./command.ts";
 import type { SettledCeilings } from "./line-count.ts";
+
+/** The older version stays as long as nothing in the record needs the newer. */
+const versionOf = (entries: Record<string, Recorded>) =>
+  Object.values(entries).some((rules) =>
+    Object.keys(rules).some(
+      (key) => parseRecordedKey(key).project !== undefined
+    )
+  )
+    ? PROJECT_BASELINE_VERSION
+    : BASELINE_VERSION;
 
 /** Always compare against the checkout, including its existing line endings. */
 const emit = async (
@@ -17,10 +32,11 @@ const emit = async (
 ): Promise<string> => {
   const handle = Bun.file(target);
   const before = (await handle.exists()) ? await handle.text() : "";
+  const version = versionOf(entries);
   const body =
     ceilings === undefined
-      ? { entries, version: BASELINE_VERSION }
-      : { ceilings, entries, version: BASELINE_VERSION };
+      ? { entries, version }
+      : { ceilings, entries, version };
   const json = `${JSON.stringify(body, null, 2)}\n`;
   const crlf =
     before.includes("\r\n") && !before.replaceAll("\r\n", "").includes("\n");

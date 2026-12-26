@@ -9,6 +9,14 @@ import { pathProblem } from "./baseline.ts";
 const plural = (count: number, one: string, many: string): string =>
   `${count} ${count === 1 ? one : many}`;
 
+/** Says why the record changes when no count goes up or down. */
+const movedNotes = (moved: number): string[] =>
+  moved === 0
+    ? []
+    : [
+        `${plural(moved, "recorded finding is", "recorded findings are")} now counted for the project that reports ${moved === 1 ? "it" : "them"}, so a fix in one project cannot make room for a new finding in another.`,
+      ];
+
 export const looseNotes = (
   next: NextRecord,
   ceilings?: CeilingsRecord
@@ -20,6 +28,7 @@ export const looseNotes = (
         "A numeric ceiling takes precedence over any stored max-lines count for that file. `--accept-new` cannot raise the limit.",
       ]
     : []),
+  ...movedNotes(next.moved),
   ...(next.unconfirmed === 0
     ? []
     : [

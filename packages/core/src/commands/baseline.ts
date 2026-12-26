@@ -5,6 +5,8 @@ import {
   BASELINE_FILE,
   BASELINE_VERSION,
   BaselineFileSchema,
+  PROJECT_BASELINE_VERSION,
+  parseRecordedKey,
 } from "../contracts/baseline.ts";
 import type { Baseline } from "../contracts/baseline.ts";
 import { toolOwned } from "../contracts/enforcement.ts";
@@ -17,11 +19,12 @@ const fail = (problem: string): Operation<never> => ({
 
 /** A problem with one rule key, or nothing when a record may hold it. */
 const keyProblem = (key: string): string | undefined => {
-  const slash = key.indexOf("/");
-  if (slash <= 0 || slash === key.length - 1) {
+  const { rule } = parseRecordedKey(key);
+  const slash = rule.indexOf("/");
+  if (slash <= 0 || slash === rule.length - 1) {
     return `"${key}" is not a rule. Use <tool>/<rule>, as a finding prints them.`;
   }
-  return toolOwned(key.slice(slash + 1))
+  return toolOwned(rule.slice(slash + 1))
     ? undefined
     : `"${key}" cannot be recorded. A file a tool could not read and a report Ropes makes itself always block.`;
 };
@@ -88,9 +91,9 @@ export const readBaseline = async (
     typeof data === "object" && data !== null && "version" in data
       ? data.version
       : undefined;
-  if (version !== BASELINE_VERSION) {
+  if (version !== BASELINE_VERSION && version !== PROJECT_BASELINE_VERSION) {
     return fail(
-      `this Ropes reads version ${BASELINE_VERSION} of the record, and the file states ${JSON.stringify(version) ?? "none"}.`
+      `this Ropes reads versions ${BASELINE_VERSION} and ${PROJECT_BASELINE_VERSION} of the record, and the file states ${JSON.stringify(version) ?? "none"}.`
     );
   }
   const parsed = BaselineFileSchema.safeParse(data);

@@ -24,7 +24,7 @@ Trace each intended check from its CI or hook invocation to the effective plan. 
 
 For each delegate, record its domains, paths and protected configuration. Find the corresponding script or CI execution and preserve its independent outcome. Ropes reports delegated ownership without giving that scope a check verdict. See [delegation](https://github.com/outfitter-dev/ropes/blob/main/docs/delegation.md).
 
-Read baseline counts by file and rule. Explain what they permit and whether available results show held, fixed or over-count findings. If a baseline preview is needed, use `rope rules baseline --json` without `--yes`, inspect `unconfirmed`, `silent` and `recorded.findings`, and retain uncertainty about rules whose effective scope is unknown. Count matching permits replacing an old finding with a new one of the same rule in the same file at the same count. See [baselines](https://github.com/outfitter-dev/ropes/blob/main/docs/baseline.md).
+Read baseline counts by file and rule. A rule followed by a project in brackets holds that TypeScript project only; a plain rule covers every project together. Explain what they permit and whether available results show held, fixed or over-count findings. If a baseline preview is needed, use `rope rules baseline --json` without `--yes`, inspect `unconfirmed`, `silent` and `recorded.findings`, and retain uncertainty about rules whose effective scope is unknown. Count matching permits replacing an old finding with a new one of the same rule in the same file at the same count. See [baselines](https://github.com/outfitter-dev/ropes/blob/main/docs/baseline.md).
 
 ## Report findings
 

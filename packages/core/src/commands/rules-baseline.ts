@@ -5,6 +5,7 @@ import type { CeilingsRecord } from "../contracts/baseline.ts";
 import { SCHEMA_VERSION } from "../contracts/plan.ts";
 import type { RulesBaselineReport } from "../contracts/rules-report.ts";
 import { activeMaxLinesOwner } from "../policy/resolve.ts";
+import { retiredBy } from "../runner/baseline-keys.ts";
 import { nextRecord } from "../runner/baseline-record.ts";
 import type { NextRecord } from "../runner/baseline-record.ts";
 import { runPlan } from "../runner/run.ts";
@@ -34,17 +35,20 @@ const unchangedRecord = (
   incomplete: boolean,
   accepted: number,
   lowered: number,
-  droppedCount: number
+  droppedCount: number,
+  moved: number
 ): boolean =>
   (!first || incomplete) &&
   accepted === 0 &&
   lowered === 0 &&
-  droppedCount === 0;
+  droppedCount === 0 &&
+  moved === 0;
 
 const EMPTY: NextRecord = {
   accepted: 0,
   entries: {},
   lowered: 0,
+  moved: 0,
   pending: [],
   silent: [],
   skipped: 0,
@@ -134,6 +138,9 @@ export const settleBaseline = async (
           gone: new Set(dropped),
           held,
           names: (file) => pathProblem(file) === undefined,
+          retired: upkeep
+            ? undefined
+            : retiredBy(adapters.map(({ descriptor }) => descriptor)),
         });
   // A formatter can run on a file the size checker deliberately skipped.
   const checker = activeMaxLinesOwner(
@@ -175,7 +182,8 @@ export const settleBaseline = async (
     incomplete,
     next.accepted,
     totalLowered,
-    allDropped.length
+    allDropped.length,
+    next.moved
   );
   const wrote = await emitted(target, next.entries, settledCeilings, {
     config,

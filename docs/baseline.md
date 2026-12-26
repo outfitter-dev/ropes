@@ -60,6 +60,29 @@ Each entry is a path relative to the root, then a rule, then how many findings o
 
 A shipped rule is named the same way here, with its tool first: `ast-grep/config/tsconfig-extends`. This differs from `[rules.enforcement]`, which takes a shipped rule ID by itself.
 
+### Counts for one TypeScript project
+
+When `[typescript] projects` names several configs, two of them can check the same file and one can report what the other does not. A count then names the project that reports it, in brackets after the rule:
+
+```json
+{
+  "entries": {
+    "shared/model.ts": {
+      "bun-check/TS4114 (packages/core/tsconfig.json)": 1
+    }
+  },
+  "version": 1
+}
+```
+
+Such a count holds the findings of that project only, so fixing one there leaves no room for a new one in another project. A repository with one project keeps plain rules and version 0.
+
+A plain rule still works when there are several projects. It covers all of them together, as it did before counts could name one. `rope rules baseline --yes` splits a plain count between the projects that still report it, once each of them has checked the file and as long as they report no more than the count allows. Otherwise nothing says which findings are new, and the count stays whole. `rope doctor --fix` never splits a count.
+
+A project whose config is renamed or removed no longer reports anything, so `rope rules baseline --yes` takes its counts out, even for files that no project checks any more. Its findings under the new name block until `--accept-new` records them.
+
+Version 1 is written only once a count names a project. Ropes 0.6.0 and earlier stop on it with exit code 2, so update Ropes everywhere the repository is checked before you commit a version 1 record.
+
 ## What a run does with it
 
 Ropes counts a file's findings for each rule after `[rules.enforcement]` has set their levels.
@@ -70,7 +93,7 @@ Ropes counts a file's findings for each rule after `[rules.enforcement]` has set
 
 A rule that `[rules.enforcement]` already holds at advisory is left alone, and its findings keep that setting as their source. A deadline works with a record: before the date the rule is advisory, and from the date it blocks except for what the record holds.
 
-Matching by count has one blind spot. A change that fixes one old finding and adds one new finding of the same rule in the same file leaves the count where it was, and nothing blocks. The number of findings did not grow.
+Matching by count has one blind spot. A change that fixes one old finding and adds one new finding of the same rule in the same file leaves the count where it was, and nothing blocks. The number of findings did not grow. When a plain count covers several TypeScript projects, that includes a finding fixed in one project and added in another; a count for each project closes that gap.
 
 A renamed file has no entry under its new name, so its findings block until the record names the new path. `rope rules baseline --yes --accept-new` moves them: the old path's entry is removed and the new path's findings are recorded.
 
@@ -88,6 +111,6 @@ A migration comparison treats the record as part of the approved policy: a commi
 
 `rope explain` names the record at the top and, under each file, the counts that apply to it. The plan carries `baseline.file` and `baseline.sha256`, the digest of the file's bytes, and each planned path carries its own `baseline` counts. `check` and `fix` run that same plan.
 
-A result from a repository with a record carries `baseline`, with `held`, the number of findings the record kept from blocking, `fixed`, the number of recorded findings a completed check no longer reports, and `over`, one entry for each file and rule above its count. Exit codes are unchanged.
+A result from a repository with a record carries `baseline`, with `held`, the number of findings the record kept from blocking, `fixed`, the number of recorded findings a completed check no longer reports, and `over`, one entry for each file and rule above its count. Where the count names a project, `rule` does too. Exit codes are unchanged.
 
 The [baseline proof](../packages/cli/tests/baseline.test.ts) runs these cases with a real engine.
