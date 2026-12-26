@@ -2,7 +2,6 @@ import { expect } from "bun:test";
 import path from "node:path";
 
 import { runCheck } from "../src/commands/check.ts";
-import { runDoctor } from "../src/commands/doctor.ts";
 import { recordBaseline } from "../src/commands/rules-baseline.ts";
 import { BASELINE_FILE } from "../src/contracts/baseline.ts";
 import {
@@ -58,7 +57,7 @@ projectsTest(
 );
 
 projectsTest(
-  "a record from before still holds, and doctor --fix names its projects",
+  "a record from before still holds, and rules baseline names its projects",
   async (root) => {
     await write(root, SHARED, missingOverride);
     await write(
@@ -69,12 +68,15 @@ projectsTest(
     const held = await checked(root);
     expect(held.outcome).toBe("clean");
     expect(held.baseline).toEqual({ fixed: 0, held: 1, over: [] });
-    const fixed = await runDoctor({ cwd: root, fix: true, paths: [] }, deps);
+    const fixed = await recordBaseline(
+      { cwd: root, paths: [], yes: true },
+      deps
+    );
     if (!fixed.ok) {
       throw new Error(fixed.error);
     }
-    expect(fixed.value.baseline).toMatchObject({ lowered: 0, written: true });
-    expect(fixed.value.baseline?.notes.join(" ")).toContain("1 recorded");
+    expect(fixed.value).toMatchObject({ lowered: 0, written: true });
+    expect(fixed.value.notes.join(" ")).toContain("1 recorded");
     expect(await record(root)).toEqual({
       entries: { [SHARED]: { [`${RULE} (${CORE})`]: 1 } },
       version: 1,

@@ -16,6 +16,7 @@ import {
   splitByProject,
   splitRule,
   tally,
+  withoutRetired,
 } from "./baseline-keys.ts";
 import { watch } from "./baseline-watch.ts";
 import { checkedBy } from "./baseline.ts";
@@ -90,7 +91,7 @@ const settle = (
 export const nextRecord = (
   plan: Plan,
   steps: readonly StepResult[],
-  current: ReadonlyMap<string, Recorded> | undefined,
+  record: ReadonlyMap<string, Recorded> | undefined,
   options: {
     readonly acceptNew: boolean;
     readonly ceilings?: CeilingsRecord | undefined;
@@ -101,6 +102,8 @@ export const nextRecord = (
     readonly confirmedOnly?: boolean;
     /** False for a path the record's reader would refuse. */
     readonly names?: (file: string) => boolean;
+    /** True for a count of a project the config no longer names. */
+    readonly retired?: ((key: string) => boolean) | undefined;
   }
 ): NextRecord => {
   const named = options.names ?? (() => true);
@@ -112,11 +115,16 @@ export const nextRecord = (
   // findings of any level say that one was fixed.
   const present = tally(steps, (finding) => toolOwned(finding.rule));
   const checked = checkedBy(plan, steps);
-  const accepting = options.acceptNew || current === undefined;
+  const accepting = options.acceptNew || record === undefined;
   const held = options.held ?? new Set<string>();
+  const { current, lowered: retired } = withoutRetired(
+    record ?? new Map<string, Recorded>(),
+    held,
+    options.retired ?? (() => false)
+  );
   const planned = new Map(plan.paths.map((entry) => [entry.path, entry]));
   const entries = new Map<string, Recorded>(
-    [...(current ?? [])].filter(
+    [...current].filter(
       ([file]) =>
         held.has(file) || (!planned.has(file) && !options.gone.has(file))
     )
@@ -125,7 +133,7 @@ export const nextRecord = (
   const pending: PendingRecord[] = [];
   const several = severalProjects(plan);
   let accepted = 0;
-  let lowered = 0;
+  let lowered = retired;
   let moved = 0;
   for (const [file, entry] of planned) {
     if (held.has(file)) {
@@ -137,9 +145,10 @@ export const nextRecord = (
     };
     const accepts = (rule: string): boolean =>
       accepting && !ceilingSupersedes(options.ceilings, file, rule);
-    const split = splitByProject(current?.get(file) ?? {}, present.get(file), {
+    const split = splitByProject(current.get(file) ?? {}, present.get(file), {
       accepting: accepts,
-      splits: (rule) => several(rule) && ran(rule),
+      splits: (rule) =>
+        options.confirmedOnly !== true && several(rule) && ran(rule),
     });
     const before = split.recorded;
     moved += split.moved;

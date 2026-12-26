@@ -22,12 +22,18 @@ export const PROJECT_BASELINE_VERSION = 1;
 export const recordedKey = (rule: string, project?: string): string =>
   project === undefined ? rule : `${rule} (${project})`;
 
+/** A repository names its own rules as it likes, so nothing is read from one. */
+const LOCAL_RULE = /^[^/]+\/local\//u;
+
 /** Reads a key back. No tool puts a space before a bracket in a rule name. */
 export const parseRecordedKey = (
   key: string
 ): { readonly project?: string; readonly rule: string } => {
   const open = key.indexOf(" (");
-  return open > 0 && key.endsWith(")") && key.length > open + 3
+  return open > 0 &&
+    !LOCAL_RULE.test(key) &&
+    key.endsWith(")") &&
+    key.length > open + 3
     ? { project: key.slice(open + 2, -1), rule: key.slice(0, open) }
     : { rule: key };
 };

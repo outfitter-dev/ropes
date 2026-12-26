@@ -1,6 +1,5 @@
 import { BASELINE_FILE } from "../contracts/baseline.ts";
 import type { BaselineUpkeep } from "../contracts/doctor.ts";
-import { movedNotes } from "./baseline-notes.ts";
 import { absentFrom, strayBaseline } from "./baseline-paths.ts";
 import { readBaseline } from "./baseline.ts";
 import { prepare } from "./prepare.ts";
@@ -84,7 +83,7 @@ const baselineUpkeep = async (
   if (!ran.ok) {
     return { baseline: { ...NOTHING, problem: ran.error } };
   }
-  const { moved, report: settled, skipped } = ran.value;
+  const { report: settled, skipped } = ran.value;
   return {
     baseline: {
       checked: true,
@@ -93,14 +92,11 @@ const baselineUpkeep = async (
       file: settled.file,
       incomplete: settled.incomplete,
       lowered: settled.lowered,
-      notes: [
-        ...movedNotes(moved),
-        ...(settled.incomplete
-          ? [
-              "A step could not run, so no count is lowered for it. `rope check` says which.",
-            ]
-          : []),
-      ],
+      notes: settled.incomplete
+        ? [
+            "A step could not run, so no count is lowered for it. `rope check` says which.",
+          ]
+        : [],
       skipped,
       written: settled.written,
     },

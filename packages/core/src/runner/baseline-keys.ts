@@ -1,3 +1,4 @@
+import type { AdapterDescriptor } from "../adapters/adapter.ts";
 import { parseRecordedKey, recordedKey } from "../contracts/baseline.ts";
 import type { Recorded } from "../contracts/baseline.ts";
 import type { Finding } from "../contracts/finding.ts";
@@ -117,6 +118,58 @@ export const severalProjects = (plan: Plan): ((rule: string) => boolean) => {
 export const planned = (entry: PlannedPath, key: string): boolean => {
   const { tool } = splitRule(parseRecordedKey(key).rule);
   return entry.steps.some((step) => step.adapter === tool);
+};
+
+/**
+ * Whether a count belongs to a project the config no longer names. While the
+ * tool still runs by project, nothing can report under that name again,
+ * whichever files the project held. A tool with no project left, such as one
+ * that is switched off, keeps its counts.
+ */
+export const retiredBy = (
+  descriptors: readonly Pick<AdapterDescriptor, "id" | "project">[]
+): ((key: string) => boolean) => {
+  const bound = descriptors.filter(({ project }) => project !== undefined);
+  const tools = new Set(bound.map(({ id }) => id));
+  const named = new Set(
+    bound.map(({ id, project }) => recordedKey(id, project?.file))
+  );
+  return (key) => {
+    const { project, rule } = parseRecordedKey(key);
+    const { tool } = splitRule(rule);
+    return (
+      project !== undefined &&
+      tools.has(tool) &&
+      !named.has(recordedKey(tool, project))
+    );
+  };
+};
+
+/** The record without retired counts, and how many findings those held. */
+export const withoutRetired = (
+  current: ReadonlyMap<string, Recorded>,
+  held: ReadonlySet<string>,
+  retired: (key: string) => boolean
+): {
+  readonly current: ReadonlyMap<string, Recorded>;
+  readonly lowered: number;
+} => {
+  let lowered = 0;
+  const kept = new Map<string, Recorded>();
+  for (const [file, recorded] of current) {
+    const left: Record<string, number> = {};
+    for (const [key, count] of Object.entries(recorded)) {
+      if (!held.has(file) && retired(key)) {
+        lowered += count;
+      } else {
+        left[key] = count;
+      }
+    }
+    if (Object.keys(left).length > 0) {
+      kept.set(file, left);
+    }
+  }
+  return { current: kept, lowered };
 };
 
 /**

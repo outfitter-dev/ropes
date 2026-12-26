@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
 
-import { BASELINE_FILE } from "../src/contracts/baseline.ts";
+import { BASELINE_FILE, parseRecordedKey } from "../src/contracts/baseline.ts";
 import type { Recorded } from "../src/contracts/baseline.ts";
 import type { Finding } from "../src/contracts/finding.ts";
 import { SCHEMA_VERSION } from "../src/contracts/plan.ts";
 import type { Plan } from "../src/contracts/plan.ts";
 import type { StepResult } from "../src/contracts/result.ts";
+import { retiredBy } from "../src/runner/baseline-keys.ts";
 import { nextRecord } from "../src/runner/baseline-record.ts";
 import { hold } from "../src/runner/baseline.ts";
 
@@ -156,16 +157,54 @@ test("a plain count is split between the projects that still report it", () => {
   });
 });
 
-test("upkeep splits a plain count without lowering what it cannot confirm", () => {
+test("upkeep leaves a plain count whole, for a person to split", () => {
   const upkeep = recordAfter([A, B], { [RULE]: 3 }, found({ [A]: 1, [B]: 1 }), {
     confirmedOnly: true,
   });
   expect(upkeep).toMatchObject({
-    entries: { [FILE]: { [IN_A]: 1, [IN_B]: 1, [RULE]: 1 } },
+    entries: { [FILE]: { [RULE]: 3 } },
     lowered: 0,
-    moved: 2,
-    skipped: 1,
+    moved: 0,
   });
+});
+
+test("counts of a project the config dropped go, whatever still checks the file", () => {
+  const OLD = "fake/T1 (old/project.json)";
+  const LOCAL = "fake/local/no-debug (server)";
+  const retired = retiredBy([
+    { id: "fake", project: { file: A, inputs: new Set<string>() } },
+  ]);
+  const unplanned = "old/only.ts";
+  const sparse = "old/sparse.ts";
+  const next = nextRecord(
+    planWith([]),
+    [],
+    new Map<string, Recorded>([
+      [FILE, { [IN_A]: 1, [OLD]: 2 }],
+      [unplanned, { [LOCAL]: 1, [OLD]: 3, "off/T1 (old/project.json)": 1 }],
+      [sparse, { [OLD]: 4 }],
+    ]),
+    {
+      acceptNew: false,
+      gone: new Set(),
+      held: new Set([sparse]),
+      retired,
+    }
+  );
+  expect(next.entries).toEqual({
+    [FILE]: { [IN_A]: 1 },
+    [sparse]: { [OLD]: 4 },
+    [unplanned]: { [LOCAL]: 1, "off/T1 (old/project.json)": 1 },
+  });
+  expect(next.lowered).toBe(5);
+  // A tool that is switched off is still listed, without a project.
+  expect(retiredBy([{ id: "fake" }])(OLD)).toBe(false);
+});
+
+test("a local rule whose name ends in brackets names no project", () => {
+  const key = "fake/local/no-debug (server)";
+  expect(parseRecordedKey(key)).toEqual({ rule: key });
+  expect(parseRecordedKey(IN_A)).toEqual({ project: A, rule: RULE });
 });
 
 test("the count of a project the plan no longer has comes down", () => {

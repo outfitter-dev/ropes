@@ -5,6 +5,7 @@ import type { CeilingsRecord } from "../contracts/baseline.ts";
 import { SCHEMA_VERSION } from "../contracts/plan.ts";
 import type { RulesBaselineReport } from "../contracts/rules-report.ts";
 import { activeMaxLinesOwner } from "../policy/resolve.ts";
+import { retiredBy } from "../runner/baseline-keys.ts";
 import { nextRecord } from "../runner/baseline-record.ts";
 import type { NextRecord } from "../runner/baseline-record.ts";
 import { runPlan } from "../runner/run.ts";
@@ -55,8 +56,6 @@ const EMPTY: NextRecord = {
 };
 
 export interface Settled {
-  /** Recorded findings now counted for the project that reports them. */
-  readonly moved: number;
   readonly report: RulesBaselineReport;
   readonly reproject: boolean;
   /** Lowerings left alone because nothing confirms them. */
@@ -139,6 +138,9 @@ export const settleBaseline = async (
           gone: new Set(dropped),
           held,
           names: (file) => pathProblem(file) === undefined,
+          retired: upkeep
+            ? undefined
+            : retiredBy(adapters.map(({ descriptor }) => descriptor)),
         });
   // A formatter can run on a file the size checker deliberately skipped.
   const checker = activeMaxLinesOwner(
@@ -196,7 +198,6 @@ export const settleBaseline = async (
   return {
     ok: true,
     value: {
-      moved: next.moved,
       report: {
         accepted: next.accepted,
         action: "baseline",

@@ -10,7 +10,7 @@ const plural = (count: number, one: string, many: string): string =>
   `${count} ${count === 1 ? one : many}`;
 
 /** Says why the record changes when no count goes up or down. */
-export const movedNotes = (moved: number): string[] =>
+const movedNotes = (moved: number): string[] =>
   moved === 0
     ? []
     : [

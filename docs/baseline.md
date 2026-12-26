@@ -77,9 +77,9 @@ When `[typescript] projects` names several configs, two of them can check the sa
 
 Such a count holds the findings of that project only, so fixing one there leaves no room for a new one in another project. A repository with one project keeps plain rules and version 0.
 
-A plain rule still works when there are several projects. It covers all of them together, as it did before counts could name one. `rope rules baseline --yes` and `rope doctor --fix` split a plain count between the projects that still report it, once each of them has checked the file and as long as they report no more than the count allows. Otherwise nothing says which findings are new, and the count stays whole.
+A plain rule still works when there are several projects. It covers all of them together, as it did before counts could name one. `rope rules baseline --yes` splits a plain count between the projects that still report it, once each of them has checked the file and as long as they report no more than the count allows. Otherwise nothing says which findings are new, and the count stays whole. `rope doctor --fix` never splits a count.
 
-A project whose config is renamed or removed no longer reports anything, so `rope rules baseline --yes` takes its counts out. Its findings under the new name block until `--accept-new` records them.
+A project whose config is renamed or removed no longer reports anything, so `rope rules baseline --yes` takes its counts out, even for files that no project checks any more. Its findings under the new name block until `--accept-new` records them.
 
 Version 1 is written only once a count names a project. Ropes 0.6.0 and earlier stop on it with exit code 2, so update Ropes everywhere the repository is checked before you commit a version 1 record.
 
