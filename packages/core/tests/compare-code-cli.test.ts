@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { CompareReportSchema } from "../src/contracts/compare.ts";
 import { checkoutAt, fixtureGit } from "./acceptance-repo.ts";
+import type { Checkout } from "./acceptance-repo.ts";
 
 const policy = `pilot = 0
 
@@ -24,7 +25,15 @@ const rule = `module.exports = {
 };
 `;
 
-test("compare names only explicitly allowed custom rules and retains their findings", async () => {
+/** Runs one case in its own repository, or says why it could not. */
+const withNamedRule = async (
+  run: (named: {
+    compare: (...args: string[]) => ReturnType<Checkout["rope"]>;
+    files: Checkout["files"];
+    root: string;
+    runner: string;
+  }) => Promise<void>
+): Promise<void> => {
   const bin = path.resolve(import.meta.dir, "../../../node_modules/.bin");
   const search = [Bun.env.PATH, bin].join(path.delimiter);
   if (
@@ -50,7 +59,15 @@ test("compare names only explicitly allowed custom rules and retains their findi
     await Bun.write(path.join(root, "README.md"), "# Title\n\nTODO later\n");
     await Bun.write(path.join(root, "rules/no-todo.cjs"), rule);
     await Bun.write(runner, '{"customRules":["./rules/no-todo.cjs"]}');
-    const before = await repo.files();
+    await run({ compare, files: repo.files, root, runner });
+  } finally {
+    await rm(root, { force: true, recursive: true });
+  }
+};
+
+test("compare refuses custom rules that nobody named", async () => {
+  await withNamedRule(async ({ compare, files, root, runner }) => {
+    const before = await files();
     const noFlag = await compare("--json");
     expect(noFlag.exitCode).toBe(2);
     expect(
@@ -61,24 +78,7 @@ test("compare names only explicitly allowed custom rules and retains their findi
     expect(typo.stderr).toContain(
       "config, extensions, markdownlint, reviewed-docs"
     );
-
-    const allowed = await compare("--allow-code", "reviewed-docs", "--json");
-    const report = CompareReportSchema.parse(JSON.parse(allowed.stdout));
-    expect(allowed.exitCode).toBe(1);
-    expect(report.allowedCode).toEqual(["reviewed-docs"]);
-    const found = report.findings.find(
-      (item) => item.replaces === "markdownlint"
-    );
-    expect(found).toMatchObject({
-      ranCode: [{ file: "rules/no-todo.cjs", kind: "extensions" }],
-      replacedOnly: [{ line: 3, path: "README.md", rule: "NO-TODO" }],
-    });
-    const plain = await compare("--allow-code=reviewed-docs");
-    expect(plain.stdout).toContain("--allow-code=reviewed-docs");
-    expect(plain.stdout).toContain(
-      "rules/no-todo.cjs  (extensions, for markdownlint)"
-    );
-    expect(await repo.files()).toEqual(before);
+    expect(await files()).toEqual(before);
 
     await Bun.write(
       path.join(root, "rules/other.cjs"),
@@ -97,7 +97,28 @@ test("compare names only explicitly allowed custom rules and retains their findi
     );
     expect(entry?.reason).toContain("rules/other.cjs");
     expect(entry?.ranCode).toBeUndefined();
-  } finally {
-    await rm(root, { force: true, recursive: true });
-  }
+  });
+}, 30_000);
+
+test("compare runs a named custom rule and retains its findings", async () => {
+  await withNamedRule(async ({ compare, files }) => {
+    const before = await files();
+    const allowed = await compare("--allow-code", "reviewed-docs", "--json");
+    const report = CompareReportSchema.parse(JSON.parse(allowed.stdout));
+    expect(allowed.exitCode).toBe(1);
+    expect(report.allowedCode).toEqual(["reviewed-docs"]);
+    const found = report.findings.find(
+      (item) => item.replaces === "markdownlint"
+    );
+    expect(found).toMatchObject({
+      ranCode: [{ file: "rules/no-todo.cjs", kind: "extensions" }],
+      replacedOnly: [{ line: 3, path: "README.md", rule: "NO-TODO" }],
+    });
+    const plain = await compare("--allow-code=reviewed-docs");
+    expect(plain.stdout).toContain("--allow-code=reviewed-docs");
+    expect(plain.stdout).toContain(
+      "rules/no-todo.cjs  (extensions, for markdownlint)"
+    );
+    expect(await files()).toEqual(before);
+  });
 }, 30_000);

@@ -17,7 +17,11 @@ import { accepted, args, commit, fixed } from "./cleanup-fixture.ts";
 
 const ROPE = new URL("../src/cli.ts", import.meta.url);
 
-test("cleanup preserves accepted debt and blocks replacements and reintroductions", async () => {
+const checkFrom =
+  (root: string, approved: string) => (parent: string, candidate: string) =>
+    runEntry(ROPE, ["check", ...args(approved, parent, candidate)], root);
+
+test("cleanup preserves accepted debt and never counts a finding twice", async () => {
   if (Bun.which("ast-grep") === null) {
     console.warn(
       "skipped: ast-grep is not on PATH, so cleanup proof did not run"
@@ -28,12 +32,7 @@ test("cleanup preserves accepted debt and blocks replacements and reintroduction
     const policy = await accepted(main.root);
     await fixed(main.root, "a");
     const first = await commit(main.root);
-    const invoke = (parent: string, candidate: string) =>
-      runEntry(
-        ROPE,
-        ["check", ...args(policy.approved, parent, candidate)],
-        main.root
-      );
+    const invoke = checkFrom(main.root, policy.approved);
     const ran = await invoke(policy.approved, first);
     expect(ran.exitCode).toBe(0);
     const report = CleanupReportSchema.parse(json(ran));
@@ -66,45 +65,6 @@ test("cleanup preserves accepted debt and blocks replacements and reintroduction
     );
     expect(plan.exitCode).toBe(0);
     expect(json(plan)).toMatchObject({ evidence: "planned", zero: null });
-    await Bun.write(path.join(main.root, "b/tsconfig.json"), "\n\n{}\n");
-    const shifted = await commit(main.root);
-    const shiftedRun = await invoke(first, shifted);
-    expect(shiftedRun.exitCode).toBe(0);
-    await Bun.write(path.join(main.root, "a/tsconfig.json"), "{}\n");
-    await fixed(main.root, "b");
-    const restored = await commit(main.root);
-    const failed = await invoke(shifted, restored);
-    expect(failed.exitCode).toBe(1);
-    expect(json(failed)).toMatchObject({
-      reintroduced: [{ path: "a/tsconfig.json" }],
-      zero: false,
-    });
-    await rename(path.join(main.root, "c"), path.join(main.root, "new"));
-    const renamed = await commit(main.root);
-    const renameResult = await invoke(restored, renamed);
-    expect(renameResult.exitCode).toBe(1);
-    expect(json(renameResult)).toMatchObject({
-      introduced: [{ path: "new/tsconfig.json" }],
-    });
-    const unchanged = await commit(main.root);
-    const descendant = await invoke(renamed, unchanged);
-    expect(descendant.exitCode).toBe(1);
-    expect(json(descendant)).toMatchObject({
-      reintroduced: [{ path: "a/tsconfig.json" }],
-    });
-    await Bun.write(path.join(main.root, "note.txt"), "staged work\n");
-    await fixtureGit(main.root, "add", "note.txt");
-    await Bun.write(
-      path.join(main.root, "a/tsconfig.json"),
-      "dirty worktree\n"
-    );
-    const beforeIndex = await gitText(main.root, "ls-files", "--stage", "-z");
-    const beforeDiff = await gitText(main.root, "diff", "--binary");
-    await invoke(renamed, unchanged);
-    expect(await gitText(main.root, "ls-files", "--stage", "-z")).toBe(
-      beforeIndex
-    );
-    expect(await gitText(main.root, "diff", "--binary")).toBe(beforeDiff);
 
     const duplicate = {
       ...report.scans.candidate,
@@ -162,5 +122,58 @@ test("cleanup preserves accepted debt and blocks replacements and reintroduction
       []
     );
     expect(native.outcome).toBe("findings");
+  });
+}, 30_000);
+
+test("cleanup blocks replacements and reintroductions without touching the worktree", async () => {
+  if (Bun.which("ast-grep") === null) {
+    console.warn(
+      "skipped: ast-grep is not on PATH, so cleanup proof did not run"
+    );
+    return;
+  }
+  await withFixture(async ({ main }) => {
+    const policy = await accepted(main.root);
+    await fixed(main.root, "a");
+    const first = await commit(main.root);
+    const invoke = checkFrom(main.root, policy.approved);
+    await Bun.write(path.join(main.root, "b/tsconfig.json"), "\n\n{}\n");
+    const shifted = await commit(main.root);
+    const shiftedRun = await invoke(first, shifted);
+    expect(shiftedRun.exitCode).toBe(0);
+    await Bun.write(path.join(main.root, "a/tsconfig.json"), "{}\n");
+    await fixed(main.root, "b");
+    const restored = await commit(main.root);
+    const failed = await invoke(shifted, restored);
+    expect(failed.exitCode).toBe(1);
+    expect(json(failed)).toMatchObject({
+      reintroduced: [{ path: "a/tsconfig.json" }],
+      zero: false,
+    });
+    await rename(path.join(main.root, "c"), path.join(main.root, "new"));
+    const renamed = await commit(main.root);
+    const renameResult = await invoke(restored, renamed);
+    expect(renameResult.exitCode).toBe(1);
+    expect(json(renameResult)).toMatchObject({
+      introduced: [{ path: "new/tsconfig.json" }],
+    });
+    const unchanged = await commit(main.root);
+    await Bun.write(path.join(main.root, "note.txt"), "staged work\n");
+    await fixtureGit(main.root, "add", "note.txt");
+    await Bun.write(
+      path.join(main.root, "a/tsconfig.json"),
+      "dirty worktree\n"
+    );
+    const beforeIndex = await gitText(main.root, "ls-files", "--stage", "-z");
+    const beforeDiff = await gitText(main.root, "diff", "--binary");
+    const descendant = await invoke(renamed, unchanged);
+    expect(descendant.exitCode).toBe(1);
+    expect(json(descendant)).toMatchObject({
+      reintroduced: [{ path: "a/tsconfig.json" }],
+    });
+    expect(await gitText(main.root, "ls-files", "--stage", "-z")).toBe(
+      beforeIndex
+    );
+    expect(await gitText(main.root, "diff", "--binary")).toBe(beforeDiff);
   });
 }, 30_000);
