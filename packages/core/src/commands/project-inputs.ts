@@ -1,7 +1,7 @@
 import type { Adapter } from "../adapters/adapter.ts";
 import { toRootRelative } from "../config/root.ts";
 import type { RopesConfig } from "../contracts/config.ts";
-import type { Plan } from "../contracts/plan.ts";
+import type { Plan, Selection } from "../contracts/plan.ts";
 import { probeAdapter, versionProblem } from "../runner/ready.ts";
 import type { Operation } from "./command.ts";
 import type { Prepared } from "./prepare.ts";
@@ -11,6 +11,7 @@ import type { GatheredSelection } from "./selection.ts";
 interface ProjectSelection {
   readonly adapters: readonly Adapter[];
   readonly all: readonly string[];
+  readonly selection: Selection;
 }
 
 /** A static command cannot start the compiler to establish a complete project plan. */
@@ -88,6 +89,16 @@ export const previewProjects = async ({
 const unbound = (tool: string) =>
   `${tool} did not provide a nonempty, read-only project`;
 
+/**
+ * A partial run cannot check a whole project, so the adapter gets no step.
+ * An empty project keeps its file types in the default scope, and the other
+ * tools still see the files they would see in a workspace run.
+ */
+const withoutProject = (adapter: Adapter, file: string): Adapter => ({
+  ...adapter,
+  descriptor: { ...adapter.descriptor, project: { file, inputs: new Set() } },
+});
+
 /** Bind explicit projects to their inputs without widening the Git selection for other engines. */
 export const projectInputs = async (
   adapters: readonly Adapter[],
@@ -102,20 +113,17 @@ export const projectInputs = async (
 ): Promise<Operation<ProjectSelection>> => {
   const result: Adapter[] = [];
   const all = new Set(selection.all);
+  const omitted: string[] = [];
   for (const adapter of adapters) {
-    const resolve = options.ask
-      ? adapter.project?.(config)?.resolve
-      : undefined;
-    if (resolve === undefined) {
+    const project = options.ask ? adapter.project?.(config) : undefined;
+    if (project === undefined) {
       result.push(adapter);
       continue;
     }
     if (selection.selection.kind !== "workspace") {
-      return {
-        error:
-          "Project checks require a workspace selection. Remove explicit paths or --changes.",
-        ok: false,
-      };
+      result.push(withoutProject(adapter, project.named.join(", ")));
+      omitted.push(...project.named);
+      continue;
     }
     const { descriptor } = adapter;
     const problem = await toolProblem(
@@ -126,7 +134,7 @@ export const projectInputs = async (
     if (problem !== undefined) {
       return { error: problem, ok: false };
     }
-    const bound = await resolve(
+    const bound = await project.resolve(
       options.root,
       selection.present,
       options.checkout
@@ -138,17 +146,17 @@ export const projectInputs = async (
     // repeat another, so a pass in one cannot stand in for another.
     const named = new Set<string>();
     for (const { descriptor: engine } of bound.adapters) {
-      const { project } = engine;
+      const { project: program } = engine;
       if (
-        project === undefined ||
-        project.inputs.size === 0 ||
+        program === undefined ||
+        program.inputs.size === 0 ||
         engine.writes ||
-        named.has(project.file)
+        named.has(program.file)
       ) {
         return { error: unbound(descriptor.tool), ok: false };
       }
-      named.add(project.file);
-      for (const file of project.inputs) {
+      named.add(program.file);
+      for (const file of program.inputs) {
         all.add(file);
       }
     }
@@ -157,8 +165,26 @@ export const projectInputs = async (
     }
     result.push(...bound.adapters);
   }
-  return { ok: true, value: { adapters: result, all: [...all] } };
+  return {
+    ok: true,
+    value: {
+      adapters: result,
+      all: [...all],
+      selection:
+        selection.selection.kind === "workspace" || omitted.length === 0
+          ? selection.selection
+          : { ...selection.selection, omittedProjects: omitted },
+    },
+  };
 };
+
+/** For a command whose answer would mislead with the project checks missing. */
+export const omittedProjectProblem = ({
+  selection,
+}: Plan): string | undefined =>
+  selection.kind === "workspace" || selection.omittedProjects === undefined
+    ? undefined
+    : "Project checks require a workspace selection. Remove explicit paths or --changes.";
 
 /** Check the final plan, even if policy removed every step for this project. */
 export const omittedInput = (

@@ -5,6 +5,7 @@ import type { Operation, ReadRequest } from "./command.ts";
 import { evaluationAt } from "./evaluation.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps } from "./prepare.ts";
+import { omittedProjectProblem } from "./project-inputs.ts";
 import { toolIgnores } from "./tool-ignores.ts";
 
 export interface PolicyImpactRequest extends ReadRequest {
@@ -41,6 +42,10 @@ export const runPolicyImpact = async (
   );
   if (!prepared.ok) {
     return prepared;
+  }
+  const partial = omittedProjectProblem(prepared.value.plan);
+  if (partial !== undefined) {
+    return { error: partial, ok: false };
   }
   const observed = await runPlan(prepared.value.plan, prepared.value.adapters, {
     mode: "check",

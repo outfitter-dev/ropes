@@ -24,6 +24,7 @@ import { compareRules } from "./compare-rules.ts";
 import { compareExitCode, verdictOf } from "./compare-verdict.ts";
 import { prepare } from "./prepare.ts";
 import type { CommandDeps, Prepared } from "./prepare.ts";
+import { omittedProjectProblem } from "./project-inputs.ts";
 import { toolIgnores } from "./tool-ignores.ts";
 
 /** Why Ropes does not hand `file` to the adapter, though its tool reads it. */
@@ -170,6 +171,10 @@ export const runCompare = async (
     return prepared;
   }
   const { adapters, config, plan, present } = prepared.value;
+  const partial = omittedProjectProblem(plan);
+  if (partial !== undefined) {
+    return { error: partial, ok: false };
+  }
   const allow = allowing(request.allowCode, adapters, config.compare);
   if (!allow.ok) {
     return allow;

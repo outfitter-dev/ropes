@@ -117,7 +117,7 @@ export const prepare = async (
   }
   const { adapters } = projects.value;
   let { all } = projects.value;
-  let { selection } = gathered.value;
+  let { selection } = projects.value;
   let diffFocus: PathPlanInput["diffFocus"];
   const protectedPaths = await protectedPathsAt(root.root, effectiveConfig, [
     ...all,

@@ -5,7 +5,10 @@ import type { Plan } from "../contracts/plan.ts";
 import { EXIT_CODE, exitCodeOf } from "../contracts/result.ts";
 import { changeAt, unifiedDiff } from "../render/diff.ts";
 import { renderFix, renderFixJson } from "../render/fix.ts";
-import { selectionNotices } from "../render/selection.ts";
+import {
+  omittedProjectNotices,
+  selectionNotices,
+} from "../render/selection.ts";
 import { runPlan, writesIn } from "../runner/run.ts";
 import type {
   Command,
@@ -80,7 +83,11 @@ const apply = async (
   const diffs = plan.paths.map((entry, index) =>
     unifiedDiff(entry.path, before[index] ?? "", after[index] ?? "")
   );
-  const notices = [...(ran.notices ?? []), ...selectionNotices(plan.selection)];
+  const notices = [
+    ...(ran.notices ?? []),
+    ...selectionNotices(plan.selection),
+    ...omittedProjectNotices(plan.selection),
+  ];
   return {
     ok: true,
     value: {

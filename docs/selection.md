@@ -14,7 +14,7 @@ A relative path is read from the directory you ran the command in, so `rope chec
 
 A path that does not exist, or that sits outside the root, ends the run with exit code 2. Ropes does not skip it quietly.
 
-A [complete TypeScript project](typescript-standard.md#check-complete-projects) requires a workspace selection. Its compiler can add ignored or generated inputs to its read-only step. Those inputs stay out of other tools' batches unless the other tools already select them independently.
+A [complete TypeScript project](typescript-standard.md#check-complete-projects) is checked only when you pass no paths and no `--changes`. A partial `explain`, `check` or `fix` leaves the project check out, runs every other check, and says that types were not checked. `rope compare` and `rope policy impact` refuse a partial selection instead, because their answer would be incomplete. In a full run, the compiler can add ignored or generated inputs to its read-only step. Those inputs stay out of other tools' batches unless the other tools already select them independently.
 
 ## Which files a directory brings in
 

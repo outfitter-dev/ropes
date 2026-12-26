@@ -25,6 +25,8 @@ export type SettledProjects =
 
 /** Inputs of the configured projects, before and after setup repair. */
 export interface ConfiguredProject {
+  /** The projects the config names, for a run that leaves them out. */
+  readonly named: readonly string[];
   /** Known even if the current setup is broken. */
   readonly prerequisites: readonly string[];
   /** Additional local paths to copy before validating the repaired project. */

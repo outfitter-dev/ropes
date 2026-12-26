@@ -31,6 +31,27 @@ export const selectionLines = (selection: Selection): string[] => {
   return lines;
 };
 
+const SHOWN_PROJECTS = 3;
+
+/**
+ * Says which project checks a partial run left out, so a clean result is
+ * never read as a type check that passed.
+ */
+export const omittedProjectNotices = (selection: Selection): string[] => {
+  if (
+    selection.kind === "workspace" ||
+    selection.omittedProjects === undefined
+  ) {
+    return [];
+  }
+  const { omittedProjects: names } = selection;
+  const more = names.length - SHOWN_PROJECTS;
+  const listed = names.slice(0, SHOWN_PROJECTS).join(", ");
+  return [
+    `Types were not checked. A partial run leaves out the ${names.length === 1 ? "project" : `${names.length} projects`} in \`typescript.projects\` (${listed}${more > 0 ? ` and ${more} more` : ""}). Run \`rope check\` without paths or --changes to check them.`,
+  ];
+};
+
 /** Machine- and human-visible notices attached to check/fix results for partial runs. */
 export const selectionNotices = (selection: Selection): string[] => {
   if (selection.kind !== "changes") {

@@ -14,7 +14,7 @@ import { evaluationLines } from "./evaluation.ts";
 import { factsBlock } from "./facts.ts";
 import { groupHeading, groupPlannedPaths } from "./plan-groups.ts";
 import { localRulesBlock, rulesBlock } from "./rules.ts";
-import { selectionLines } from "./selection.ts";
+import { omittedProjectNotices, selectionLines } from "./selection.ts";
 
 export type { ToolStatus } from "../contracts/doctor.ts";
 
@@ -240,6 +240,7 @@ export const renderPlan = (
     ].join("\n"),
     ...evaluationLines(plan.evaluation),
     ...selectionLines(plan.selection),
+    ...omittedProjectNotices(plan.selection).map((notice) => `Note: ${notice}`),
     ...blocks,
     ...scopedSteps(plan.batches),
     ...(plan.facts === undefined ? [] : [factsBlock(plan.facts)]),

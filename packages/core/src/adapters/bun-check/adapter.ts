@@ -104,6 +104,7 @@ export const bunCheckAdapter = (options: BunCheckOptions = {}): Adapter => {
       typescript === undefined
         ? undefined
         : {
+            named: typescript.projects,
             prerequisites: [
               ...typescript.projects,
               ...typescript.requiredInputs,
