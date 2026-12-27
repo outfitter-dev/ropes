@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { rename, rm, symlink } from "node:fs/promises";
 import path from "node:path";
 
+import { explain } from "../src/index.ts";
 import {
   ALPHA,
   BETA,
@@ -211,6 +212,11 @@ test("a manifest that links inside the repository starts lint when named", async
     const request = { paths: ["skillset.yaml"] };
     const { code, files } = await bench.run(request);
     expect([code, files["skillset.yaml"]]).toEqual([0, "passed"]);
+    // Other checks still see the file that the link leads to.
+    const plan = await explain({ cwd: bench.root, ...request });
+    expect(
+      plan.ok ? plan.value.plan.paths.map((entry) => entry.path) : plan.error
+    ).toEqual(["skillset.yaml", "shared.yaml"]);
     expect(await bench.starts()).toHaveLength(1);
     // A staged check vouches for one index entry, which a link does not hold.
     expect(

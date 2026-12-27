@@ -22,15 +22,18 @@ export type SelectResult =
 
 /** Files an adapter owns, which selection treats apart from the others. */
 interface OwnedNames {
-  /** Kept under their own name when they are links, as the engine knows them. */
+  /** Planned under their own name too when they are links, as the engine knows them. */
   readonly byName: readonly string[];
   /** May be named before they exist, because an adapter writes them. */
   readonly kept: readonly string[];
 }
 
 type Expanded =
-  | { readonly kind: "file"; readonly path: string }
-  | { readonly kind: "dir"; readonly path: string; readonly files: string[] }
+  | {
+      readonly kind: "file" | "dir";
+      readonly path: string;
+      readonly files: string[];
+    }
   | { readonly kind: "error"; readonly error: string };
 
 /** The name a caller typed, with only the folders above it resolved. */
@@ -56,24 +59,27 @@ const expand = async (
   if (!relative.ok) {
     return { error: describeRootError(relative.error), kind: "error" };
   }
-  const typed = await typedName(root, cwd, selected);
-  if (typed !== undefined && byName.includes(typed)) {
-    return { kind: "file", path: typed };
-  }
   try {
     const stats = await stat(path.join(root.root, relative.value));
-    return stats.isDirectory()
-      ? {
-          files: await filesUnder(root, relative.value),
-          kind: "dir",
-          path: relative.value,
-        }
-      : { kind: "file", path: relative.value };
+    const typed = await typedName(root, cwd, selected);
+    if (stats.isDirectory()) {
+      const files = await filesUnder(root, relative.value);
+      return { files, kind: "dir", path: relative.value };
+    }
+    // The link is for the engine that starts from it, and its target for the rest.
+    const links = byName.filter(
+      (name) => name === typed && name !== relative.value
+    );
+    return {
+      files: [...links, relative.value],
+      kind: "file",
+      path: relative.value,
+    };
   } catch {
     // A file an adapter keeps can be named before it exists: writing it is
     // what the caller is asking for.
     return kept.includes(relative.value)
-      ? { kind: "file", path: relative.value }
+      ? { files: [relative.value], kind: "file", path: relative.value }
       : { error: `${selected} does not exist.`, kind: "error" };
   }
 };
@@ -117,7 +123,7 @@ export const select = async (
     value: {
       found: good.flatMap((entry) => (entry.kind === "dir" ? entry.files : [])),
       named: good.flatMap((entry) =>
-        entry.kind === "file" ? [entry.path] : []
+        entry.kind === "file" ? entry.files : []
       ),
       selection: wholeRoot
         ? { kind: "workspace" }
