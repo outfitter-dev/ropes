@@ -1,28 +1,32 @@
 import { expect, test } from "bun:test";
-import { realpath } from "node:fs/promises";
 import path from "node:path";
 
 import { semver } from "bun";
 import { z } from "zod";
 
-import { whichLocal } from "../src/adapters/local.ts";
 import { SUPPORTED_RANGE } from "../src/adapters/skillset-lint/adapter.ts";
 import {
   ALPHA,
   BETA,
+  commandLine,
   withWorkspace,
   WORKSPACE,
 } from "./skillset-lint-fixture.ts";
 
-/** An executable to test against in place of the installed one. */
-const command =
+/**
+ * This package installs a Skillset that has lint. The repository's own skills
+ * are built with the older one at the root. The variable names another to try.
+ */
+const real =
   Bun.env.ROPES_TEST_SKILLSET ??
-  whichLocal("skillset", path.resolve(import.meta.dir, "../../.."));
+  path.resolve(import.meta.dir, "../node_modules/@skillset/cli/dist/cli.js");
 
-const versionOf = (binary: string): string =>
-  Bun.spawnSync([binary, "--version"]).stdout.toString().trim();
+const versionOf = (): string =>
+  Bun.spawnSync([...commandLine(real), "--version"])
+    .stdout.toString()
+    .trim();
 
-const found = command === null ? "" : versionOf(command);
+const found = (await Bun.file(real).exists()) ? versionOf() : "";
 const skipped = semver.satisfies(found, SUPPORTED_RANGE)
   ? undefined
   : `skipped: skillset ${found || "is not installed"}, and lint needs ${SUPPORTED_RANGE}`;
@@ -50,9 +54,9 @@ const ReportSchema = z.object({
 });
 
 /** What the tool reports on its own, written as the fixture writes findings. */
-const alone = async (binary: string, root: string) => {
+const alone = async (root: string) => {
   const child = Bun.spawn(
-    [binary, "check", "--only", "lint", "--json", "--root", root],
+    [...commandLine(real), "check", "--only", "lint", "--json", "--root", root],
     { cwd: root, stderr: "ignore", stdout: "pipe" }
   );
   const [text, code] = await Promise.all([
@@ -111,12 +115,11 @@ const cases = [
 
 for (const { code, count, files, name } of cases) {
   const body = async () => {
-    const real = await realpath(command ?? "");
     await withWorkspace(
       { ...WORKSPACE, ...files },
       { real, stdout: "" },
       async ({ root, run }) => {
-        const [native, ropes] = [await alone(real, root), await run()];
+        const [native, ropes] = [await alone(root), await run()];
         expect([native.code, ropes.code]).toEqual([code, code]);
         expect(native.findings.length).toBeGreaterThanOrEqual(count);
         expect(byFile(ropes.findings)).toEqual(byFile(native.findings));

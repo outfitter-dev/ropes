@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { rm } from "node:fs/promises";
+import { rename, rm, symlink } from "node:fs/promises";
 import path from "node:path";
 
 import {
@@ -11,6 +11,16 @@ import {
   WORKSPACE,
   withWorkspace,
 } from "./skillset-lint-fixture.ts";
+
+/** Why a run could not start. */
+const refusal = async (running: Promise<unknown>): Promise<string> => {
+  try {
+    await running;
+  } catch (error) {
+    return String(error);
+  }
+  return "";
+};
 
 test("a clean workspace passes, and lint is started once for all of it", async () => {
   await withWorkspace(WORKSPACE, printed(envelope()), async (bench) => {
@@ -177,6 +187,21 @@ test("deleting every file the tool reads is not a clean change", async () => {
   });
 });
 
+test("a manifest that links out of the repository stops the run", async () => {
+  await withWorkspace(WORKSPACE, printed(envelope()), async (bench) => {
+    const manifest = path.join(bench.root, "skillset.yaml");
+    const outside = path.join(bench.root, "../shared.yaml");
+    await rename(manifest, outside);
+    await symlink(outside, manifest);
+    // With no skill selected either, nothing else would leave a step.
+    await rm(path.join(bench.root, ".skillset"), { recursive: true });
+    expect(await refusal(bench.run())).toContain(
+      "skillset.yaml links to a file outside the repository"
+    );
+    expect(await bench.starts()).toEqual([]);
+  });
+});
+
 test("without the switch the tool is never started", async () => {
   const files = {
     ...WORKSPACE,
@@ -186,5 +211,10 @@ test("without the switch the tool is never started", async () => {
     const { code } = await bench.run();
     expect(code).toBe(0);
     expect(await bench.starts()).toEqual([]);
+    // Nor is its manifest special: naming a missing one is an error.
+    await rm(path.join(bench.root, "skillset.yaml"));
+    expect(await refusal(bench.run({ paths: ["skillset.yaml"] }))).toContain(
+      "skillset.yaml does not exist"
+    );
   });
 });

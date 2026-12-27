@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -81,6 +81,10 @@ export const finding = (
   severity,
 });
 
+/** How to start an executable, or a package's script on any platform. */
+export const commandLine = (real: string): readonly string[] =>
+  real.endsWith(".js") ? [process.execPath, real] : [real];
+
 /** A stand-in that prints `stdout`, or the path of a real executable. */
 export interface Engine {
   readonly real?: string;
@@ -122,8 +126,14 @@ export const withWorkspace = async (
     );
     const installed = path.join(root, "node_modules/.bin/skillset");
     if (engine?.real !== undefined) {
-      await mkdir(path.dirname(installed), { recursive: true });
-      await symlink(engine.real, installed);
+      await fakeCommand(
+        installed,
+        `const run = require("node:child_process").spawnSync;
+const [command, ...rest] = ${JSON.stringify(commandLine(engine.real))};
+const { status } = run(command, [...rest, ...process.argv.slice(2)], { stdio: "inherit" });
+process.exitCode = status ?? 1;
+`
+      );
     } else if (engine !== undefined) {
       await fakeCommand(
         installed,

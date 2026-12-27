@@ -106,8 +106,13 @@ export const configuredAdapters = async (
   if (!settled.ok) {
     return settled;
   }
-  const owned = settled.adapters.flatMap(
-    (adapter) => adapter.descriptor.owns ?? []
+  // An undivided engine reads its own file and never writes it, so the file is
+  // only special while the engine is on. A preset keeps its files either way:
+  // that is how setup writes them for the first time.
+  const owned = settled.adapters.flatMap(({ descriptor }) =>
+    descriptor.undivided === true && !isWanted(descriptor, effectiveConfig)
+      ? []
+      : (descriptor.owns ?? [])
   );
   const descriptors = settled.adapters.map(({ descriptor }) => descriptor);
   const unknown = unknownName(effectiveConfig, descriptors);
