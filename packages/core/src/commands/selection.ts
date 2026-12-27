@@ -57,9 +57,14 @@ export const gatherSelection = async (
     );
     const workspace =
       candidateProgram.size > 0 || shipsPacks ? await filesUnder(root, "") : [];
+    // An owned file is planned even when the change removed it, as it is in a
+    // workspace run. Without it, deleting every input would leave no step.
+    const kept = descriptors.flatMap(({ id, owns }) =>
+      candidateProgram.has(id) ? (owns ?? []) : []
+    );
     const all =
       candidateProgram.size > 0
-        ? [...diff.value.present, ...workspace]
+        ? [...diff.value.present, ...workspace, ...kept]
         : [...diff.value.present];
     return {
       ok: true,

@@ -151,15 +151,15 @@
       ],
       "kind": "plugin-skill",
       "name": "ropes-audit",
-      "outputHash": "sha256:d5acccbc0ca5c152c68ffb5cbb2953942500c7d1493c95ed3b2d672545a35814",
+      "outputHash": "sha256:d7bf5fe266f09b525fec9ea08f511d1bd5fb9e94c5900c80d5a43a74c9fa57bb",
       "outputPath": "ropes/skills/ropes-audit/SKILL.md",
       "owner": {
         "standardProfile": "agent-plugins-1.0"
       },
       "plugin": "ropes",
-      "provenanceHash": "sha256:8a3dd3c99643148466a48b2449a982dd0bda03fc86691bcc5321e32156be64a0",
+      "provenanceHash": "sha256:d683c7eb3717f81a261800f0f16de4e8bc387e6332edd496f3a7ebb5880e4b24",
       "role": "standard",
-      "sourceHash": "sha256:cde739e03c261f3e5ca6ec36c423b840083220ff8ca9ee2c8a5e44516f3c6c49",
+      "sourceHash": "sha256:32aabc180074f07ba4edf1d559d799af4a26f45c0d3293c2170dc4c15a043037",
       "sourcePath": ".skillset/plugins/ropes/skills/ropes-audit/SKILL.md",
       "version": "0.1.0"
     },
@@ -186,15 +186,15 @@
       ],
       "kind": "plugin-skill",
       "name": "ropes-fieldguide",
-      "outputHash": "sha256:cdec9e75c81a9c07e90d239c562ff02132679b112d19c6fbce74288699376edd",
+      "outputHash": "sha256:ccca9fa5ba723472b2d96f9fe7332247e16a5a99896054b0b2ea8f2aa99dbac8",
       "outputPath": "ropes/skills/ropes-fieldguide/SKILL.md",
       "owner": {
         "standardProfile": "agent-plugins-1.0"
       },
       "plugin": "ropes",
-      "provenanceHash": "sha256:7fa5f924118a83bedda23d8dbb91096081aa76e86afe57fbff8922c167be35d3",
+      "provenanceHash": "sha256:ab5bbf965f745a2c945c145b75a50f4c8dae2d9852b8ffdb3bdafab32afbcc0f",
       "role": "standard",
-      "sourceHash": "sha256:63afe0e1c9f2659461fa71f30cee99314580ed21c9fc7d4b6ed588cf28d9068a",
+      "sourceHash": "sha256:324e9245d09f4f93a0a4f6087c7c6e031a294d2f72a6479968466d629e0839d7",
       "sourcePath": ".skillset/plugins/ropes/skills/ropes-fieldguide/SKILL.md",
       "version": "0.1.0"
     },

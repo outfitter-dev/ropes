@@ -17,6 +17,7 @@ export const DomainSchema = z.enum([
   "format",
   "typescript",
   "rules",
+  "skillset",
   "deadcode",
   "editor",
   "install",

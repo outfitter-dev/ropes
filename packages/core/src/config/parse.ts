@@ -47,6 +47,7 @@ const SETTING_TABLES = [
   "lint",
   "rigging",
   "rules",
+  "skillset",
   "typescript",
   "workflows",
 ] as const;

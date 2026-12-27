@@ -62,6 +62,7 @@ export const ConfigFileSchema = z.strictObject({
     .describe("The version of this unstable format. It must be stated."),
   rigging: OPT_IN.rigging.optional(),
   rules: OPT_IN.rules.optional(),
+  skillset: OPT_IN.skillset.optional(),
   terminology: TerminologySettingsSchema.optional().describe(
     "Declarative retired terminology rules checked across all planned text files and tracked paths."
   ),

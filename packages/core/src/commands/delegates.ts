@@ -1,4 +1,5 @@
 import { delegationConflict } from "../policy/delegates.ts";
+import { undividedConflict, undividedOn } from "../policy/undivided.ts";
 import { filesUnder } from "./files.ts";
 import type { Prepared, PrepareResult } from "./prepare.ts";
 
@@ -6,21 +7,31 @@ import type { Prepared, PrepareResult } from "./prepare.ts";
 export const validatePreparedDelegation = async (
   value: Prepared
 ): Promise<PrepareResult> => {
-  const { config, plan, present, root } = value;
-  if (
-    (config.delegates ?? []).length === 0 ||
-    !config.overrides.some((override) =>
+  const { adapters, config, plan, present, root } = value;
+  const descriptors = adapters.map(({ descriptor }) => descriptor);
+  const overridden =
+    (config.delegates ?? []).length > 0 &&
+    config.overrides.some((override) =>
       override.settings.some((setting) => setting.value === true)
-    )
+    );
+  if (
+    !overridden &&
+    !descriptors.some((descriptor) => undividedOn(config, descriptor))
   ) {
     return { ok: true, value };
   }
-  const error = delegationConflict(config, [
-    ...new Set([
-      ...present,
-      ...plan.paths.map((entry) => entry.path),
-      ...(await filesUnder(root, "")),
-    ]),
-  ]);
+  const paths =
+    (config.delegates ?? []).length === 0
+      ? []
+      : [
+          ...new Set([
+            ...present,
+            ...plan.paths.map((entry) => entry.path),
+            ...(await filesUnder(root, "")),
+          ]),
+        ];
+  const error =
+    (overridden ? delegationConflict(config, paths) : undefined) ??
+    undividedConflict(config, descriptors, paths);
   return error === undefined ? { ok: true, value } : { error, ok: false };
 };

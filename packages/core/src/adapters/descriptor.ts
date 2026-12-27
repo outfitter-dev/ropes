@@ -32,6 +32,12 @@ export interface AdapterDescriptor {
   /** Check text conventions only when this path has no selected formatter. */
   readonly fallbackFormat?: true;
   readonly unit: Unit;
+  /**
+   * True when the engine's verdict covers the whole workspace or nothing. A
+   * config that enables it may not delegate files it reads to another tool,
+   * or exclude a file it `owns`, since either could leave it no step.
+   */
+  readonly undivided?: true;
   /** The exact local inputs listed by an explicitly selected project. */
   readonly project?: {
     readonly file: string;
