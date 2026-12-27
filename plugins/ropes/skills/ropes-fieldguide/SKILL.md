@@ -24,7 +24,7 @@ When a check appears to miss a file, inspect its selection before changing enfor
 | Bring a native tool's settings into Ropes configuration | Preview `rope preset adopt <name>`. Apply with `--yes` and inspect the diff. `rope preset eject <name>` moves settings back to its native config. |
 | Replace a repository's existing quality checks | Follow `ropes-adopt`, which compares existing coverage and carries the cutover through its runbook. |
 | Keep another tool responsible for a domain or path | Declare its scope under `[delegates.<tool>]` and keep invoking that tool in scripts or CI. `explain` records ownership. Ropes supplies no check verdict for delegated scope. |
-| Enable dead-code, terminology, Rigging, workflow, or CSS checks | Opt in via `[deadcode]`, `[terminology]`, `[rigging]` (with optional `[[rigging.acknowledgments]]` and `escalate_unacknowledged = true`), `[workflows]`, or `[css]` in `ropes.toml`. |
+| Enable dead-code, terminology, Rigging, workflow, CSS, or Skillset checks | Opt in via `[deadcode]`, `[terminology]`, `[rigging]` (with optional `[[rigging.acknowledgments]]` and `escalate_unacknowledged = true`), `[workflows]`, `[css]`, or `[skillset]` in `ropes.toml`. |
 | Enforce import boundaries or file-size ceilings | Configure `[tools.oxlint]` native rules, `profiles` (`ts-libraries`, `subprocess-safety`), `ropes/layer-boundaries`, `ropes/no-deep-relative-imports`, or `max-lines` ceilings and run `rope doctor --fix`. |
 
 Read [presets](https://github.com/outfitter-dev/ropes/blob/main/docs/presets.md) and [delegation](https://github.com/outfitter-dev/ropes/blob/main/docs/delegation.md) before suggesting those edits.

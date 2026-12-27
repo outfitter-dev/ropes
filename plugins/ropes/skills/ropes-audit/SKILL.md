@@ -14,7 +14,7 @@ Read and report repository quality coverage. Use `ropes-init` for setup and `rop
 
 1. Identify the repository root, revision, requested scope and existing edits. Read applicable repository instructions, quality documentation, package scripts, hooks and CI workflows. Cite the files that establish intended checks. Mark inferred or unavailable intent explicitly.
 2. Identify the pinned Ropes version and executable. Inspect its help before selecting commands. `compare` and `rules baseline` require a compatible CLI newer than 0.1.0. Record missing capabilities as coverage gaps.
-3. Read `ropes.toml`, native tool configs, generated config connections under `.ropes/generated/`, `.gitattributes`, ignore files, declared delegates and `.ropes/baseline.json` when present. Inspect path overrides, `[deadcode]`, `[terminology]`, `[rigging]`, `[workflows]`, `[css]`, `[tools.oxlint]`/`[tools.oxfmt]`, and explicit include/exclude settings. A delegate's stated ownership requires an actual invocation in scripts, hooks or CI to establish execution.
+3. Read `ropes.toml`, native tool configs, generated config connections under `.ropes/generated/`, `.gitattributes`, ignore files, declared delegates and `.ropes/baseline.json` when present. Inspect path overrides, `[deadcode]`, `[terminology]`, `[rigging]`, `[workflows]`, `[css]`, `[skillset]`, `[tools.oxlint]`/`[tools.oxfmt]`, and explicit include/exclude settings. A delegate's stated ownership requires an actual invocation in scripts, hooks or CI to establish execution.
 
 ## Observe effective coverage
 

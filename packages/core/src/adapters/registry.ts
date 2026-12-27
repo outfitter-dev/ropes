@@ -32,6 +32,7 @@ import type { Pins } from "./pins.ts";
 import { riggingInspectAdapter } from "./rigging-inspect/adapter.ts";
 import { rumdlAdapter } from "./rumdl/adapter.ts";
 import { RUMDL_TABLE, rumdlPresetAdapter } from "./rumdl/preset.ts";
+import { skillsetLintAdapter } from "./skillset-lint/adapter.ts";
 import { taploAdapter } from "./taplo/adapter.ts";
 import { terminologyAdapter } from "./terminology-text/adapter.ts";
 import { inheritedPreset, tsconfigPreset } from "./tsconfig/preset.ts";
@@ -106,6 +107,7 @@ export const adaptersFor = (
     version: pins.knip,
   }),
   riggingInspectAdapter({ settings: rigging }),
+  skillsetLintAdapter({ version: pins.skillset }),
   compilerApiAdapter(pins.bun, "tsconfig.json"),
   bunCheckAdapter({
     configFile: "tsconfig.json",

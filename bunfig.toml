@@ -3,3 +3,4 @@
 [install]
 linker = "isolated"
 minimumReleaseAge = 604800
+minimumReleaseAgeExcludes = ["@skillset/cli@0.35.0-next.3"]

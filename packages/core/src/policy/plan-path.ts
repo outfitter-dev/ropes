@@ -196,7 +196,8 @@ export const planPath = (
             descriptor.extensions.includes("*") &&
             descriptor.setup !== true &&
             input.presentFiles !== undefined &&
-            !input.presentFiles.has(path)
+            !input.presentFiles.has(path) &&
+            descriptor.owns?.includes(path) !== true
           )
       )
     ).map((step) => ({

@@ -32,6 +32,7 @@ The descriptor is plain data. It is all the resolver sees.
 | `layers` | Optional. For each kept file, the part it plays in the tool's config: `preset`, `generated` or `root`. `explain` prints it. |
 | `reports` | Optional. The [shared facts](shared-facts.md) the adapter can report its tool's value for, by the names the `[editor]` table uses. An empty list says the tool has such settings and the adapter cannot report them, and `explain` says so. |
 | `owns` | Optional. Exact root-relative files the adapter keeps. They get a step whatever their extension and whatever `include` says, and they join a workspace run before they exist. |
+| `undivided` | Optional. `true` when the engine's verdict covers the whole workspace or nothing. While the config enables it, delegating a file it reads, or excluding a file it `owns`, is a configuration error. |
 
 ## Kept files
 

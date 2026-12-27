@@ -67,7 +67,10 @@ export const runCodemod = async (
   if (!rule.ok) {
     return rule;
   }
-  const selected = await select(found.value, request.cwd, request.paths, []);
+  const selected = await select(found.value, request.cwd, request.paths, {
+    byName: [],
+    kept: [],
+  });
   if (!selected.ok) {
     return { error: selected.error, ok: false };
   }

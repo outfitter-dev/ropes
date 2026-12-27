@@ -1,6 +1,6 @@
 import type { Adapter } from "../adapters/adapter.ts";
 import type { Pins } from "../adapters/pins.ts";
-import { discoverRoot, toRootRelative } from "../config/root.ts";
+import { discoverRoot } from "../config/root.ts";
 import type { RopesConfig, ToolTables } from "../contracts/config.ts";
 import type { Protected } from "../contracts/delegation.ts";
 import type { EditorSettings } from "../contracts/editor.ts";
@@ -18,6 +18,7 @@ import { validatePreparedDelegation } from "./delegates.ts";
 import { describeRootError } from "./errors.ts";
 import { evaluationAt } from "./evaluation.ts";
 import { generatedAmong } from "./generated.ts";
+import { pathsInside } from "./inside.ts";
 import { packagesAbove } from "./packages.ts";
 import { omittedInput, projectInputs } from "./project-inputs.ts";
 import { protectedPathsAt } from "./protected-config.ts";
@@ -192,32 +193,28 @@ export const prepare = async (
   // out, so `explain` can say why. A file that only turned up while expanding
   // a directory does not: the first pass finds those, the second drops them.
   const keep = new Set(named);
-  const candidates = resolve(all)
-    .paths.filter((entry) => {
-      if (
-        diffFocus !== undefined &&
-        !diffFocus.changed.has(entry.path) &&
-        entry.steps.length === 0
-      ) {
-        return false;
-      }
-      return (
-        includeSkipped || entry.skipped === undefined || keep.has(entry.path)
-      );
-    })
-    .map((entry) => entry.path);
-  // Naming a path outside the root is an error. Expanding a directory must
-  // not reach one either, so a symlink that leads out of the root is dropped.
-  const inside = await Promise.all(
-    candidates.map(async (candidate) => {
-      if (keep.has(candidate)) {
-        return true;
-      }
-      const located = await toRootRelative(root.root, root.root, candidate);
-      return located.ok;
-    })
+  const candidates = resolve(all).paths.filter((entry) => {
+    if (
+      diffFocus !== undefined &&
+      !diffFocus.changed.has(entry.path) &&
+      entry.steps.length === 0
+    ) {
+      return false;
+    }
+    return (
+      includeSkipped || entry.skipped === undefined || keep.has(entry.path)
+    );
+  });
+  const inside = await pathsInside(
+    root.root,
+    candidates,
+    keep,
+    adapters.map(({ descriptor }) => descriptor)
   );
-  const selectedPaths = candidates.filter((_, index) => inside[index] === true);
+  if (!inside.ok) {
+    return inside;
+  }
+  const selectedPaths = inside.value;
   const initialPlan = await settlePlan(
     (targets, ignored) => resolve(selectedPaths, targets, ignored),
     (first) => askTools?.(adapters, first),

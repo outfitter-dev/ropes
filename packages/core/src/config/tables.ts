@@ -93,6 +93,9 @@ export const OPT_IN = {
         "Shipped rule packs, by name, that are run. `rope rules adopt` writes this."
       ),
   }),
+  skillset: z.strictObject(
+    optInSwitch("Skillset lints the workspace's skills and plugins")
+  ),
   typescript: optInPreset("TypeScript compiler options")
     .extend({
       ...optInSwitch("TypeScript is type checked"),
