@@ -20,20 +20,45 @@ export type SelectResult =
   | { readonly ok: true; readonly value: Selected }
   | { readonly ok: false; readonly error: string };
 
+/** Files an adapter owns, which selection treats apart from the others. */
+interface OwnedNames {
+  /** Kept under their own name when they are links, as the engine knows them. */
+  readonly byName: readonly string[];
+  /** May be named before they exist, because an adapter writes them. */
+  readonly kept: readonly string[];
+}
+
 type Expanded =
   | { readonly kind: "file"; readonly path: string }
   | { readonly kind: "dir"; readonly path: string; readonly files: string[] }
   | { readonly kind: "error"; readonly error: string };
 
+/** The name a caller typed, with only the folders above it resolved. */
+const typedName = async (
+  root: RepoRoot,
+  cwd: string,
+  selected: string
+): Promise<string | undefined> => {
+  const typed = path.resolve(cwd, selected);
+  const folder = await toRootRelative(root.root, cwd, path.dirname(typed));
+  return folder.ok
+    ? path.posix.join(folder.value, path.basename(typed))
+    : undefined;
+};
+
 const expand = async (
   root: RepoRoot,
   cwd: string,
   selected: string,
-  kept: readonly string[]
+  { byName, kept }: OwnedNames
 ): Promise<Expanded> => {
   const relative = await toRootRelative(root.root, cwd, selected);
   if (!relative.ok) {
     return { error: describeRootError(relative.error), kind: "error" };
+  }
+  const typed = await typedName(root, cwd, selected);
+  if (typed !== undefined && byName.includes(typed)) {
+    return { kind: "file", path: typed };
   }
   try {
     const stats = await stat(path.join(root.root, relative.value));
@@ -57,13 +82,13 @@ const expand = async (
  * Turns the paths a caller typed into root-relative files. No paths means the
  * whole workspace. A directory means the files under it. A path that does not
  * exist or sits outside the root is an error, never a silent skip. The one
- * exception is a file in `kept`, which an adapter writes when it is missing.
+ * exception is a file an adapter owns: see {@link OwnedNames}.
  */
 export const select = async (
   root: RepoRoot,
   cwd: string,
   paths: readonly string[],
-  kept: readonly string[] = []
+  owned: OwnedNames
 ): Promise<SelectResult> => {
   if (paths.length === 0) {
     return {
@@ -76,7 +101,7 @@ export const select = async (
     };
   }
   const expanded = await Promise.all(
-    paths.map((selected) => expand(root, cwd, selected, kept))
+    paths.map((selected) => expand(root, cwd, selected, owned))
   );
   const failed = expanded.find((entry) => entry.kind === "error");
   if (failed?.kind === "error") {

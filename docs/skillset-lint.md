@@ -11,7 +11,7 @@ It is off unless a repository asks for it. Ropes starts `skillset check --only l
 
 ## What it needs
 
-- `skillset.yaml` at the Ropes root. A workspace anywhere else is not found, and a manifest that links to a file outside the repository stops the run.
+- `skillset.yaml` at the Ropes root. A workspace anywhere else is not found, and a manifest that links to a file outside the repository stops the run. A link to a file inside it works, but `--changes` does not connect an edit of that file to Skillset, so a full run is what finds the problem.
 - Skillset 0.35.0-next.3 or later, below 1.0. Earlier versions have no lint, and a prerelease of a later version is not accepted. Ropes uses the one the repository installs, then the one on `PATH`.
 
 A missing tool, an older version, a missing lint package, a crash or output that Ropes cannot read makes the run incomplete, never passed. So does a report whose status, counts, coverage and exit code disagree. Ropes never starts lint a second time to get another answer.

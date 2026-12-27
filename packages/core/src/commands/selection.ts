@@ -19,6 +19,23 @@ export interface GatheredSelection {
   readonly selection: Selection;
 }
 
+/**
+ * The files undivided engines start from. Such an engine is planned by the
+ * file's own name, so a link must not be replaced by what it leads to. A
+ * staged guard still follows the link, so that it can refuse one.
+ */
+const startedFrom = (
+  { requireStaged }: ReadRequest,
+  descriptors: readonly AdapterDescriptor[],
+  owned: readonly string[]
+): readonly string[] =>
+  requireStaged === true
+    ? []
+    : descriptors
+        .filter(({ undivided }) => undivided === true)
+        .flatMap(({ owns }) => owns ?? [])
+        .filter((file) => owned.includes(file));
+
 /** Resolves either explicit paths/workspace or `--changes` into planning inputs. */
 export const gatherSelection = async (
   root: RepoRoot,
@@ -78,7 +95,10 @@ export const gatherSelection = async (
       },
     };
   }
-  const selected = await select(root, request.cwd, request.paths, owned);
+  const selected = await select(root, request.cwd, request.paths, {
+    byName: startedFrom(request, descriptors, owned),
+    kept: owned,
+  });
   if (!selected.ok) {
     return { error: selected.error, ok: false };
   }

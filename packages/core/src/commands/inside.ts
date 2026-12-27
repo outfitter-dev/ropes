@@ -7,7 +7,8 @@ import type { Operation } from "./command.ts";
  * The files a run may read. Naming a path outside the root is an error.
  * Expanding a directory must not reach one either, so a symlink that leads
  * out of the root is dropped. The file an undivided engine starts from cannot
- * be dropped in silence: the run could then pass without that engine.
+ * be dropped in silence: the run could then pass without that engine. The
+ * engine reads that file whatever was selected, so a planned step is enough.
  */
 export const pathsInside = async (
   root: string,
@@ -15,28 +16,30 @@ export const pathsInside = async (
   named: ReadonlySet<string>,
   descriptors: readonly AdapterDescriptor[]
 ): Promise<Operation<readonly string[]>> => {
-  const inside = await Promise.all(
-    entries.map(async ({ path }) => {
-      if (named.has(path)) {
-        return true;
-      }
-      const located = await toRootRelative(root, root, path);
-      return located.ok;
-    })
+  const isInside = async (file: string): Promise<boolean> => {
+    const located = await toRootRelative(root, root, file);
+    return located.ok;
+  };
+  const planned = new Set(
+    entries.flatMap(({ steps }) => steps.map(({ adapter }) => adapter))
   );
-  for (const [index, { path, steps }] of entries.entries()) {
-    const needs = descriptors.find(
-      ({ id, owns, undivided }) =>
-        undivided === true &&
-        owns?.includes(path) === true &&
-        steps.some(({ adapter }) => adapter === id)
+  const started = descriptors
+    .filter(({ id, undivided }) => undivided === true && planned.has(id))
+    .flatMap(({ enabledBy, owns, tool }) =>
+      (owns ?? []).map((file) => ({ enabledBy, file, tool }))
     );
-    if (inside[index] !== true && needs !== undefined) {
-      return {
-        error: `${path} links to a file outside the repository, so ${needs.tool} cannot check it. Keep the file in the repository, or switch ${needs.enabledBy} off.`,
-        ok: false,
-      };
-    }
+  const [inside, startsInside] = await Promise.all([
+    Promise.all(
+      entries.map(async ({ path }) => named.has(path) || (await isInside(path)))
+    ),
+    Promise.all(started.map(async ({ file }) => await isInside(file))),
+  ]);
+  const lost = started.find((_, index) => startsInside[index] !== true);
+  if (lost !== undefined) {
+    return {
+      error: `${lost.file} links to a file outside the repository, so ${lost.tool} cannot check it. Keep the file in the repository, or switch ${lost.enabledBy} off.`,
+      ok: false,
+    };
   }
   return {
     ok: true,

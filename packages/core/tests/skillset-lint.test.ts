@@ -193,12 +193,29 @@ test("a manifest that links out of the repository stops the run", async () => {
     const outside = path.join(bench.root, "../shared.yaml");
     await rename(manifest, outside);
     await symlink(outside, manifest);
+    const reason = "skillset.yaml links to a file outside the repository";
+    // The tool reads the manifest even when only a skill was named.
+    expect(await refusal(bench.run({ paths: [ALPHA] }))).toContain(reason);
     // With no skill selected either, nothing else would leave a step.
     await rm(path.join(bench.root, ".skillset"), { recursive: true });
-    expect(await refusal(bench.run())).toContain(
-      "skillset.yaml links to a file outside the repository"
-    );
+    expect(await refusal(bench.run())).toContain(reason);
     expect(await bench.starts()).toEqual([]);
+  });
+});
+
+test("a manifest that links inside the repository starts lint when named", async () => {
+  await withWorkspace(WORKSPACE, printed(envelope()), async (bench) => {
+    const manifest = path.join(bench.root, "skillset.yaml");
+    await rename(manifest, path.join(bench.root, "shared.yaml"));
+    await symlink("shared.yaml", manifest);
+    const request = { paths: ["skillset.yaml"] };
+    const { code, files } = await bench.run(request);
+    expect([code, files["skillset.yaml"]]).toEqual([0, "passed"]);
+    expect(await bench.starts()).toHaveLength(1);
+    // A staged check vouches for one index entry, which a link does not hold.
+    expect(
+      await refusal(bench.run({ ...request, requireStaged: true }))
+    ).toContain("through a link: skillset.yaml");
   });
 });
 
